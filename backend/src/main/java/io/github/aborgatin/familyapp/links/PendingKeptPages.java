@@ -90,6 +90,16 @@ class PendingKeptPages {
                 row.attempts() >= PageTries.MAX));
   }
 
+  /** Whether the Link's page is still to be read. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean waits(UUID linkId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM pending_kept_page WHERE link_id = ?)",
+            Boolean.class,
+            linkId));
+  }
+
   /** Nobody waits for the Link's page any more; {@code false}: nobody did. */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean forget(UUID linkId) {

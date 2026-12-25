@@ -30,26 +30,35 @@ public class PageFetch {
   /** {@code address}: where the redirects led. */
   public record FetchedPage(URI address, Document html) {}
 
+  /** Why a page wasn't read. */
+  public enum Reason {
+    /** There was no answer, or the source failed. */
+    NOT_NOW,
+    /** The source answered, and not with what was asked. */
+    REFUSED,
+    /** The source says that there is no such page. */
+    GONE
+  }
+
   /** The page wasn't got, or isn't the one asked for. */
   public static final class NotReadException extends Exception {
 
     private static final long serialVersionUID = 1L;
 
-    private final boolean refused;
+    private final Reason reason;
 
-    private NotReadException(String message, @Nullable Throwable cause, boolean refused) {
+    private NotReadException(String message, @Nullable Throwable cause, Reason reason) {
       super(message, cause);
-      this.refused = refused;
+      this.reason = reason;
     }
 
-    /** The source answered, and not with what was asked; {@code message} names no address. */
+    /** {@link Reason#REFUSED}; {@code message} names no address. */
     public static NotReadException refusal(String message) {
-      return new NotReadException(message, null, true);
+      return new NotReadException(message, null, Reason.REFUSED);
     }
 
-    /** {@code false}: there was no answer, or the source failed. */
-    public boolean refused() {
-      return refused;
+    public Reason reason() {
+      return reason;
     }
   }
 
@@ -58,17 +67,23 @@ public class PageFetch {
     return written == null ? Optional.empty() : WebAddress.of(written);
   }
 
+  /** The page at the address; one that asks to log in instead is a refusal. */
   public FetchedPage get(URI address) throws NotReadException {
     SafeFetch.Fetched page;
     try {
       page = fetch.get(address, "text/html", MAX_BYTES, AGENT);
+    } catch (SafeFetch.GoneException e) {
+      throw new NotReadException("gone", e, Reason.GONE);
     } catch (SafeFetch.RefusedException e) {
-      throw new NotReadException("refused", e, true);
+      throw new NotReadException("refused", e, Reason.REFUSED);
     } catch (IOException e) {
-      throw new NotReadException("not now", e, false);
+      throw new NotReadException("not now", e, Reason.NOT_NOW);
     }
     if (!page.whole()) {
       throw NotReadException.refusal("a page too large");
+    }
+    if (PagePreviews.isLoginInstead(address, page.address())) {
+      throw NotReadException.refusal("a login page");
     }
     return new FetchedPage(page.address(), page.html());
   }

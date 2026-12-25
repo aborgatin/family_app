@@ -151,29 +151,43 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * Keeps what was read of the Link's page; {@code false}: nobody waits for it any more, and its
-   * pictures are nobody's.
+   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
+   * much already ({@link KeptSummary#improves}): {@code false} then, nothing is written, and the
+   * draft's pictures are nobody's. It takes the place of an older one in the same row, whose
+   * pictures go. {@code goesOn}: the page is still to be read again, for the rest.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  boolean keep(UUID linkId, KeptDraft draft) {
-    if (!pending.forget(linkId)) {
+  boolean keep(UUID linkId, KeptDraft draft, boolean goesOn) {
+    if (!(goesOn ? pending.waits(linkId) : pending.forget(linkId))) {
       return false;
     }
     Link link = linkOf(linkId);
+    KeptSummary summary = KeptSummary.of(draft);
+    if (!summary.improves(link.kept())) {
+      return false;
+    }
+    KeptPage page = pages.findByLinkIdAndDeletedFalse(linkId).orElseGet(() -> new KeptPage(linkId));
+    page.pictureIds().forEach(unusedPictures::add);
     draft.pictureIds().forEach(unusedPictures::used);
-    pages.saveAndFlush(new KeptPage(linkId, draft));
-    link.changeKept(KeptSummary.of(draft));
+    page.replace(draft);
+    pages.saveAndFlush(page);
+    link.changeKept(summary);
     links.saveAndFlush(link);
     return true;
   }
 
-  /** Reading the Link's page is over without a Kept page, unless nobody waits for one any more. */
+  /**
+   * Reading the Link's page is over without a new Kept page, unless nobody waits for one any more.
+   * A Link that has one, whole or not, says nothing of it.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   void end(UUID linkId, PageState state) {
     if (pending.forget(linkId)) {
       Link link = linkOf(linkId);
-      link.changePageState(state);
-      links.saveAndFlush(link);
+      if (link.kept() == null) {
+        link.changePageState(state);
+        links.saveAndFlush(link);
+      }
     }
   }
 

@@ -148,6 +148,26 @@ abstract class PreviewTest {
     LockWaits.waitUntil(() -> "Read last".equals(field(device, marker, "pageTitle")));
   }
 
+  /**
+   * Waits until every page due by now was read for its Kept page: they are read one at a time, the
+   * longest due first, so one that becomes due now is read last.
+   */
+  void pagesRead() throws Exception {
+    pagesRead(cinema);
+  }
+
+  /** {@link #pagesRead()}, told by a Link saved into this Folder. */
+  void pagesRead(UUID folder) throws Exception {
+    clock.later(Duration.ofSeconds(1));
+    UUID marker = UUID.randomUUID();
+    String address = ThreadsPage.address("marker.example", ++markers);
+    internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
+    pushApplied(anna, link(marker, folder, address));
+    LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
+  }
+
+  private int markers = 100;
+
   /** The status a Member's device gets for the picture. */
   int statusOf(Browser device, Object pictureId) throws Exception {
     return device.get("/api/links/pictures/" + pictureId).andReturn().getResponse().getStatus();

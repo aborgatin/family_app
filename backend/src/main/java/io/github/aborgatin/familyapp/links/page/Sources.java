@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links.page;
 
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
+import io.github.aborgatin.familyapp.links.preview.PageFetch.Reason;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -15,8 +16,18 @@ public class Sources {
   /** What came of reading an address. */
   public sealed interface Reading {
 
-    /** What to keep, within the limits. */
-    record Found(KeptContent content) implements Reading {}
+    /**
+     * What to keep, within the limits.
+     *
+     * @param stopped why the pages with the rest of it weren't read; {@code null} when none failed
+     */
+    record Found(KeptContent content, @Nullable Reason stopped) implements Reading {
+
+      /** Whether asking again may give the rest. */
+      public boolean mayGoOn() {
+        return stopped == Reason.NOT_NOW || stopped == Reason.REFUSED;
+      }
+    }
 
     /** The page is there and has nothing to keep; asking again would change nothing. */
     record Nothing() implements Reading {}
@@ -52,10 +63,10 @@ public class Sources {
       return reader
           .get()
           .read(page.get(), pages)
-          .<Reading>map(content -> new Reading.Found(content.fitted()))
+          .<Reading>map(found -> new Reading.Found(found.content().fitted(), found.stopped()))
           .orElseGet(Reading.Nothing::new);
     } catch (NotReadException e) {
-      return e.refused() ? new Reading.Refused() : new Reading.NotNow();
+      return e.reason() == Reason.NOT_NOW ? new Reading.NotNow() : new Reading.Refused();
     }
   }
 
