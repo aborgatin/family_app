@@ -85,7 +85,8 @@ export function newPaymentId(): string {
  * - `create(id, course)`: adds a Course from today with the first version of its schedule;
  * - `save(id, changes)`: changes a Course and the versions of its schedule (`scheduleChange`), in
  *   one step;
- * - `remove(id)`: deletes it with all that belongs to it (`DEPENDENT_TABLES`; the server too).
+ * - `remove(id)`: deletes it; the server deletes all that belongs to it, and the pull that follows
+ *   takes that off the device (`DEPENDENT_TABLES`).
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
  *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes.
  */

@@ -375,6 +375,12 @@ const tickSteps = (texts) => [
     { wait: 300 },
   ]),
 ];
+/** The day `days` days from today, as a date input takes it (`YYYY-MM-DD`). */
+const dayIn = (days) => {
+  const day = today();
+  day.setDate(day.getDate() + days);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
 /**
  * Steps on a Goal's page that give its step `text` a «Срок» `days` days from today on the item
  * screen, then go back to the Goal page (#159).
@@ -384,10 +390,7 @@ const dueStep = (text, days) => [
   { click: 'role=link[name="Подробнее"]' },
   { waitFor: 'role=textbox[name="Название"]' },
   async (page) => {
-    const day = today();
-    day.setDate(day.getDate() + days);
-    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-    await page.fill("input[type=date] >> nth=0", iso);
+    await page.fill("input[type=date] >> nth=0", dayIn(days));
     await page.waitForTimeout(400);
   },
   { click: "role=banner >> role=link" },
@@ -4874,12 +4877,7 @@ export default {
       steps: [
         ...editCourse("Плавание"),
         async (page) => {
-          const day = await page.evaluate(() => {
-            const later = new Date();
-            later.setDate(later.getDate() + 14);
-            return later.toLocaleDateString("sv");
-          });
-          await page.locator('input[name="appliesFrom"]').fill(day);
+          await page.fill('input[name="appliesFrom"]', dayIn(14));
         },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "text=Маша · пн, ср" },

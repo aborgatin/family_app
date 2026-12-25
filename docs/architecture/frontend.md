@@ -1913,7 +1913,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   Payment's. A Payment recorded here is the Member's own until the server says so (`local` fields).
   `save` writes the changed `details` and what becomes of the schedule versions (`scheduleChange`),
   in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
-  "Courses"). `remove` deletes the Course and all that belongs to it.
+  "Courses"). `remove` deletes the Course; all that belongs to it goes on the server, then here with
+  the pull.
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid plus the Lessons of
   every Payment, minus the Lessons whose day is before `today`, from the Course's first day on,
