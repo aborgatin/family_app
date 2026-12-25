@@ -218,6 +218,16 @@ class ShortcutSaveTest {
         .andExpect(jsonPath("$.message", not(blankOrNullString())));
   }
 
+  /** No page is read in this test, so the Link waits ({@code KeptPagesTest} has the rest). */
+  @Test
+  void aSavedPostOfAKnownSourceIsToBeKept() throws Exception {
+    phone
+        .save(Map.of("shared", ThreadsPage.address("olga.hike", 1), "folder", "Кино"))
+        .andExpect(status().isCreated());
+
+    assertThat(saved(boris)).containsEntry("pageState", "SAVING");
+  }
+
   private void refused(Map<String, Object> body, int status, String code, String message)
       throws Exception {
     phone

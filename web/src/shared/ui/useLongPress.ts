@@ -1,9 +1,8 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { hasSetOut } from './sidewaysSwipe';
 
 /** How long a finger is held (ms). */
 const HOLD = 500;
-/** A finger that moved less than this (px) is still held in one place. */
-const SLOP = 10;
 
 interface Press {
   pointerId: number;
@@ -49,7 +48,7 @@ export function useLongPress(onHold: (element: HTMLElement, x: number) => void) 
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const held = press.current;
       if (held?.pointerId !== event.pointerId) return;
-      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) >= SLOP) cancel();
+      if (hasSetOut(event.clientX - held.x, event.clientY - held.y)) cancel();
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,

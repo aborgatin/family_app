@@ -4,6 +4,7 @@ import { EditButton, type EditMode } from './EditButton';
 import { FIELD_FOCUS } from './fieldFocus';
 import { Link } from './Link';
 import { SectionHeading } from './SectionHeading';
+import { IN_EDIT_MODE } from './swipeAreas';
 
 /** One line in a group's footer. */
 export interface SectionMessage {
@@ -162,6 +163,7 @@ export function GroupedSection({
     <section
       aria-labelledby={header === undefined ? undefined : headerId}
       aria-label={header === undefined ? (headerField?.label ?? label) : undefined}
+      {...(edit !== 'always' && edit?.editing === true && IN_EDIT_MODE)}
     >
       {headerField !== undefined && <HeaderField {...headerField} />}
       {(header !== undefined || editInHeader) && (

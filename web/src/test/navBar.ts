@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 
 /** The back link in the nav bar of the screen on show: the bar's first link. */
@@ -8,14 +8,22 @@ export function backLink(): HTMLElement {
   return link;
 }
 
+/** The large title `name` of a screen, once that screen is on show. */
+export function findTitle(name: string): Promise<HTMLElement> {
+  return screen.findByRole('heading', { level: 1, name });
+}
+
 /** The button named `name` in the nav bar of the screen on show. */
 export function navBarButton(name: string): HTMLElement {
   return within(screen.getByRole('banner')).getByRole('button', { name });
 }
 
-/** The button named `name` in the nav bar of the screen on show, once it is there. */
+/**
+ * The button named `name` in the nav bar of the screen on show, once it is there: the bar is looked
+ * for each time, as one of a screen still loading gives way to another.
+ */
 export async function findNavBarButton(name: string): Promise<HTMLElement> {
-  return within(await screen.findByRole('banner')).findByRole('button', { name });
+  return waitFor(() => navBarButton(name));
 }
 
 /** Opens the nav bar's menu named `menu` («Ещё» for «⋯», «Добавить» for «+»), leaving it open. */

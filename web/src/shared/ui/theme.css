@@ -50,6 +50,9 @@
   --color-attention-tint: #fff4e5;
   /* The dimmed page behind an action sheet or dialog. */
   --color-overlay: rgb(0 0 0 / 0.35);
+  /* Behind a mark on a picture (PictureStrip: «1/16», a video's ▶, the buttons), which is on-icon:
+     dark enough to read on a white one, 5.7:1. The same in dark. */
+  --color-picture-mark: rgb(0 0 0 / 0.6);
   /* The hairline around a colour dot (Swatch), so a light colour shows on a cell. */
   --color-swatch-edge: rgb(0 0 0 / 0.12);
   /* The shadow that keeps the white check readable on a light colour circle (ColorChoice). */
@@ -246,6 +249,14 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* The browser takes only up and down (and two fingers) for itself: a sideways swipe goes back
+       or changes the tab (SwipeBack). An element that scrolls sideways still does. */
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* Zoomed in, a finger moves the page every way (SwipeBack sets it). */
+  html[data-zoomed-in] {
+    touch-action: auto;
   }
 
   body {

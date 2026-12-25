@@ -5,7 +5,6 @@ import io.github.aborgatin.familyapp.files.LargeEncryptedFiles;
 import io.github.aborgatin.familyapp.files.LargeEncryptedFiles.Stored;
 import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.video.CheckedVideo;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -56,7 +55,7 @@ public class KeptVideos {
   private final FolderRepository folders;
   private final UnusedVideos unused;
   private final LargeEncryptedFiles files;
-  private final SyncLock lock;
+  private final LockedChanges changes;
   private final TransactionTemplate transaction;
   private final Clock clock;
   private final long maxBytes;
@@ -77,7 +76,7 @@ public class KeptVideos {
       FolderRepository folders,
       UnusedVideos unused,
       LargeEncryptedFiles files,
-      SyncLock lock,
+      LockedChanges changes,
       TransactionTemplate transaction,
       Clock clock,
       @Value("${links.videos.max-size}") DataSize maxSize) {
@@ -86,7 +85,7 @@ public class KeptVideos {
     this.folders = folders;
     this.unused = unused;
     this.files = files;
-    this.lock = lock;
+    this.changes = changes;
     this.transaction = transaction;
     this.clock = clock;
     this.maxBytes = maxSize.toBytes();
@@ -108,34 +107,14 @@ public class KeptVideos {
 
   /**
    * Saves the file as a new Link without an address, the Member's own. {@code link} is asked once
-   * the file has arrived, inside the transaction and under the lock.
+   * the file has arrived, inside the transaction and under the lock. {@code link.video_busy} when
+   * too many arrive already, of this Member's or of all.
    */
   public void saveAsLink(UUID memberId, InputStream file, Supplier<NewVideoLink> link)
       throws IOException {
-    storeUpload(memberId, file, video -> linkService.saveVideo(link.get(), memberId, video));
-  }
-
-  /** Puts the file on a Link the Member sees that has no video. */
-  void addTo(UUID linkId, UUID memberId, InputStream file) throws IOException {
-    transaction.executeWithoutResult(status -> linkService.withoutVideo(linkId, memberId));
-    storeUpload(
-        memberId,
-        file,
-        video -> {
-          linkService.addVideo(linkId, memberId, video);
-          return true;
-        });
-  }
-
-  /**
-   * A Member's file, by {@link #store}; {@code link.video_busy} when too many arrive already, of
-   * this Member's or of all.
-   */
-  private void storeUpload(UUID memberId, InputStream file, Predicate<KeptVideo> use)
-      throws IOException {
     begin(memberId);
     try {
-      store(file, use);
+      store(file, video -> linkService.saveVideo(link.get(), memberId, video));
     } finally {
       end(memberId);
     }
@@ -163,7 +142,7 @@ public class KeptVideos {
    * {@code use} give it to a Link, in a transaction under the lock. When {@code use} doesn't want
    * it ({@code false}, answered here too) or anything fails, the video is deleted.
    */
-  private boolean store(InputStream file, Predicate<KeptVideo> use) throws IOException {
+  boolean store(InputStream file, Predicate<KeptVideo> use) throws IOException {
     UUID videoId = UUID.randomUUID();
     Instant deadline = clock.instant().plus(UPLOAD_LIMIT);
     unused.uploading(videoId, deadline.plus(FINISHING));
@@ -174,16 +153,14 @@ public class KeptVideos {
       KeptVideo video =
           new KeptVideo(videoId, stored.size(), stored.chunkSize(), checked.contentType());
       used =
-          Boolean.TRUE.equals(
-              transaction.execute(
-                  status -> {
-                    lock.lock();
-                    if (!use.test(video)) {
-                      return false;
-                    }
-                    unused.used(videoId);
-                    return true;
-                  }));
+          changes.makeIf(
+              () -> {
+                if (!use.test(video)) {
+                  return false;
+                }
+                unused.used(videoId);
+                return true;
+              });
     } finally {
       if (!used) {
         unused.add(videoId);
@@ -214,11 +191,7 @@ public class KeptVideos {
 
   /** The Member asks for the Link's video to be got from its source (ticket #268). */
   void askFor(UUID linkId, UUID memberId) {
-    transaction.executeWithoutResult(
-        status -> {
-          lock.lock();
-          linkService.askForVideo(linkId, memberId);
-        });
+    changes.make(() -> linkService.askForVideo(linkId, memberId));
   }
 
   /** The video, when the Member sees its Link; {@code link.video_not_found} otherwise. */

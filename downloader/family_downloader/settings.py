@@ -20,6 +20,8 @@ class Settings:
     data: Path
     # How yt-dlp is started; the tests put their own guard and a fake site in here.
     ytdlp: tuple[str, ...] = (sys.executable, "-m", "family_downloader.guarded")
+    # How one address is asked for a page job; the same for the tests.
+    fetching: tuple[str, ...] = (sys.executable, "-m", "family_downloader.fetching")
     # Seconds: between two questions for a job, between two words of a running one, and between two
     # tries of an upload.
     idle: float = 15

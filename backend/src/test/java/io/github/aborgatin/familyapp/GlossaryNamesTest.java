@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
  * web/eslint.config.js} (the {@code n1/glossary-names} rule) and matches them the same way, so the
  * two lists never drift. Methods a library type declares (an override of Spring's {@code
  * loadUserByUsername}) are not the app's names and are skipped. An entry with {@code termIn} (an
- * Idea's author, a Link's and a Recipe's note; GLOSSARY "Idea", "Link", "Recipe") is the term
- * inside those modules, as it is in the web's folders of those features.
+ * Idea's and a Kept page's author, a Link's and a Recipe's note; GLOSSARY "Idea", "Link", "Recipe")
+ * is the term inside those modules, as it is in the web's folders of those features.
  */
 class GlossaryNamesTest {
 

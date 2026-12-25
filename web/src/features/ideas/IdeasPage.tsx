@@ -11,6 +11,7 @@ import {
   Page,
   Sections,
   SegmentedControl,
+  TabContent,
 } from '@/shared/ui';
 import { ideaRowByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
@@ -80,6 +81,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
             <SegmentedControl
               label={t('ideas.segments')}
               labelHidden
+              tabs
               name="segment"
               options={[
                 { value: 'new', label: t('ideas.segmentNew', { n: bySegment.new.length }) },
@@ -93,40 +95,44 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
               onChange={setSegment}
             />
           </GroupedSection>
-          {shown.length === 0 ? (
-            <>
-              <EmptyState>{t(EMPTY_SEGMENT[segment])}</EmptyState>
-              {footer}
-            </>
-          ) : (
-            <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
-              {shown.map((idea) => {
-                const author = members?.get(idea.authorId);
-                const discussion = discussions.get(idea.id) ?? [];
-                const awaiting = isAwaitingAnswer(idea, discussion);
-                return (
-                  <ListRow
-                    key={idea.id}
-                    title={idea.title}
-                    wrapTitle
-                    subtitle={ideaRowByline(t, idea, members, discussion.length, now)}
-                    badges={
-                      awaiting || hasStatusBadge(idea) ? (
-                        <>
-                          {awaiting && <Badge tone="attention">{t('ideas.awaitingAnswer')}</Badge>}
-                          {hasStatusBadge(idea) && (
-                            <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
-                          )}
-                        </>
-                      ) : undefined
-                    }
-                    leading={author && <Initials name={author.displayName} />}
-                    to={ideaPath(idea.id)}
-                  />
-                );
-              })}
-            </GroupedSection>
-          )}
+          <TabContent>
+            {shown.length === 0 ? (
+              <>
+                <EmptyState>{t(EMPTY_SEGMENT[segment])}</EmptyState>
+                {footer}
+              </>
+            ) : (
+              <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
+                {shown.map((idea) => {
+                  const author = members?.get(idea.authorId);
+                  const discussion = discussions.get(idea.id) ?? [];
+                  const awaiting = isAwaitingAnswer(idea, discussion);
+                  return (
+                    <ListRow
+                      key={idea.id}
+                      title={idea.title}
+                      wrapTitle
+                      subtitle={ideaRowByline(t, idea, members, discussion.length, now)}
+                      badges={
+                        awaiting || hasStatusBadge(idea) ? (
+                          <>
+                            {awaiting && (
+                              <Badge tone="attention">{t('ideas.awaitingAnswer')}</Badge>
+                            )}
+                            {hasStatusBadge(idea) && (
+                              <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
+                            )}
+                          </>
+                        ) : undefined
+                      }
+                      leading={author && <Initials name={author.displayName} />}
+                      to={ideaPath(idea.id)}
+                    />
+                  );
+                })}
+              </GroupedSection>
+            )}
+          </TabContent>
           <Button variant="primary" onClick={suggest}>
             {t('ideas.suggest')}
           </Button>

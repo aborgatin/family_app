@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
 import { MEGABYTE } from './deviceVideos';
-import { linkRow } from './links';
+import { linkRow, takesAsking } from './links';
 import { network } from './network';
 import { server } from './server';
 import { syncServer } from './syncServer';
@@ -22,8 +22,8 @@ interface Upload {
   fields: Record<string, string>;
   /** Tells the app how much has gone out, 0 to 1. */
   progress: (part: number) => void;
-  /** The server took it: the video is on its Link, or a new Link, for the next pull. */
-  finish: (videoId?: string) => void;
+  /** The server took it: the video is a new Link, for the next pull. */
+  finish: () => void;
   refuse: (status: number, code: string, params?: Record<string, unknown>) => void;
   /** The connection breaks. */
   lose: () => void;
@@ -78,8 +78,8 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
         fields,
         aborted: false,
         progress: (part) => this.upload.onprogress?.({ loaded: part * 100, total: 100 }),
-        finish: (videoId = 'video-1') => {
-          take(fields, videoId);
+        finish: () => {
+          take(fields);
           answer(201, '');
         },
         refuse: (status, code, params = {}) => {
@@ -124,42 +124,36 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
  * video a Member asked for, each being looked for since, `titles` what the server had them called.
  */
 export function downloaderServer({ on = true } = {}) {
-  const asked: string[] = [];
   const titles: unknown[] = [];
+  const downloads = '/api/links/videos/downloads';
+  const asked = takesAsking(downloads, (row) => {
+    titles.push(row?.title);
+    return { videoState: row?.videoState === 'LONG' ? 'DOWNLOADING' : 'CHECKING' };
+  });
   server.use(
     http.get('/api/links/videos', () =>
       HttpResponse.json({ maxBytes: 500 * MEGABYTE, downloads: on }),
     ),
-    http.post<never, { linkId: string }>('/api/links/videos/downloads', async ({ request }) => {
-      if (!on) {
-        return HttpResponse.json({ code: 'link.downloads_off', params: {} }, { status: 409 });
-      }
-      const { linkId } = await request.json();
-      const row = syncServer.row('link', linkId);
-      asked.push(linkId);
-      titles.push(row?.title);
-      const long = row?.videoState === 'LONG';
-      syncServer.change('link', linkId, { videoState: long ? 'DOWNLOADING' : 'CHECKING' });
-      return new HttpResponse(null, { status: 204 });
-    }),
   );
+  if (!on) {
+    server.use(
+      http.post(downloads, () =>
+        HttpResponse.json({ code: 'link.downloads_off', params: {} }, { status: 409 }),
+      ),
+    );
+  }
   return { asked, titles };
 }
 
-function take(fields: Record<string, string>, videoId: string) {
-  const { linkId = '', folderId } = fields;
-  const video = { videoId, videoSize: 48 * MEGABYTE };
-  if (folderId === undefined) {
-    syncServer.change('link', linkId, video);
-    return;
-  }
+function take({ linkId = '', folderId = '', ...fields }: Record<string, string>) {
   // Its title and note as sent, `null` for one that wasn't.
   const text = Object.fromEntries(['title', 'note'].map((name) => [name, fields[name] ?? null]));
   const row = linkRow(20, folderId, '', {
     id: linkId,
     address: null,
     ...text,
-    ...video,
+    videoId: 'video-1',
+    videoSize: 48 * MEGABYTE,
   });
   syncServer.seed('link', [row]);
 }

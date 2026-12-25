@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -55,7 +56,13 @@ public final class FakeInternet implements Internet, DisposableBean {
   public static final String PUBLIC = "93.184.215.14";
 
   static final List<String> SECURE_HOSTS =
-      List.of("www.youtube.com", "i.ytimg.com", "secure.example");
+      List.of(
+          "www.youtube.com",
+          "i.ytimg.com",
+          "www.threads.com",
+          "www.instagram.com",
+          "t.me",
+          "secure.example");
 
   private final Map<String, Deque<InetAddress[]>> names = new ConcurrentHashMap<>();
   private final Map<String, HttpHandler> answers = new ConcurrentHashMap<>();
@@ -121,8 +128,12 @@ public final class FakeInternet implements Internet, DisposableBean {
   /** As {@link #page}, but counts {@code asked} down and answers once {@code answer} is. */
   public void heldPage(String address, String html, CountDownLatch asked, CountDownLatch answer) {
     page(address, html);
-    HttpHandler page = answers.get(address);
-    handles(
+    held(address, asked, answer);
+  }
+
+  /** What answers the address counts {@code asked} down first, and waits for {@code answer}. */
+  public void held(String address, CountDownLatch asked, CountDownLatch answer) {
+    beforeAnswering(
         address,
         exchange -> {
           asked.countDown();
@@ -131,7 +142,31 @@ public final class FakeInternet implements Internet, DisposableBean {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           }
-          page.handle(exchange);
+        });
+  }
+
+  /** The address counts {@code asked} down and is silent, for longer than any test waits. */
+  public void neverAnswers(String address, CountDownLatch asked) {
+    handles(
+        address,
+        exchange -> {
+          asked.countDown();
+          try {
+            Thread.sleep(TimeUnit.MINUTES.toMillis(1));
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
+  }
+
+  /** Does this with every request for the address, then answers it as already said. */
+  public void beforeAnswering(String address, Consumer<HttpExchange> first) {
+    HttpHandler answer = answers.get(address);
+    handles(
+        address,
+        exchange -> {
+          first.accept(exchange);
+          answer.handle(exchange);
         });
   }
 

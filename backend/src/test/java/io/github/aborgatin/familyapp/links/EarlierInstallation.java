@@ -8,14 +8,17 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
+import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.autoconfigure.web.servlet.SpringBootMockMvcBuilderCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -31,16 +34,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * An installation of the release before short titles (ticket #283): its database is at {@code V59},
- * with Anna's Shared Folder «Кино» and the Links a test writes, as that release left them. {@link
- * #start} updates it: the app of today runs on the same database, and can be started again.
+ * An installation of an earlier release: its database is at that release's version, with Anna's
+ * Shared Folder «Кино» and the Links a test writes, as that release left them. {@link #start}
+ * updates it: the app of today runs on the same database, and can be started again.
  */
-final class InstallationBeforeShortTitles {
-
-  static final String DATABASE_VERSION = "59";
+final class EarlierInstallation {
 
   /** When the app runs: later than every Link was saved. */
-  static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
+  static final Instant START = RestartedApp.START;
 
   final JdbcTemplate jdbc;
   final InMemoryFileStore files = new InMemoryFileStore();
@@ -50,12 +51,13 @@ final class InstallationBeforeShortTitles {
   private final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
   private int saved;
 
-  InstallationBeforeShortTitles() {
+  /** {@code databaseVersion}: of the last migration that release had. */
+  EarlierInstallation(String databaseVersion) {
     DriverManagerDataSource database =
         new DriverManagerDataSource(
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     jdbc = new JdbcTemplate(database);
-    new MigrationSchema("public", database, jdbc).migrateTo(DATABASE_VERSION);
+    new MigrationSchema("public", database, jdbc).migrateTo(databaseVersion);
     FreshInstallation.addMember(jdbc, "anna@example.com", "secret123", "Анна", "FEMININE");
     annaId = jdbc.queryForObject("SELECT id FROM member", UUID.class);
     cinema = folder("Кино", "SHARED");
@@ -93,6 +95,35 @@ final class InstallationBeforeShortTitles {
         pictureId,
         Timestamp.from(createdAt));
     return id;
+  }
+
+  /** The Folder Anna saved into last. */
+  void lastFolder(UUID folder) {
+    jdbc.update(
+        "INSERT INTO last_folder (id, member_id, folder_id) VALUES (?, ?, ?)",
+        UUID.randomUUID(),
+        annaId,
+        folder);
+  }
+
+  void delete(UUID link) {
+    jdbc.update("UPDATE link SET deleted = true WHERE id = ?", link);
+  }
+
+  /** The Link has a Kept video. */
+  void video(UUID link) {
+    jdbc.update(
+        """
+        UPDATE link SET video_id = gen_random_uuid(), video_size = 1, video_chunk_size = 1,
+          video_type = 'video/mp4' WHERE id = ?
+        """,
+        link);
+  }
+
+  /** The Link has only a Kept video, no address. */
+  void onlyVideo(UUID link) {
+    video(link);
+    jdbc.update("UPDATE link SET address = NULL WHERE id = ?", link);
   }
 
   /** A Link whose page is still to be read, after so many attempts, a minute before the start. */
@@ -146,20 +177,27 @@ final class InstallationBeforeShortTitles {
     return jdbc.queryForObject("SELECT last_value FROM version_seq", Long.class);
   }
 
-  /** Starts the app {@code later} than {@link #START}, with these sites there to be read. */
-  Running start(Duration later, Consumer<FakeInternet> sites) throws Exception {
+  /**
+   * Starts the app {@code later} than {@link #START}, with these sites there to be read, and with
+   * these {@code settings} besides the usual ones.
+   */
+  Running start(Duration later, Consumer<FakeInternet> sites, String... settings) throws Exception {
     Sites.prepare = sites;
     Sites.files = files;
     Sites.now = START.plus(later);
     ConfigurableApplicationContext app =
         HttpDevice.startApp(
             postgres,
-            List.of(
-                "--links.previews.enabled=true",
-                "--links.previews.time-limit=3s",
-                "--links.downloader.server-key=" + TestDownloader.KEY),
+            Stream.concat(
+                    Stream.of(
+                        "--links.previews.enabled=true",
+                        "--links.previews.time-limit=3s",
+                        "--links.downloader.server-key=" + TestDownloader.KEY),
+                    Arrays.stream(settings))
+                .toList(),
             TestClock.Config.class,
             PreviewTest.AddedLinks.class,
+            InMemoryLargeFileStore.Config.class,
             Sites.class);
     DefaultMockMvcBuilder builder = MockMvcBuilders.webAppContextSetup((WebApplicationContext) app);
     new SpringBootMockMvcBuilderCustomizer((WebApplicationContext) app).customize(builder);

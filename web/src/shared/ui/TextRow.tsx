@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ROW_FRAME } from './GroupedSection';
 import { LinkedText } from './LinkedText';
 
@@ -6,10 +7,15 @@ interface TextRowProps {
   text: string;
   /** Its place in a list of them (a Recipe's steps), a grey number at the left. */
   number?: number;
+  /** What belongs to the text, under it in the same row (a post's `PictureStrip`). */
+  below?: ReactNode;
 }
 
-/** A text to read as a row of a `GroupedSection`: a Recipe's note, or a numbered step of it. */
-export function TextRow({ text, number }: TextRowProps) {
+/**
+ * A text to read as a row of a `GroupedSection`: a Recipe's note, or a numbered step of it. An empty
+ * one takes no room over what is `below`.
+ */
+export function TextRow({ text, number, below }: TextRowProps) {
   return (
     <div className={`${ROW_FRAME} flex gap-3 py-2.5 text-body`}>
       {number !== undefined && (
@@ -17,9 +23,14 @@ export function TextRow({ text, number }: TextRowProps) {
           {number}
         </span>
       )}
-      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap select-text">
-        <LinkedText text={text} />
-      </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        {text !== '' && (
+          <p className="wrap-anywhere whitespace-pre-wrap select-text">
+            <LinkedText text={text} />
+          </p>
+        )}
+        {below}
+      </div>
     </div>
   );
 }

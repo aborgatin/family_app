@@ -136,6 +136,16 @@ export async function flushOutbox(): Promise<void> {
 }
 
 /**
+ * Does what only the server can: online only, unlike the other changes (S4). What was changed
+ * offline goes first, so the row it is about is there; the next pull brings the result.
+ */
+export async function onServer(request: () => Promise<void>): Promise<void> {
+  await flushOutbox();
+  await request();
+  requestSync();
+}
+
+/**
  * Logout: stops syncing and wipes the local store, Outbox included, so the next person on the
  * device sees none of this Member's data.
  */

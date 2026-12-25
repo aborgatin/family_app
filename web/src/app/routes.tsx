@@ -44,9 +44,12 @@ import {
   FolderPage,
   FolderSettingsPage,
   LINK_PATH,
+  LINK_READING_PATH,
   LinkPage,
+  LinkReadingPage,
   LINKS_PATH,
   LinksPage,
+  PostPictureKeeper,
   SHORTCUT_SETTINGS_PATH,
   ShortcutKeysPage,
 } from '@/features/links';
@@ -142,12 +145,13 @@ export const routes: RouteObject[] = [
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
         // Beside every screen, each Recipe's cover is kept on the device (with the Module on), and
-        // the Links' videos a Member asked for.
+        // the Links' videos a Member asked for; pictures of posts that are gone are dropped.
         element: (
           <AuthGuard>
             <RecipeCovers />
             <DeletedListToast />
             <DeviceVideoKeeper />
+            <PostPictureKeeper />
           </AuthGuard>
         ),
         errorElement: <ScreenErrorPage />,
@@ -192,6 +196,7 @@ export const routes: RouteObject[] = [
           { path: FOLDER_PATH, element: <FolderPage /> },
           { path: FOLDER_SETTINGS_PATH, element: <FolderSettingsPage /> },
           { path: LINK_PATH, element: <LinkPage /> },
+          { path: LINK_READING_PATH, element: <LinkReadingPage /> },
           { path: RECIPES_PATH, element: <RecipesPage homePath={HOME_PATH} /> },
           { path: RECIPE_PATH, element: <RecipePage /> },
           { path: RECIPE_EDIT_PATH, element: <RecipeEditPage /> },

@@ -54,6 +54,8 @@ services:
       # The optional downloader's key; blank: the app has no downloads (deployment.md "The downloader").
       DOWNLOADER_SERVER_KEY: ${DOWNLOADER_SERVER_KEY:-}
       DOWNLOADER_HOME_KEY: ${DOWNLOADER_HOME_KEY:-}
+      # The trial of keeping articles; off unless `true` (deployment.md "The trial of articles").
+      ARTICLES_ENABLED: ${ARTICLES_ENABLED:-false}
       TZ: ${TZ:-Europe/Berlin}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health"]

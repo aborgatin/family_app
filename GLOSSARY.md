@@ -338,7 +338,7 @@ The file of a Link's video held by the app itself, downloaded from the source or
 _Avoid_: Archive, download, media, cached video, Document
 
 **Kept page** — —:
-What the page of a Link says and shows, held by the app itself so it is read without the source's app or an account there: a post, a thread (its author's first post and their own continuations, without anyone's replies) or an article, with its author, text and pictures in the source's order. It stays as it was when the source changes or removes the page, until a Member gets it again («Скачать заново») or deletes it («Удалить сохранённое»), which leaves the Link. One got only in part says «Сохранено не полностью».
+What the page of a Link says and shows, held by the app itself so it is read without the source's app or an account there: a post, a thread (its author's first post and their own continuations, without anyone's replies) or an article, with its author, text and pictures in the source's order. It stays as it was when the source changes or removes the page, until a Member gets it again («Скачать заново») or deletes it («Удалить сохранённое»), which leaves the Link. One got only in part says «Сохранено не полностью»; the app may still try for the rest a while, and what it then gets takes its place.
 _Avoid_: Archive, snapshot, copy, HTML, PDF, reader view, saved post
 
 **Device copy** — «На этом устройстве»:
@@ -346,11 +346,11 @@ A copy of a Kept video that a Member saved on one device («Сохранить �
 _Avoid_: Download, offline video, cached video, saved video
 
 **Downloader** — —:
-The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later.
+The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later. It isn't asked for a Threads video, which the app gets itself with the Kept page.
 _Avoid_: Bot, scraper, crawler, worker, yt-dlp
 
 **Home downloader** — —:
-The same Downloader on a computer at home, for what a source refuses to the server; optional. Until that computer is awake and takes the video, for up to seven days, the Link says «Видео скачается позже».
+The same Downloader on a computer at home, for what a source refuses to the server; optional. It also brings the page of a post or an article for its Kept page, which the app then reads itself. Until that computer is awake and takes the job, for up to seven days, the Link says «Видео скачается позже», «Пост сохранится позже» or «Текст сохранится позже».
 _Avoid_: Local downloader, laptop, proxy, second downloader
 
 **Shortcut key** — —:

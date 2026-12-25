@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from './Link';
+import { BackLink } from './BackLink';
 import { OfflineIndicator, useRegisterNavBar } from './OfflineIndicator';
 
 /** The previous screen of a `Page`: where its back button goes, and the title it shows. */
@@ -42,11 +42,7 @@ export function Page({ title, subtitle, back, actions, children }: PageProps) {
       >
         <div className="mx-auto grid min-h-11 max-w-160 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 px-safe-2">
           <div className="flex min-w-0 justify-start">
-            {back !== undefined && (
-              <Link to={back.to} icon="back">
-                {back.title}
-              </Link>
-            )}
+            {back !== undefined && <BackLink back={back} />}
           </div>
           <div
             aria-hidden="true"

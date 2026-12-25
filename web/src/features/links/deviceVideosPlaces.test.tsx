@@ -12,6 +12,7 @@ import {
 } from '@/test/deviceVideos';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, linkRow } from '@/test/links';
+import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -200,7 +201,9 @@ describe('The texts about a video', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
     renderApp(`/links/${film.id}`);
     const player = await screen.findByLabelText('Дюна', { selector: 'video' });
-    syncServer.goOffline();
+    // A later answer would bring the player back.
+    await network.answered();
+    network.goOffline();
     fireEvent.error(player);
 
     expect(await screen.findByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();

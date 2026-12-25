@@ -34,7 +34,7 @@ describe('A Link’s description', () => {
     renderApp(`/links/folders/${cinema.id}`);
     await screen.findByRole('link', { name: /^Сырники/ });
     expect(linkRows('Ссылки')).toEqual([
-      'instagram · Сырники за 15 минут… | instagram.com',
+      'instagram · Сырники за 15 минут… | Instagram',
       'web · Чай | example.com',
     ]);
 
@@ -43,7 +43,7 @@ describe('A Link’s description', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
-        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | instagram.com`,
+        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | Instagram`,
         'web · Чай | example.com',
       ]);
     });
@@ -115,7 +115,7 @@ describe('A Link’s description', () => {
     await user.type(search, 'жарить');
     await waitFor(() => {
       expect(linkRows('Найдено')).toEqual([
-        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | Кухня · instagram.com`,
+        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | Кухня · Instagram`,
       ]);
     });
 

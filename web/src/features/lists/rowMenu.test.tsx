@@ -11,7 +11,7 @@ import {
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
-import { fakeTimeUser, pass } from '@/test/fakeTime';
+import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
 import { confirmDelete, listMenuEntries } from '@/test/listMenu';
 import { findMessage } from '@/test/messages';
@@ -30,11 +30,7 @@ const school = childListRow(3, 'Школа', 'TODO');
 const garage = listRow(4, 'Гараж', 'SHOPPING', { ownerId: boris.id });
 
 beforeEach(() => {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'Date'],
-    shouldAdvanceTime: true,
-    now: new Date(2026, 10, 10, 12, 0),
-  });
+  fakeTime(new Date(2026, 10, 10, 12, 0));
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
   syncServer.seed('child', [masha]);

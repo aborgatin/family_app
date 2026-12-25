@@ -86,8 +86,28 @@ function appNameInHtml(): Plugin {
   };
 }
 
+/**
+ * `scripts/dev.sh` opened from a phone, at http://192.168…: a browser has no `crypto.randomUUID`
+ * there (only on https and localhost), and nothing could be added. Not in the build.
+ */
+function randomUuidOverHttp(): Plugin {
+  return {
+    name: 'family-app:random-uuid-over-http',
+    apply: 'serve',
+    transformIndexHtml: () => [
+      {
+        tag: 'script',
+        injectTo: 'head-prepend',
+        children:
+          'crypto.randomUUID ??= () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, ' +
+          '(c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));',
+      },
+    ],
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), appNameInHtml(), VitePWA(pwaOptions)],
+  plugins: [react(), tailwindcss(), appNameInHtml(), randomUuidOverHttp(), VitePWA(pwaOptions)],
   resolve: {
     // Mirrors tsconfig "paths". Cross-folder imports use it (M3, see eslint.config.js).
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

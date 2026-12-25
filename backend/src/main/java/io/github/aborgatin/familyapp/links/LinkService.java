@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
+import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The {@code link} table of the sync push and pull (spec #235, ticket #262). */
 @Service
@@ -31,6 +33,9 @@ class LinkService implements SyncableTable {
   private final LinkPictures pictures;
   private final UnusedVideos unusedVideos;
   private final VideoDownloads downloads;
+  private final PostVideos postVideos;
+  private final KeptPages keptPages;
+  private final SyncLock lock;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -43,6 +48,9 @@ class LinkService implements SyncableTable {
       LinkPictures pictures,
       UnusedVideos unusedVideos,
       VideoDownloads downloads,
+      PostVideos postVideos,
+      KeptPages keptPages,
+      SyncLock lock,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
@@ -53,6 +61,9 @@ class LinkService implements SyncableTable {
     this.pictures = pictures;
     this.unusedVideos = unusedVideos;
     this.downloads = downloads;
+    this.postVideos = postVideos;
+    this.keptPages = keptPages;
+    this.lock = lock;
     this.events = events;
     this.clock = clock;
   }
@@ -67,10 +78,11 @@ class LinkService implements SyncableTable {
    * becomes the Creator) or changes the fields it carries, never the address ({@code
    * link.address_immutable}); {@code folderId} moves it. A delete soft-deletes. {@code videoId:
    * null} removes the Kept video, not from a Link without an address, which would have nothing left
-   * ({@code link.video_only}); a video comes only by its upload ({@link KeptVideos}). A new Link
-   * has its page read later ({@link LinkPreviews}) and is a job for the downloader ({@link
-   * VideoDownloads}). Delete wins, also over saving into a deleted Folder. A Link in another
-   * Member's Private Folder, and such a Folder, are {@code folder.not_found} (A1).
+   * ({@code link.video_only}); a video comes only through {@link KeptVideos}. A new Link has its
+   * page read later, for its preview ({@link LinkPreviews}) and, of a known source, to be kept
+   * ({@link KeptPageReading}), and is a job for the downloader ({@link VideoDownloads}). Delete
+   * wins, also over saving into a deleted Folder. A Link in another Member's Private Folder, and
+   * such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -95,8 +107,10 @@ class LinkService implements SyncableTable {
     LinkDetails details = LinkDetails.after(operation, null);
     Link link =
         new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details);
+    keptPages.expect(link);
     save(link, operation.via());
     downloads.add(link);
+    keptPages.queue(link);
     previews.add(operation.id(), Objects.requireNonNull(details.address()));
     if (!operation.quiet()) {
       added(folder.id(), operation.id(), operation.memberId(), operation.via());
@@ -168,29 +182,24 @@ class LinkService implements SyncableTable {
   }
 
   /**
-   * The Link, for a video to be put on: {@code link.not_found} when it is gone, or its Folder is
-   * another Member's Private one by now, {@code link.video_exists} when it has a video.
+   * The Member asks for the Link's video to be got from its source: {@code link.not_found} when the
+   * Link is gone, or its Folder is another Member's Private one, {@code link.video_exists} when it
+   * has a video.
    */
-  Link withoutVideo(UUID linkId, UUID memberId) {
+  void askForVideo(UUID linkId, UUID memberId) {
     Link link = visible(linkId, memberId);
     if (link.video() != null) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.video_exists", Map.of("linkId", linkId.toString()));
     }
-    return link;
+    downloads.ask(link);
   }
 
-  /** Puts the uploaded video on the Link ({@link #withoutVideo}); an edit, so no event. */
-  void addVideo(UUID linkId, UUID memberId, KeptVideo video) {
-    Link link = withoutVideo(linkId, memberId);
-    link.changeVideo(video);
-    links.saveAndFlush(link);
-    downloads.forget(linkId);
-  }
-
-  /** The Member asks for the Link's video ({@link #withoutVideo}) to be got from its source. */
-  void askForVideo(UUID linkId, UUID memberId) {
-    downloads.ask(withoutVideo(linkId, memberId));
+  /** The Member asks for the Link's page to be kept ({@link KeptPages#ask}). */
+  @Transactional
+  void askForPage(UUID linkId, UUID memberId) {
+    lock.lock();
+    keptPages.ask(visible(linkId, memberId));
   }
 
   private Link visible(UUID linkId, UUID memberId) {
@@ -214,6 +223,9 @@ class LinkService implements SyncableTable {
       removeVideo(operation, link);
     }
     links.saveAndFlush(link);
+    if (from.isPrivate() != to.isPrivate()) {
+      keptPages.moved(link.id());
+    }
     if (from.isPrivate() && !to.id().equals(from.id()) && !operation.quiet()) {
       added(to.id(), link.id(), operation.memberId(), operation.via());
     }
@@ -233,6 +245,7 @@ class LinkService implements SyncableTable {
           HttpStatus.CONFLICT, "link.video_only", Map.of("linkId", link.id().toString()));
     }
     unusedVideos.add(video.id());
+    postVideos.removed(link);
     link.changeVideo(null);
   }
 
@@ -270,6 +283,7 @@ class LinkService implements SyncableTable {
       unusedVideos.add(link.video().id());
     }
     downloads.forget(link.id());
+    keptPages.deleteOf(link);
     link.markDeleted();
     links.saveAndFlush(link);
     return Outcome.APPLIED;
@@ -306,6 +320,13 @@ class LinkService implements SyncableTable {
           fields.put("videoSize", video == null ? null : video.size());
           VideoState state = link.videoState();
           fields.put("videoState", state == null ? null : state.name());
+          fields.put("pageReadable", keptPages.canRead(link));
+          PageState pageState = link.pageState();
+          fields.put("pageState", pageState == null ? null : pageState.name());
+          KeptSummary kept = link.kept();
+          fields.put("keptPosts", kept == null ? null : kept.posts());
+          fields.put("keptPictures", kept == null ? null : kept.pictures());
+          fields.put("keptIncomplete", kept == null ? null : kept.incomplete());
           fields.put("creatorId", link.creatorId().toString());
           fields.put("createdAt", link.createdAt().toString());
         });

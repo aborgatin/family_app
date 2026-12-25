@@ -16,8 +16,9 @@ import org.junit.jupiter.params.provider.Arguments;
  * the Goals rules (spec #167 "Java ports"), {@code web/src/features/goals/cases/*.json}, to {@code
  * goals/cases/}, the Lessons rule (spec #330), {@code web/src/features/lessons/cases/*.json}, to
  * {@code lessons/cases/}, and the Recipes rules (spec #218: comparing Ingredient names, what goes
- * on a Shopping list, finding a Recipe) and a Link's texts from its page (spec #279), {@code
- * web/src/shared/cases/*.json}, to {@code shared/cases/}. Each case is named as on the web side.
+ * on a Shopping list, finding a Recipe), a Link's texts from its page (spec #279) and finding a
+ * Link (#316), {@code web/src/shared/cases/*.json}, to {@code shared/cases/}. Each case is named as
+ * on the web side.
  */
 public final class RuleCases {
 

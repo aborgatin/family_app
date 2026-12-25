@@ -24,14 +24,7 @@ class ChildFieldDefaultsTest {
   void defaultsComeOnceAndNeverComeBackAfterAMemberChangesThem() throws Exception {
     HttpDevice anna = new HttpDevice();
     try (ConfigurableApplicationContext app = HttpDevice.startApp(postgres)) {
-      anna.at(app).send("GET", "/api/auth/session", null);
-      anna.send(
-          "POST",
-          "/api/auth/bootstrap",
-          """
-          {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-           "grammaticalGender":"FEMININE"}
-          """);
+      anna.at(app).bootstrapAnna();
 
       List<Map<String, Object>> defaults = childFields(anna);
       assertThat(defaults).extracting(f -> field(f, "name")).containsExactly("Вес", "Рост");

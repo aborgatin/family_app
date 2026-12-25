@@ -13,7 +13,7 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { watchPage } from '@/test/dom';
-import { fakeTimeUser, pass } from '@/test/fakeTime';
+import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
 import { bringToForeground } from '@/test/foreground';
 import { askToDeleteFromHome, expectNoToday, expectToday, pinnedSection } from '@/test/home';
 import { confirmDelete } from '@/test/listMenu';
@@ -36,11 +36,7 @@ const REJECTED = 'Не удалось сохранить: это может сд
 const NO_SUCH_LIST = 'Такого списка нет: возможно, его удалили.';
 
 beforeEach(() => {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'Date'],
-    shouldAdvanceTime: true,
-    now: new Date(2026, 10, 10, 12, 0),
-  });
+  fakeTime(new Date(2026, 10, 10, 12, 0));
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
   syncServer.seed('list', [groceries, market]);

@@ -13,6 +13,7 @@ import {
   SearchField,
   Sections,
   SegmentedControl,
+  TabContent,
 } from '@/shared/ui';
 import { NewRecipeSheet } from './NewRecipeSheet';
 import { RecipeCover } from './RecipeCover';
@@ -80,6 +81,7 @@ export function RecipesPage({ homePath }: RecipesPageProps) {
           <SegmentedControl
             label={t('recipes.tabs')}
             labelHidden
+            tabs
             name="tab"
             options={[
               { value: 'saved', label: t('recipes.saved') },
@@ -119,29 +121,31 @@ export function RecipesPage({ homePath }: RecipesPageProps) {
             }
           />
         )}
-        {load.status === 'loading' ? (
-          <EmptyState role="status">{t('common.loading')}</EmptyState>
-        ) : inTab.length === 0 ? (
-          <EmptyTab tab={tab} onAdd={startAdding} />
-        ) : found.length === 0 ? (
-          <EmptyState icon="search" role="status">
-            {t('recipes.nothingFound')}
-          </EmptyState>
-        ) : tab === 'saved' ? (
-          <SavedRecipes recipes={found} />
-        ) : (
-          <PictureGrid label={t('recipes.favourites')}>
-            {found.map((recipe) => (
-              <PictureCard
-                key={recipe.id}
-                to={recipePath(recipe.id)}
-                title={recipe.name}
-                subtitle={minutesText(t, recipe)}
-                picture={<RecipeCover recipe={recipe} />}
-              />
-            ))}
-          </PictureGrid>
-        )}
+        <TabContent>
+          {load.status === 'loading' ? (
+            <EmptyState role="status">{t('common.loading')}</EmptyState>
+          ) : inTab.length === 0 ? (
+            <EmptyTab tab={tab} onAdd={startAdding} />
+          ) : found.length === 0 ? (
+            <EmptyState icon="search" role="status">
+              {t('recipes.nothingFound')}
+            </EmptyState>
+          ) : tab === 'saved' ? (
+            <SavedRecipes recipes={found} />
+          ) : (
+            <PictureGrid label={t('recipes.favourites')}>
+              {found.map((recipe) => (
+                <PictureCard
+                  key={recipe.id}
+                  to={recipePath(recipe.id)}
+                  title={recipe.name}
+                  subtitle={minutesText(t, recipe)}
+                  picture={<RecipeCover recipe={recipe} />}
+                />
+              ))}
+            </PictureGrid>
+          )}
+        </TabContent>
       </Sections>
     </Page>
   );

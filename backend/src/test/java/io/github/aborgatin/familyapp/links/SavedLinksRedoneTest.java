@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
-import io.github.aborgatin.familyapp.links.InstallationBeforeShortTitles.Running;
+import io.github.aborgatin.familyapp.links.EarlierInstallation.Running;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import io.github.aborgatin.familyapp.recipes.Photos;
 import java.time.Duration;
@@ -56,7 +56,7 @@ class SavedLinksRedoneTest {
   static final String ARTICLE_TITLE =
       "Как выбрать велосипед для ребёнка: размер колёс, вес рамы и…";
 
-  final InstallationBeforeShortTitles installation = new InstallationBeforeShortTitles();
+  final EarlierInstallation installation = new EarlierInstallation("59");
 
   /** Saved last, so once it is redone every other one was tried. */
   UUID last() {
@@ -65,6 +65,13 @@ class SavedLinksRedoneTest {
 
   static void awaitRedone(Running app, UUID link) throws Exception {
     LockWaits.waitUntil(() -> app.field(link, "pageDescription") != null);
+  }
+
+  /** The pages asked for, but those that posts are kept from ({@link PostsOfSavedLinksTest}). */
+  static List<String> asked(Running app) {
+    return app.internet().requests().stream()
+        .filter(address -> !address.endsWith("/embed/captioned/"))
+        .toList();
   }
 
   /** Waits until a Link saved now has its preview: whatever was due before is tried by then. */
@@ -244,18 +251,11 @@ class SavedLinksRedoneTest {
     UUID article = installation.link(ARTICLE, ARTICLE_STORED, null);
     installation.jdbc.update("UPDATE link SET title = 'Наше', note = 'На ужин'");
     UUID own = installation.folder("Моё", "PRIVATE");
-    installation.jdbc.update(
-        "INSERT INTO last_folder (id, member_id, folder_id) VALUES (?, ?, ?)",
-        UUID.randomUUID(),
-        installation.annaId,
-        own);
+    installation.lastFolder(own);
     UUID deleted = installation.link(SOUP + "?deleted", SOUP_STORED, null);
-    installation.jdbc.update("UPDATE link SET deleted = true WHERE id = ?", deleted);
+    installation.delete(deleted);
     UUID video = installation.link(SOUP + "?video", null, null);
-    installation.jdbc.update(
-        "UPDATE link SET address = NULL, video_id = gen_random_uuid(), video_size = 1,"
-            + " video_chunk_size = 1, video_type = 'video/mp4' WHERE id = ?",
-        video);
+    installation.onlyVideo(video);
     UUID last = last();
     long before = installation.version();
 
@@ -280,7 +280,7 @@ class SavedLinksRedoneTest {
                   assertThat(SyncRequests.fieldsOf(row)).containsEntry("folderId", own.toString()));
       assertThat(SyncRequests.change(app.anna(), before, "link", deleted)).isNull();
       assertThat(SyncRequests.change(app.anna(), before, "link", video)).isNull();
-      assertThat(app.internet().requests()).containsExactly(SOUP);
+      assertThat(asked(app)).containsExactly(SOUP);
     }
   }
 
@@ -370,7 +370,7 @@ class SavedLinksRedoneTest {
       }
       assertThat(app.field(walk, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
       assertThat(app.field(article, "title")).isNull();
-      assertThat(app.internet().requests()).hasSize(2).doesNotContain(SOUP, WALK);
+      assertThat(asked(app)).hasSize(2).doesNotContain(SOUP, WALK);
     }
   }
 
@@ -396,7 +396,7 @@ class SavedLinksRedoneTest {
       answer.countDown();
       awaitRedone(app, last);
 
-      assertThat(app.internet().requests()).containsExactly(WALK, newOne, SOUP);
+      assertThat(asked(app)).containsExactly(WALK, newOne, SOUP);
     }
   }
 }

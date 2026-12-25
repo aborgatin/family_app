@@ -4,11 +4,14 @@ import fs from "node:fs";
 import {
   announcementsArrived,
   answerFetch,
+  closeRowWithFinger,
   connectAssistants,
   editIn,
   failClipboard,
   failFetch,
   hang,
+  holdSwipeBack,
+  holdTabSwipe,
   logAssistantActions,
   noChildFields,
   noLists,
@@ -17,9 +20,12 @@ import {
   rejectPushes,
   rowActions,
   rowMenu,
+  scrollWithFinger,
   section,
   shortenTimer,
   sqlEscaped,
+  swipeBackTo,
+  swipeToTab,
   toSection,
   today,
   updateInstalling,
@@ -618,22 +624,61 @@ const cinemaFolder = [
   { click: "role=link[name=/^Кино/]" },
   { waitFor: "role=link[name=/^Дюна/]" },
 ];
-/** Two tiny real videos (#267): H.264 in MP4, ten seconds, and the same said to be of another codec. */
+/** A tiny real video (#267): H.264 in MP4, ten seconds. */
 const VIDEO = fs.readFileSync(
   new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
 );
-const video = (buffer = VIDEO) => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer });
-/** Steps on a Link's screen that upload a video onto it, for real, through the app. */
-const addVideo = [
-  (page) => page.getByLabel("Добавить видео").setInputFiles(video()),
+const VIDEO_FILE = { name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO };
+/**
+ * Steps on the screen of this Link that give it a video, as a downloader would: a real one, uploaded
+ * as a Link of its own and then moved here in the database, as no downloader runs.
+ */
+const addVideoTo = (link) => [
+  async (page, { sql }) => {
+    const uploaded = "11c00000-0000-4000-8000-0000000000ff";
+    const cookies = await page.context().cookies();
+    const xsrf = cookies.find(({ name }) => name === "XSRF-TOKEN")?.value ?? "";
+    const answer = await page.request.post(new URL("/api/links/videos", page.url()).href, {
+      headers: { "X-XSRF-TOKEN": decodeURIComponent(xsrf) },
+      multipart: {
+        linkId: uploaded,
+        folderId: "f01de000-0000-4000-8000-000000000001",
+        file: VIDEO_FILE,
+      },
+    });
+    if (!answer.ok()) throw new Error(`the video wasn't taken: ${answer.status()}`);
+    await sql(`
+      BEGIN;
+      CREATE TEMP TABLE kept AS
+        SELECT video_id, video_size, video_chunk_size, video_type FROM link WHERE id = '${uploaded}';
+      UPDATE link SET deleted = TRUE, address = 'https://example.com/', video_id = NULL,
+        video_size = NULL, video_chunk_size = NULL, video_type = NULL
+      WHERE id = '${uploaded}';
+      UPDATE link SET video_id = kept.video_id, video_size = kept.video_size,
+        video_chunk_size = kept.video_chunk_size, video_type = kept.video_type
+      FROM kept WHERE id = '${link}';
+      COMMIT;`);
+    await page.reload();
+  },
   { waitFor: "role=button[name=\"Удалить видео\"]" },
+];
+/** `addVideoTo` «Дюна». */
+const addVideo = addVideoTo("11c00000-0000-4000-8000-000000000001");
+/** The «+» of «Ссылки» and of a Folder. */
+const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/** Steps that choose this file in «Новая ссылка», fill in the rest by `more` steps and send it. */
+const sendVideo = (file, ...more) => [
+  NEW_LINK,
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(file),
+  ...more,
+  { click: 'role=dialog >> role=button[name="Готово"]' },
 ];
 /** Steps on a Folder's screen that save a video there as a Link without an address. */
 const videoFromPhone = [
-  { click: 'role=banner >> role=button[name="Новая ссылка"]' },
-  (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
-  { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
-  { click: 'role=dialog >> role=button[name="Готово"]' },
+  ...sendVideo(VIDEO_FILE, {
+    fill: 'role=dialog >> role=textbox[name="Заметка"]',
+    value: "Утренник, 20 декабря",
+  }),
   { waitFor: "role=link[name=/С телефона/]" },
 ];
 /** Plays Device copies (#290) in the blocked service worker's place. */
@@ -692,6 +737,30 @@ const playAndSeek = async (page) => {
     throw new Error(`the video wasn't read by ranges: ${parts}`);
   }
 };
+const posts = (...texts) => texts.map((text) => ({ kind: "POST", text }));
+const HIKE = posts(
+  "Собрались в поход с ночёвкой, а рюкзак уже весит как шкаф?\n\nСобрала список, по которому хожу "
+    + "пятый год: что беру всегда, что только в холод, а что каждый раз лежит на дне и ни разу не "
+    + "пригодилось. Дальше по порядку, от палатки до ложки. Сохраните, чтобы не искать перед выездом, "
+    + "и вычеркните то, что вам не нужно: у каждого свой темп и своя спина.",
+  ...["Палатка: проверьте дуги дома", "Спальник по нижней температуре", "Коврик, он важнее спальника",
+    "Фонарь на лоб и запасные батарейки", "Дождевик, даже если обещали солнце", "Две пары носков",
+    "Аптечка: пластыри, бинт, от аллергии", "Вода: два литра на человека", "Горелка и один баллон",
+    "Котелок с крышкой", "Ложка, она одна", "Крупа, расфасованная по порциям",
+    "Орехи и сухофрукты в карман", "Соль в маленькой коробочке", "Спички в двух местах", "Карта на бумаге",
+    "Заряженный телефон в режиме полёта", "Пакеты для мусора", "Верёвка, пять метров",
+    "Тёплая кофта на вечер", "Шапка, летом тоже", "Мыло и полотенце", "Свисток каждому ребёнку",
+    "И скажите дома, куда идёте\nhttps://hike.example.com/list"].map((text, i) => `${i + 1}/ ${text}`),
+);
+const TULIPS = posts(
+  "Луковицы сажаю, когда ночью стабильно меньше десяти градусов.\nГлубина: три высоты луковицы.",
+);
+const BREAD = posts(
+  "Закваска за пять дней: мука, вода и терпение.",
+  "День первый: поровну цельной муки и тёплой воды, накрыть и забыть до завтра.",
+  "День второй: половину убрать, добавить свежей муки и воды.",
+  "День третий: пахнет странно, так и надо.",
+);
 /**
  * As if a downloader ran (#268): the Links of «Кино» in each state of a video it gets, newest first
  * downloading, failed, too large and longer than ten minutes.
@@ -732,8 +801,389 @@ const linkDownload = (name, row, shown, ...before) => ({
     { waitFor: "text=/^Добавил/" },
   ],
 });
-/** The «+» of «Ссылки» and of a Folder. */
-const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/**
+ * Adds Links of made-up Threads posts to «Кино», as the server keeps their pages (#308), by SQL: a
+ * thread of 25, a short post, one kept in part, one being kept, one failed and one that waits for the
+ * home downloader (#317).
+ */
+const keptPages = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at)
+    SELECT l.id::uuid, 'f01de000-0000-4000-8000-000000000001', m.id,
+      'https://www.threads.com/@' || l.author || '/post/' || l.n, l.title, now() - l.n * interval '1 minute'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000011', 1, 'olga.hike', 'Что взять в поход с ночёвкой'),
+      ('11c00000-0000-4000-8000-000000000012', 2, 'dom.i.sad', 'Когда сажать тюльпаны'),
+      ('11c00000-0000-4000-8000-000000000013', 3, 'hleb.doma', 'Закваска за пять дней'),
+      ('11c00000-0000-4000-8000-000000000014', 4, 'gorod.peshkom', 'Маршрут на выходные'),
+      ('11c00000-0000-4000-8000-000000000015', 5, 'zimnie.ptitsy', 'Чем кормить синиц'),
+      ('11c00000-0000-4000-8000-000000000016', 6, 'lodka.i.veslo', 'Как собрать байдарку')
+    ) AS l (id, n, author, title)
+    JOIN member m ON m.email = 'anna@example.com';
+    INSERT INTO kept_page (id, link_id, author, parts)
+    SELECT gen_random_uuid(), k.link::uuid, k.author, k.parts::jsonb
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000011', 'olga.hike', $json$${JSON.stringify(HIKE)}$json$),
+      ('11c00000-0000-4000-8000-000000000012', 'dom.i.sad', $json$${JSON.stringify(TULIPS)}$json$),
+      ('11c00000-0000-4000-8000-000000000013', 'hleb.doma', $json$${JSON.stringify(BREAD)}$json$)
+    ) AS k (link, author, parts);
+    UPDATE link SET kept_posts = 25, kept_pictures = 0, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000011';
+    UPDATE link SET kept_posts = 1, kept_pictures = 0, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000012';
+    UPDATE link SET kept_posts = 4, kept_pictures = 0, kept_incomplete = true
+      WHERE id = '11c00000-0000-4000-8000-000000000013';
+    UPDATE link SET page_state = 'SAVING' WHERE id = '11c00000-0000-4000-8000-000000000014';
+    UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000015';
+    UPDATE link SET page_state = 'WAITING_FOR_HOME' WHERE id = '11c00000-0000-4000-8000-000000000016';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Что взять/]");
+};
+/** The screen of one Link of `keptPages`, by its row's name; `then`: more steps on it. */
+const keptPageLink = (name, row, shown, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    keptPages,
+    { click: `role=link[name=${row}]` },
+    { waitFor: `role=main >> text=${shown}` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
+  ],
+});
+/** Steps on the screen of a Link with a Kept page: «⋯» open; the question before it is deleted. */
+const keptPageMenu = [LIST_MENU, { waitFor: 'role=menuitem[name="Скачать заново"]' }];
+const askToDeleteKeptPage = [
+  LIST_MENU,
+  { click: 'role=menuitem[name="Удалить сохранённое"]' },
+  { waitFor: 'role=dialog[name="Удалить сохранённое?"]' },
+];
+/** On the screen of «Когда сажать»: getting its post again failed, which takes an hour of tries. */
+const gotAgainInVain = async (page, { sql }) => {
+  await sql(
+    "UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000012';",
+  );
+  await page.reload();
+  await page.waitForSelector("text=/Осталась прежняя копия/");
+};
+/**
+ * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: of
+ * Instagram (#312) a carousel of 16 with a video in it, a single picture and a post without text; of
+ * Threads a thread, and two with a video the Link may have (#314), alone in a later post and among
+ * pictures; of a Telegram channel a post with three pictures (#313).
+ */
+const postPictures = async (page, { sql }) => {
+  const drawn = await page.evaluate(() =>
+    [[1080, 1350, "#e7dcf7"], [1600, 1000, "#cfe6dc"], [900, 1600, "#fbe6b8"]].map(([w, h, colour], n) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [w, h];
+      const g = canvas.getContext("2d");
+      g.fillStyle = colour;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "#4a2f5e";
+      g.font = "600 84px sans-serif";
+      g.fillText(["Ёжик и снег", "Лес зимой", "Каток"][n], 90, 200);
+      g.beginPath();
+      g.arc(w / 2, h * 0.62, w * 0.22, 0, 2 * Math.PI);
+      g.fill();
+      return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+    }),
+  );
+  await page.route("**/api/links/kept-pages/pictures/*", (route) => {
+    const shape = Number(route.request().url().at(-1));
+    return route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn[shape], "base64") });
+  });
+  let pictures = 0;
+  // Each its own id, as the server gives them; the last digit is its shape.
+  const shown = (shape, kind = "PICTURE") => ({
+    kind,
+    pictureId: `91c00000-0000-4000-8000-0000000${String(pictures++).padStart(4, "0")}${shape}`,
+    width: [1080, 1600, 900][shape],
+    height: [1350, 1000, 1600][shape],
+  });
+  const kept = [
+    ["21", "www.instagram.com/p/21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
+      kind: "POST",
+      text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
+      media: Array.from({ length: 16 }, (_, i) => (i === 1 ? shown(0, "VIDEO") : shown(0))),
+    }]],
+    ["22", "www.instagram.com/p/22", "les.ryadom", "Лес за городом", 1, 1, [
+      { kind: "POST", text: "Первый снег, и никого вокруг.", media: [shown(1)] },
+    ]],
+    ["23", "www.instagram.com/p/23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
+    ["24", "www.threads.com/@olga.hike/post/24", "olga.hike", "Зимний поход", 3, 3, [
+      { kind: "POST", text: "Зимой в поход тоже можно. Рассказываю, как мы готовились." },
+      { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
+      { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
+    ]],
+    ["25", "t.me/biblioteka_na_lesnoy/25", "Библиотека на Лесной", "Библиотека на Лесной", 1, 3, [{
+      kind: "POST",
+      text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
+      media: [shown(1), shown(0), shown(2)],
+    }]],
+    ["26", "www.threads.com/@lyzhi.detyam/post/26", "lyzhi.detyam", "Первые лыжи", 3, 0, [
+      { kind: "POST", text: "Как поставить ребёнка на лыжи. Рассказываю, что помогло нам." },
+      { kind: "POST", text: "1/ Сначала без палок.", media: [{ ...shown(1, "VIDEO"), linkVideo: true }] },
+      { kind: "POST", text: "2/ Потом с маленькой горки.", media: [shown(1, "VIDEO")] },
+    ]],
+    ["27", "www.threads.com/@sneg.vo.dvore/post/27", "sneg.vo.dvore", "Снежная крепость", 1, 2, [{
+      kind: "POST",
+      text: "Крепость за час, втроём.",
+      media: [shown(1), { ...shown(1, "VIDEO"), linkVideo: true }, shown(1)],
+    }]],
+  ];
+  for (const [n, address, author, title, count, keptPictures, parts] of kept) {
+    const id = `11c00000-0000-4000-8000-0000000000${n}`;
+    await sql(`
+      INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
+        kept_posts, kept_pictures, kept_incomplete)
+      SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
+        'https://${address}', '${title}', now() - ${n} * interval '1 second',
+        ${count}, ${keptPictures}, false
+      FROM member m WHERE m.email = 'anna@example.com';
+      INSERT INTO kept_page (id, link_id, author, parts)
+      VALUES (gen_random_uuid(), '${id}', '${author}', $json$${JSON.stringify(parts)}$json$);`);
+  }
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Каток во дворе/]");
+};
+/**
+ * Links to made-up articles in «Кино» (#319), while the trial of them is on: one kept, with a picture
+ * drawn here, one nobody asked for, whose page turns out to have none, one being kept and one failed.
+ */
+const keptArticles = async (page, { sql }) => {
+  const drawn = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [1600, 900];
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#cfe6dc";
+    g.fillRect(0, 0, 1600, 900);
+    g.strokeStyle = "#4a2f5e";
+    g.lineWidth = 24;
+    for (const x of [500, 1100]) {
+      g.beginPath();
+      g.arc(x, 560, 200, 0, 2 * Math.PI);
+      g.stroke();
+    }
+    return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  await page.route("**/api/links/kept-pages/pictures/*", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn, "base64") }),
+  );
+  await page.route("**/api/links/kept-pages", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { articles: true } });
+    await sql("UPDATE link SET page_state = 'NOTHING' WHERE address = 'https://dvor.example/gorka';");
+    return route.fulfill({ status: 204 });
+  });
+  const picture = {
+    kind: "PICTURE",
+    pictureId: "91c00000-0000-4000-8000-000000000009",
+    width: 1600,
+    height: 900,
+  };
+  const parts = [
+    { kind: "HEADING", text: "Как выбрать детский велосипед" },
+    {
+      kind: "PARAGRAPH",
+      text: "Чаще всего велосипед берут на вырост, и ребёнок полгода боится на него сесть. "
+        + "Разбираемся, что важнее возраста и на чём можно сэкономить.",
+    },
+    { kind: "PICTURE", text: "Колёса на 14 дюймов: ноги достают до земли", media: [picture] },
+    { kind: "HEADING", text: "Рост, а не возраст" },
+    {
+      kind: "PARAGRAPH",
+      text: "Поставьте ребёнка над рамой: до неё должно оставаться несколько сантиметров. Таблица "
+        + "размеров есть у каждого магазина, например https://velo.example/razmery.",
+    },
+    {
+      kind: "PARAGRAPH",
+      text: "• 95–110 см: колёса 12–14 дюймов\n• 110–120 см: 16 дюймов\n• 120–135 см: 20 дюймов",
+    },
+    { kind: "HEADING", text: "На чём сэкономить" },
+    { kind: "PARAGRAPH", text: "Скорости до шести лет не нужны. Лёгкая рама нужнее." },
+  ];
+  await sql(`
+    INSERT INTO link (id, folder_id, creator_id, address, page_title, page_state, created_at)
+    SELECT l.id::uuid, 'f01de000-0000-4000-8000-000000000001', m.id, 'https://' || l.address,
+      l.title, l.state, now() - l.n * interval '1 second'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000031', 1, 'velo.example/kak-vybrat',
+        'Как выбрать детский велосипед', NULL),
+      ('11c00000-0000-4000-8000-000000000032', 2, 'dvor.example/gorka',
+        'Горка во дворе своими руками', NULL),
+      ('11c00000-0000-4000-8000-000000000033', 3, 'sad.example/rassada',
+        'Рассада на подоконнике', 'SAVING'),
+      ('11c00000-0000-4000-8000-000000000034', 4, 'kuhnya.example/blin',
+        'Почему первый блин комом', 'FAILED')
+    ) AS l (id, n, address, title, state)
+    JOIN member m ON m.email = 'anna@example.com';
+    INSERT INTO kept_page (id, link_id, author, parts)
+    VALUES (gen_random_uuid(), '11c00000-0000-4000-8000-000000000031', 'Вера Колесова',
+      $json$${JSON.stringify(parts)}$json$);
+    UPDATE link SET kept_posts = 0, kept_pictures = 1, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000031';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Как выбрать/]");
+};
+/** The screen of one Link of `keptArticles`, by its row's name; `then`: more steps on it. */
+const articleLink = (name, row, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    keptArticles,
+    { click: `role=link[name=${row}]` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
+  ],
+});
+const SAVE_ARTICLE = 'role=menuitem[name="Сохранить текст"]';
+/** `addVideoTo` the Link of `postPictures` with this number. */
+const addPostVideo = (n) => addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
+/** Opens the reading screen of the Link on show, which may not offer it. */
+const openToRead = (page) => page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
+/** `openToRead`, and waits for its video. */
+const readWithVideo = [openToRead, { waitFor: "video" }];
+/** Every strip on the screen has its first picture. */
+const picturesDrawn = (page) =>
+  page.waitForFunction(() => {
+    const strips = [...document.querySelectorAll('[role=group][aria-label="Фотографии"]')];
+    return strips.length > 0 && strips.every((strip) => strip.querySelector("img")?.naturalWidth > 0);
+  });
+/** A finger's swipe sideways over the middle of an element, by `xDistance` pixels. */
+const swiper = async (page, element) => {
+  const cdp = await page.context().newCDPSession(page);
+  return async (xDistance) => {
+    const box = await element.boundingBox();
+    const y = box.y + box.height / 2;
+    const from = box.x + box.width / 2 - xDistance / 2;
+    const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", { x: from, y });
+    for (let step = 1; step <= 11; step++) {
+      await touch("touchMove", { x: from + (xDistance * step) / 11, y });
+      await page.waitForTimeout(16);
+    }
+    await touch("touchEnd");
+  };
+};
+/**
+ * The pictures stand still at this place, from 1. What says the place does so from halfway there,
+ * and a swipe that begins while they still move may leave them where they were.
+ */
+const restsAt = async (page, pictures, place) =>
+  page.waitForFunction(
+    ([element, before]) => element.scrollLeft === before * element.clientWidth,
+    [await pictures.elementHandle(), place - 1],
+  );
+/** On the carousel: a finger's swipe on a phone, the button and the keys with a mouse; back at 2. */
+const swipeStrip = async (page, { hasTouch }) => {
+  const strip = page.getByRole("group", { name: "Фотографии" });
+  const at = async (place) => {
+    await page.getByText(`${place}/16`, { exact: true }).waitFor();
+    await restsAt(page, strip, place);
+  };
+  const height = (await strip.boundingBox()).height;
+  await at(1);
+  if (hasTouch) {
+    const swipe = await swiper(page, strip);
+    await swipe(-220);
+    await at(2);
+    await swipe(-220);
+    await at(3);
+    await swipe(220);
+  } else {
+    await page.getByRole("button", { name: "Следующее фото" }).click();
+    await at(2);
+    await strip.focus();
+    await page.keyboard.press("End");
+    await at(16);
+    await page.keyboard.press("Home");
+    await at(1);
+    await page.keyboard.press("ArrowRight");
+  }
+  await at(2);
+  if ((await strip.boundingBox()).height !== height) throw new Error("the strip changed its height");
+};
+/**
+ * On the carousel, scrolled down a little: opens its first picture full screen, goes on from there
+ * (its video isn't among them), and on a phone zooms in, where a swipe moves only the picture; goes
+ * back to find the Link's screen as it was, and opens it again, to stand at the second.
+ */
+const viewPictures = async (page, { hasTouch }) => {
+  const viewer = page.getByRole("dialog");
+  const pages = viewer.getByRole("group", { name: "Фотографии" });
+  const at = async (place) => {
+    await viewer.getByText(`${place}/15`, { exact: true }).waitFor();
+    await restsAt(page, pages, place);
+  };
+  const picture = page.getByRole("button", { name: "Фото 1 из 16" });
+  await page.mouse.wheel(0, 60);
+  await page.waitForFunction(() => window.scrollY > 0);
+  await picture.click();
+  await at(1);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  if (hasTouch) {
+    const swipe = await swiper(page, pages);
+    await swipe(220);
+    // Chrome itself, on any page, can lose a swipe that begins within 0.1 s of one past the end, and
+    // nothing moves to tell when it is done with that one.
+    await page.waitForTimeout(500);
+    await at(1);
+    await swipe(-220);
+    await at(2);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await page.waitForFunction(() => window.visualViewport.scale > 1.5);
+    const before = await page.evaluate(() => window.visualViewport.offsetLeft);
+    await swipe(-150);
+    await page.waitForFunction((left) => window.visualViewport.offsetLeft > left, before);
+    await at(2);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await page.waitForFunction(() => window.visualViewport.scale === 1);
+    await swipe(-220);
+    await at(3);
+  } else {
+    await page.keyboard.press("ArrowRight");
+    await at(2);
+    await viewer.getByRole("button", { name: "Следующее фото" }).click();
+    await at(3);
+  }
+  await viewer.getByRole("button", { name: "Назад" }).click();
+  await viewer.waitFor({ state: "detached" });
+  await page.getByText("1/16", { exact: true }).waitFor();
+  if ((await page.evaluate(() => window.scrollY)) !== scrolled) throw new Error("the page has moved");
+  await picture.click();
+  await at(1);
+  await page.keyboard.press("ArrowRight");
+  await at(2);
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[role=dialog] [role=group][aria-label="Фотографии"]');
+    return element.querySelectorAll("img").length > 1;
+  });
+};
+/** From now on the server can't be reached for a post's pictures, nor for anything else. */
+const noConnection = async (page) => {
+  await page.route((url) => url.pathname.startsWith("/api/"), (route) => route.abort());
+};
+/** The screen of one Link of `postPictures`, by its row's name; `then`: more steps on it. */
+const postPicturesLink = (name, row, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    postPictures,
+    { click: `role=link[name=${row}]` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
+  ],
+});
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
 const noFolder = [
   { click: "role=link[name=/^Моё/]" },
@@ -1531,6 +1981,51 @@ export default {
         { waitFor: "text=Гипермаркет" },
         { click: 'role=radiogroup[name="Вид"] >> label:has-text("TODO")' },
         { waitFor: "text=Ремонт" },
+      ],
+    },
+    // The same tab after a swipe left that starts on a List's row (#324): neither the List nor its
+    // menu opens, and there is no circle.
+    {
+      name: "lists-swipe-tab",
+      group: "Lists screen",
+      path: "/lists",
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        swipeToTab("TODO", "role=link[name=/Гипермаркет/]"),
+        { waitFor: "text=Ремонт" },
+      ],
+    },
+    // The same swipe held: the Lists follow the finger and «TODO» is lit.
+    {
+      name: "lists-swipe-tab-held",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdTabSwipe("TODO", "role=link[name=/Гипермаркет/]", 150),
+      ],
+    },
+    // Half the way: the circle is half full.
+    {
+      name: "lists-swipe-back-half",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 45, "waiting"),
+      ],
+    },
+    // A swipe right on «Покупки», the first tab: the blue circle, letting go goes back to «Семья».
+    {
+      name: "lists-swipe-back",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 120, "ready"),
       ],
     },
     // «Желания», remembered on the device from the last visit.
@@ -2371,6 +2866,71 @@ export default {
       steps: [
         { click: "role=link[name=/Аптека/]" },
         { waitFor: "text=Товаров пока нет" },
+      ],
+    },
+    {
+      // Swiping back (#322), not far enough: the grey circle over a List with long names.
+      name: "list-swipe-back-short",
+      path: "/",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...listSettings("Супермаркет"),
+        {
+          fill: 'role=textbox[name="Название"]',
+          value: "Продукты на неделю и к празднику",
+        },
+        { press: "Enter" },
+        swipeBackTo("Продукты на неделю и к празднику", "role=heading[level=1]"),
+        {
+          fill: 'role=textbox[name="Новый товар"]',
+          value: "Молоко безлактозное 2,5%, две бутылки по литру",
+        },
+        { press: "Enter" },
+        { waitFor: 'role=textbox[name=/Молоко безлактозное/]' },
+        holdSwipeBack("role=heading[level=1]", 60, "waiting"),
+      ],
+    },
+    {
+      // Far enough: the circle is blue, over an empty List.
+      name: "list-swipe-back-far",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Аптека/]" },
+        { waitFor: "text=Товаров пока нет" },
+        holdSwipeBack("text=Товаров пока нет", 120, "ready"),
+      ],
+    },
+    {
+      // The finger on a row that can be swiped to «Удалить» (#323): open, the row only closes, then
+      // the next swipe shows the circle.
+      name: "list-swipe-back-row",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Супермаркет/]" },
+        { waitFor: ITEM },
+        closeRowWithFinger("Товары", ITEM),
+        holdSwipeBack(ITEM, 120, "ready"),
+      ],
+    },
+    {
+      // A finger that goes up scrolls the List and never goes back, also when it starts on a row.
+      name: "list-swipe-back-scroll",
+      path: "/",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { click: "role=link[name=/^Дела по дому/]" },
+        { waitFor: "text=Выполненные ранее" },
+        // Longer than the phone's screen, so that there is something to scroll.
+        ...["Окна", "Полки", "Ковёр", "Шторы", "Плита"].flatMap((name) => [
+          { fill: 'role=textbox[name="Новая задача"]', value: name },
+          { press: "Enter" },
+          { waitFor: `role=textbox[name="Задача «${name}»"]` },
+        ]),
+        scrollWithFinger('role=textbox[name="Задача «Плита»"]'),
       ],
     },
     {
@@ -4345,6 +4905,19 @@ export default {
       ],
     },
     {
+      // Swiping back from the photo (#322).
+      name: "medical-document-photo-swipe-back",
+      path: "/",
+      fullPage: false,
+      steps: [
+        ...mashasDocuments,
+        { click: "role=link[name=/Заключение ЛОРа/]" },
+        { waitFor: 'img[title="Заключение ЛОРа"]' },
+        { wait: 400 },
+        holdSwipeBack('img[title="Заключение ЛОРа"]', 120, "ready"),
+      ],
+    },
+    {
       // A PDF Document: «Открыть PDF» opens it in a window of its own (every page on an iPhone).
       name: "medical-document-pdf",
       path: "/",
@@ -5749,6 +6322,20 @@ export default {
         { waitFor: "role=link[name=/^Дюны на закате/]" },
       ],
     },
+    // A Link found by the text of a later post of its Kept page only (#316).
+    {
+      name: "links-search-kept",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        keptPages,
+        { click: 'role=banner >> role=link[name="Ссылки"]' },
+        { fill: 'role=searchbox[name="Поиск"]', value: "котелок" },
+        { waitFor: "role=link[name=/^Что взять/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",
@@ -6037,40 +6624,6 @@ export default {
         { waitFor: "text=/^Добавила Анна/" },
       ],
     },
-    // Uploading: the server's answer is held back.
-    {
-      name: "link-video-uploading",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          await page.route("**/api/links/videos", (route) =>
-            route.request().method() === "POST" ? undefined : route.continue(),
-          );
-          await page.getByLabel("Добавить видео").setInputFiles(video());
-          await page.getByRole("button", { name: "Отменить загрузку" }).scrollIntoViewIfNeeded();
-        },
-      ],
-    },
-    // A file of another codec, refused by the server.
-    {
-      name: "link-video-refused",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          const other = Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1");
-          await page.getByLabel("Добавить видео").setInputFiles(video(other));
-        },
-        { waitFor: "role=alert" },
-      ],
-    },
     // What a downloader does with the videos of a Folder's Links (#268), in its rows…
     {
       name: "folder-downloads",
@@ -6092,6 +6645,175 @@ export default {
     linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
     linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
     linkDownload("link-download-long", "/zelyonaya/", "Скачать"),
+    // What the server keeps of a Link's page (#308): in a Folder's rows, on the Link's screen, to read.
+    {
+      name: "folder-kept-pages",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, keptPages],
+    },
+    keptPageLink("link-kept-post", "/^Когда сажать/", "dom.i.sad"),
+    keptPageLink("link-kept-thread", "/^Что взять/", "Читать полностью"),
+    keptPageLink("link-kept-saving", "/^Маршрут/", "Сохраняем пост…"),
+    keptPageLink("link-kept-later", "/^Как собрать/", "Пост сохранится позже"),
+    keptPageLink("link-kept-failed", "/^Чем кормить/", "Не получилось скачать"),
+    keptPageLink("link-kept-incomplete", "/^Закваска/", "Сохранено не полностью"),
+    keptPageLink(
+      "link-reading",
+      "/^Что взять/",
+      "Читать полностью",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="olga.hike · 25 постов"]' },
+    ),
+    // «⋯» of a Link and its Kept page (#315): with one, the question, without one, a failed second try.
+    keptPageLink("link-kept-menu", "/^Когда сажать/", "dom.i.sad", ...keptPageMenu),
+    keptPageLink("link-kept-delete", "/^Когда сажать/", "dom.i.sad", ...askToDeleteKeptPage),
+    keptPageLink(
+      "link-kept-deleted-menu",
+      "/^Когда сажать/",
+      "dom.i.sad",
+      ...askToDeleteKeptPage,
+      { click: 'role=dialog >> role=button[name="Удалить"]' },
+      { waitFor: 'role=textbox[name="Описание"]' },
+      LIST_MENU,
+      { waitFor: 'role=menuitem[name="Скачать"]' },
+    ),
+    keptPageLink("link-kept-again-failed", "/^Когда сажать/", "dom.i.sad", gotAgainInVain),
+    // The pictures of a post (#310): in rows, on the Link's screen, under their posts to read.
+    {
+      name: "folder-post-pictures",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, postPictures],
+    },
+    postPicturesLink("link-post-carousel", "/^Зимние мульт/", picturesDrawn),
+    {
+      ...postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
+      // Chrome moves a strip back to its start for a full-page shot.
+      fullPage: false,
+    },
+    // A picture full screen (#311), and one not seen yet, without a connection.
+    {
+      ...postPicturesLink("link-picture-viewer", "/^Зимние мульт/", picturesDrawn, viewPictures),
+      fullPage: false,
+    },
+    {
+      name: "link-post-picture-offline",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        postPictures,
+        noConnection,
+        { click: "role=link[name=/^Лес за городом/]" },
+        { waitFor: "text=Фото появится, когда будет интернет" },
+      ],
+    },
+    {
+      name: "link-picture-viewer-offline",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        postPictures,
+        { click: "role=link[name=/^Зимние мульт/]" },
+        picturesDrawn,
+        noConnection,
+        { click: 'role=button[name="Фото 1 из 16"]' },
+        { waitFor: 'role=dialog[name="Фото 1 из 15"]' },
+        { press: "End" },
+        { waitFor: "role=dialog >> text=Фото появится, когда будет интернет" },
+        { wait: 400 },
+      ],
+    },
+    postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
+    postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
+    postPicturesLink("link-post-telegram", "/^Библиотека на Лесной/", picturesDrawn),
+    postPicturesLink(
+      "link-reading-pictures",
+      "/^Зимний поход/",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="olga.hike · 3 поста"]' },
+      picturesDrawn,
+    ),
+    // Articles (#319): in rows, «⋯» of one nobody asked for, on the Link's screen and to read, being
+    // kept, failed, and a page without one; and a YouTube Link, which isn't offered it: no «⋯».
+    {
+      name: "folder-kept-articles",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, keptArticles],
+    },
+    articleLink("link-article-menu", "/^Горка/", LIST_MENU, { waitFor: SAVE_ARTICLE }),
+    articleLink("link-article", "/^Как выбрать/", { waitFor: "text=Читать полностью" }),
+    articleLink(
+      "link-article-reading",
+      "/^Как выбрать/",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="Вера Колесова"]' },
+      picturesDrawn,
+    ),
+    articleLink("link-article-saving", "/^Рассада/", { waitFor: "text=Сохраняем текст…" }),
+    articleLink("link-article-failed", "/^Почему первый/", { waitFor: "text=Попробовать ещё раз" }),
+    articleLink(
+      "link-article-nothing",
+      "/^Горка/",
+      LIST_MENU,
+      { click: SAVE_ARTICLE },
+      { waitFor: "text=Не нашли здесь статью" },
+    ),
+    articleLink("link-article-youtube", "/^Дюна/"),
+    // The video of a Threads post (#314): on top of the Link's screen, at its post to read, alone
+    // and among pictures; and while the server still gets it.
+    postPicturesLink("link-post-video", "/^Первые лыжи/", ...addPostVideo(26)),
+    postPicturesLink(
+      "link-post-video-reading",
+      "/^Первые лыжи/",
+      ...addPostVideo(26),
+      ...readWithVideo,
+      playAndSeek,
+    ),
+    {
+      ...postPicturesLink(
+        "link-post-video-among-pictures",
+        "/^Снежная крепость/",
+        ...addPostVideo(27),
+        ...readWithVideo,
+        (page) => page.getByRole("group", { name: "Фотографии" }).focus(),
+        (page) => page.keyboard.press("ArrowRight"),
+        { waitFor: "text=2/3" },
+        { wait: 600 },
+      ),
+      // Chrome moves a strip back to its start for a full-page shot.
+      fullPage: false,
+    },
+    // The bucket has lost it: that is said at its post.
+    postPicturesLink(
+      "link-post-video-unavailable",
+      "/^Первые лыжи/",
+      ...addPostVideo(26),
+      (_, { sql }) => sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;"),
+      openToRead,
+      { waitFor: "text=Видео недоступно" },
+    ),
+    postPicturesLink(
+      "link-post-video-downloading",
+      "/^Снежная крепость/",
+      async (page, { sql }) => {
+        await sql(
+          "UPDATE link SET video_state = 'DOWNLOADING' WHERE id = '11c00000-0000-4000-8000-000000000027';",
+        );
+        await page.reload();
+      },
+      { waitFor: "text=Скачиваем видео…" },
+      picturesDrawn,
+    ),
     // «⋯» of a Link the downloader never tried.
     {
       name: "link-download-menu",
@@ -6342,9 +7064,40 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+        (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
         { waitFor: 'role=dialog >> role=button[name="Без видео"]' },
         { wait: 400 },
+      ],
+    },
+    // …uploading, with the server's answer held back…
+    {
+      name: "link-new-video-uploading",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        (page) =>
+          page.route("**/api/links/videos", (route) =>
+            route.request().method() === "POST" ? undefined : route.continue(),
+          ),
+        ...sendVideo(VIDEO_FILE),
+        { waitFor: 'role=progressbar[name="Загружаем видео"]' },
+      ],
+    },
+    // …and one of another codec, refused by the server.
+    {
+      name: "link-new-video-refused",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        ...sendVideo({
+          ...VIDEO_FILE,
+          buffer: Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1"),
+        }),
+        { waitFor: "text=/^Подойдёт только видео/" },
       ],
     },
     // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.

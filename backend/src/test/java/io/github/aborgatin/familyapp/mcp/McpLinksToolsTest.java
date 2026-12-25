@@ -19,6 +19,7 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
+import io.github.aborgatin.familyapp.links.KeptPageRows;
 import io.github.aborgatin.familyapp.links.VideoFiles;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Instant;
@@ -192,6 +193,20 @@ class McpLinksToolsTest {
         .containsEntry("note", "Да");
   }
 
+  /** Ticket #316. */
+  @Test
+  void searchLinksFindsByTheKeptPageButDoesNotGiveItsText() throws Exception {
+    McpSyncClient annas = clients.assistantOf(anna);
+    String before = call(annas, "search_links", Map.of("text", "дюна"));
+    KeptPageRows.insert(jdbc, film, "olga.hike", List.of("В поход", "Котелок с крышкой"));
+    KeptPageRows.insert(jdbc, gift, "olga.hike", List.of("Котелок"));
+
+    String answer = call(annas, "search_links", Map.of("text", "котелок с"));
+
+    assertThat(answer).isEqualTo(before);
+    assertThat(found(clients.assistantOf(boris), "olga")).containsExactly(film.toString());
+  }
+
   /** A video saved from a phone (#267). */
   @Test
   void aLinkWithoutAnAddressHasANameAndGoesWithoutIt() throws Exception {
@@ -352,6 +367,18 @@ class McpLinksToolsTest {
   /** Whether the pulled row is a tombstone: another Member's Private Folder's Link is one. */
   private static boolean deleted(Map<String, Object> row) {
     return Boolean.TRUE.equals(row.get("deleted"));
+  }
+
+  @Test
+  void aPostOfAKnownSourceAnAssistantAddsIsToBeKept() throws Exception {
+    String added =
+        call(
+            clients.assistantOf(anna),
+            "add_links",
+            links(cinema, "https://www.threads.com/@olga.hike/post/abc"));
+
+    UUID post = UUID.fromString(JsonPath.read(added, "$.added[0].id"));
+    assertThat(SyncRequests.fields(boris, "link", post)).containsEntry("pageState", "SAVING");
   }
 
   @Test

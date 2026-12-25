@@ -77,6 +77,11 @@ class LinksSyncTest {
         .containsEntry("pictureId", null)
         .containsEntry("videoId", null)
         .containsEntry("videoSize", null)
+        .containsEntry("pageReadable", false)
+        .containsEntry("pageState", null)
+        .containsEntry("keptPosts", null)
+        .containsEntry("keptPictures", null)
+        .containsEntry("keptIncomplete", null)
         .containsOnlyKeys(
             "folderId",
             "address",
@@ -89,6 +94,11 @@ class LinksSyncTest {
             "videoId",
             "videoSize",
             "videoState",
+            "pageReadable",
+            "pageState",
+            "keptPosts",
+            "keptPictures",
+            "keptIncomplete",
             "creatorId",
             "createdAt");
   }

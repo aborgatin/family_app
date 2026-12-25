@@ -7,24 +7,32 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Ends the downloader's lost jobs ({@link VideoDownloads#endLost}) while no downloader comes. */
+/**
+ * Ends the downloaders' lost jobs, videos ({@link VideoDownloads#endLost}) and pages ({@link
+ * HomePages#endLost}), while no downloader comes. Pages also with the downloads off: some may wait
+ * for a home downloader there was.
+ */
 @Component
 @ConditionalOnWebApplication
 class LostDownloads {
 
-  private final VideoDownloads downloads;
   private final BackgroundLoop loop;
 
-  LostDownloads(VideoDownloads downloads) {
-    this.downloads = downloads;
-    this.loop = new BackgroundLoop("lost-downloads", downloads::endLost);
+  LostDownloads(VideoDownloads downloads, HomePages pages) {
+    this.loop =
+        new BackgroundLoop(
+            "lost-downloads",
+            () -> {
+              if (downloads.enabled()) {
+                downloads.endLost();
+              }
+              pages.endLost();
+            });
   }
 
   @EventListener(ApplicationReadyEvent.class)
   void start() {
-    if (downloads.enabled()) {
-      loop.start(Duration.ofMinutes(5), Duration.ofMinutes(5));
-    }
+    loop.start(Duration.ofMinutes(5), Duration.ofMinutes(5));
   }
 
   @EventListener(ContextClosedEvent.class)
