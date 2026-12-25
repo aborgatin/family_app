@@ -24,6 +24,7 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { sheetClosed } from '@/test/sheet';
 import { announceChanges, syncServer } from '@/test/syncServer';
 import { documentFileUrl } from './documentsApi';
 
@@ -67,12 +68,6 @@ async function done(user: UserEvent, sheet: HTMLElement) {
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 }
 
-async function closed() {
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-}
-
 describe('«Документ» in the event sheets', () => {
   it('uploads the file with the new Temperature, once the Temperature is on the server', async () => {
     const cold = illnessRow({ memberId: anna.id }, 'ОРВИ');
@@ -88,7 +83,7 @@ describe('«Документ» in the event sheets', () => {
     );
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     const [event] = syncServer.operations('illness_event');
     expect(documents.uploads).toHaveLength(1);
     const upload = documents.uploads[0];
@@ -117,7 +112,7 @@ describe('«Документ» in the event sheets', () => {
     await user.upload(within(sheet).getByLabelText('Документ'), pdf('Рецепт.pdf'));
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     const [event] = syncServer.operations('illness_event');
     expect(documents.uploads[0]?.get('illnessEventId')).toBe(event?.id);
     expect(documents.uploads[0]?.get('childId')).toBe(masha.id);
@@ -136,7 +131,7 @@ describe('«Документ» in the event sheets', () => {
     await user.upload(within(sheet).getByLabelText('Документ'), pdf('Заключение.pdf'));
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     const [event] = syncServer.operations('illness_event');
     expect(documents.uploads[0]?.get('illnessEventId')).toBe(event?.id);
     expect(documents.uploads[0]?.get('title')).toBe('Заключение');
@@ -166,7 +161,7 @@ describe('«Документ» in the event sheets', () => {
     network.goOnline();
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     expect(documents.uploads).toHaveLength(1);
     expect(syncServer.rows('illness_event')).toHaveLength(1);
     expect(documents.uploads[0]?.get('illnessEventId')).toBe(
@@ -187,7 +182,7 @@ describe('«Документ» in the event sheets', () => {
     network.goOnline();
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     expect(syncServer.rows('illness')).toMatchObject([{ name: 'Болезнь 2 декабря 2026' }]);
     expect(syncServer.rows('illness_event')).toHaveLength(1);
     expect(documents.uploads).toHaveLength(1);
@@ -214,7 +209,7 @@ describe('«Документ» in the event sheets', () => {
     await user.upload(within(sheet).getByLabelText('Заменить файл'), pdf('Новый анализ.pdf'));
     await done(user, sheet);
 
-    await closed();
+    await sheetClosed();
     expect(documents.uploads[0]?.get('replaces')).toBe(old.id);
     expect(syncServer.row('document', old.id)).toBeUndefined();
     expect(await openedDocuments.get(documentFileUrl(old.id))).toBeUndefined();

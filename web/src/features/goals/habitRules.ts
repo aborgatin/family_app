@@ -1,4 +1,4 @@
-import { dayOf, localDay } from '@/shared/dates';
+import { addDays, dayOf, localDay, weekdayOf } from '@/shared/dates';
 
 /*
  * The Habit rules (spec #151 "Client-side rules", ticket #160), pure: the Streak, the Check-ins of
@@ -28,19 +28,12 @@ export interface StreakHabit {
   stoppedPeriods: readonly StoppedPeriod[];
 }
 
-/** The day `days` days after `day` (before it when negative). */
-function addDays(day: string, days: number): string {
-  const date = localDay(day);
-  return dayOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
-}
-
 /** The first and last day of the period `day` is in. */
 function periodAround(period: HabitPeriod, day: string): { first: string; last: string } {
   const date = localDay(day);
   if (period === 'DAY') return { first: day, last: day };
   if (period === 'WEEK') {
-    // getDay(): 0 is Sunday; Monday starts the week.
-    const monday = addDays(day, -((date.getDay() + 6) % 7));
+    const monday = addDays(day, 1 - weekdayOf(day));
     return { first: monday, last: addDays(monday, 6) };
   }
   return {

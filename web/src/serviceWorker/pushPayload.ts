@@ -8,6 +8,7 @@
 // (`PushPayloadExamplesTest`) both read; frontend.md "PWA" documents it.
 
 import { isMonth } from '@/shared/dates';
+import { CURRENCIES, type Currency } from '@/shared/numbers';
 
 /** The List kinds and Grammatical genders a payload names, as the backend writes them. */
 const LIST_KINDS = ['SHOPPING', 'TODO', 'WISH'] as const;
@@ -103,6 +104,28 @@ export interface MonthReminderPayload {
 }
 
 /**
+ * The Reminder of a Course due a Payment (spec #330, ticket #339): in the morning of a Lesson's
+ * day, to both Members for a Child's Course, to the Member alone for their own.
+ */
+export interface CourseReminderPayload {
+  type: 'courseReminder';
+  courseName: string;
+  /** Whose Course it is; `null` for the recipient's own. */
+  childName: string | null;
+  /** The Lesson's day, `YYYY-MM-DD`. */
+  day: string;
+  /** Paid Lessons left on that morning; below zero is a debt. */
+  left: number;
+  /** How many Lessons are usually paid for at once. */
+  packageLessons: number;
+  /** What they cost, or `null` when the Course doesn't say. */
+  packageSum: number | null;
+  packageCurrency: Currency;
+  /** The screen a tap opens: the Course's, `/lessons/:courseId`. */
+  url: string;
+}
+
+/**
  * An Idea Notification (spec #189 "Notifications"): another Member proposed an Idea (to a Member
  * with the New Ideas switch on), commented in a Discussion the recipient takes part in, asked them
  * a question or declined their Idea, or moved their Idea to another status.
@@ -166,6 +189,7 @@ export type PushPayload =
   | AnnouncementPayload
   | DosePayload
   | MonthReminderPayload
+  | CourseReminderPayload
   | IdeaPayload
   | LinksPayload;
 
@@ -183,6 +207,7 @@ export function parsePushPayload(data: string | undefined): PushPayload | undefi
     isAnnouncement(value) ||
     isDose(value) ||
     isMonthReminder(value) ||
+    isCourseReminder(value) ||
     isIdea(value) ||
     isLinks(value)
     ? value
@@ -278,6 +303,19 @@ function isMonthReminder(value: unknown): value is MonthReminderPayload {
     isString(value.url) &&
     isString(value.month) &&
     isMonth(value.month)
+  );
+}
+
+function isCourseReminder(value: unknown): value is CourseReminderPayload {
+  return (
+    isFields(value) &&
+    value.type === 'courseReminder' &&
+    [value.courseName, value.day, value.url].every(isString) &&
+    isStringOrNull(value.childName) &&
+    Number.isInteger(value.left) &&
+    isCount(value.packageLessons) &&
+    (value.packageSum === null || typeof value.packageSum === 'number') &&
+    isOneOf(CURRENCIES, value.packageCurrency)
   );
 }
 

@@ -2,10 +2,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makeUnreadable } from '@/test/unreadableTable';
 import { localStore, storeVersion, type Row } from './localStore';
-import { deleteRow, usePulledRows, useRows, useRowsWith } from './rows';
+import { deleteRow, usePulledRows, useRows, useRowsWith, writeRows } from './rows';
 
 // The rows of a table found by an index of it (#308), and all of them when they can't be read
-// (#316); what the server records in another row with a delete (#315).
+// (#316); what the server records in another row with a delete (#315), and what it asks about one
+// (#336). What the features do with them is tested through their screens.
 
 const shown: string[] = [];
 
@@ -86,6 +87,23 @@ it('deletes a row with what the server records in another one, and makes no such
   expect(await localStore.outbox.toArray()).toMatchObject([
     { table: 'kept_page', id: 'p1', op: 'delete' },
     { table: 'kept_page', id: 'p2', op: 'delete' },
+  ]);
+});
+
+it('a delete goes to the Outbox with the fields the server asks about it, a plain one without', async () => {
+  const table = 'course_schedule';
+  await localStore.rows(table).bulkPut([{ id: 'to-come' }, { id: 'other' }, { id: 'stays' }]);
+
+  await writeRows([
+    { table, id: 'to-come', delete: true, fields: { changedOn: '2026-12-25' } },
+    { table, id: 'other', delete: true },
+  ]);
+
+  expect(await localStore.rows(table).toArray()).toEqual([{ id: 'stays' }]);
+  const sent = await localStore.outbox.orderBy('seq').toArray();
+  expect(sent.map(({ table, id, op, fields }) => ({ table, id, op, fields }))).toEqual([
+    { table, id: 'to-come', op: 'delete', fields: { changedOn: '2026-12-25' } },
+    { table, id: 'other', op: 'delete' },
   ]);
 });
 

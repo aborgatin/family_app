@@ -12,8 +12,8 @@ import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
 import io.github.aborgatin.familyapp.lists.Visibility;
+import io.github.aborgatin.familyapp.text.RussianNames;
 import io.github.aborgatin.familyapp.time.InstallationTime;
-import java.text.Collator;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -41,8 +41,7 @@ class ListQueries implements Lists {
 
   /** By name the Russian way («ё» with «е»), ties by id, as the web app's Home (spec #3). */
   private static final Comparator<SeenList> BY_NAME =
-      Comparator.comparing(SeenList::name, Collator.getInstance(Locale.forLanguageTag("ru")))
-          .thenComparing(SeenList::id);
+      Comparator.comparing(SeenList::name, RussianNames.IN_ORDER).thenComparing(SeenList::id);
 
   /**
    * A Todo list's open Items with a Due date first, by day, on one day those with a time first, by

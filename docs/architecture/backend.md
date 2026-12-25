@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `links`, `recipes`, `picture`, `files`, `home`, `mcp`, `command`, `webapp`),
-  where their public API is listed, their internals
+  `goals`, `ideas`, `lessons`, `links`, `recipes`, `picture`, `files`, `home`, `mcp`, `command`,
+  `webapp`), where their public API is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -44,8 +44,10 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
   app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
-  ports run them, `goals` below), and the push payload examples,
-  `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
+  ports run them, `goals` below), those of the Lessons rule,
+  `web/src/features/lessons/cases/*.json`, to `lessons/cases/` (`lessons` below), and the push
+  payload examples, `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications`
+  below).
 - AWS SDK for Java v2, only its `s3` module, for stored files (Documents, covers) in Cloudflare R2
   (#135): the S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It
   comes with the JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty
@@ -144,10 +146,11 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `sync`          | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`         | `lists.list` |
 | `notifications` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
-| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
+| `medical`       | `MedicalNotFound` (the `medical.not_found` rejection), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `PostVideos`, `PostVideoGetting` (the videos the app gets itself, #314), `HomePages`, `HomePageReading`, `DownloaderPagesController` (pages from the home downloader, #317), `SavedLinksPace` (how often a post of a Link saved before is got, #318), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `Takings` (how long a downloader has a job), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads), `LockedChanges` (what they write, under the `SyncLock`) |
+| `lessons`       | `Course`, `CourseRepository`, `CourseService` (`course`), `VisibleCourses`, `CourseTable`, `CourseRow`, `CourseRowRepository` (what belongs to a Course), `CourseSchedule`, `CourseScheduleRepository`, `CourseScheduleService` (`course_schedule`), `CoursePayment`, `CoursePaymentRepository`, `CoursePaymentService` (`course_payment`), `LessonChange`, `LessonChangeRepository`, `LessonChangeService` (`lesson_change`), `CourseBreak`, `CourseBreakRepository`, `CourseBreakService` (`course_break`), `LessonFields`, `LessonsRule`, `CourseRecords` (what the rule reads); public: `Courses`, `CourseOverview`, `CourseStanding`, `Lesson` (#339), `Currency` |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -158,25 +161,29 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `webapp`        | `WebBundleConfig` |
 | `icon`          | none |
 | `time`          | none |
+| `text`          | none |
 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
-`icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
-`notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
-`notifications → links` (`LinkAdded`, `FolderUnshared`, `Links`), `notifications → home`
-(`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
-three events), `notifications → error`, `medical → sync`, `medical → family`
-(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical → files`, `ideas
-→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
-picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
-→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`, `ItemNames`), `links →
-family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
-sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
-`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
-`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
-for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
-checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
-lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp
-→ ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+`lists → text`, `icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications
+→ family`, `notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
+`notifications → lessons` (`Courses`, #339), `notifications → links` (`LinkAdded`, `FolderUnshared`,
+`Links`), `notifications → home` (`ModuleChoices`), `notifications → medical`
+(`MedicineDoseLogged`), `notifications → ideas` (its three events), `notifications → error`,
+`medical → sync`, `medical → family` (`Person`, `Children`, `ChildDeleted`, `Members`,
+`FamilyLock`), `medical → error`, `medical → files`, `ideas → sync`, `ideas → error`, `lessons →
+sync`, `lessons → family` (`Person`, `Children`, `ChildDeleted`), `lessons → icon`, `lessons →
+time`, `lessons → text`, `lessons → error`, `recipes → sync`, `recipes → error`, `recipes → files`,
+`recipes → picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links →
+error`, `links → icon`, `links → text`, `links → files`, `links → picture`, `links → lists`
+(`Visibility`, `ItemNames`), `links → family` (`Members`, `FirstMemberRegistered`, `MemberJoined`,
+`PasswordResetCompleted`), `home → sync`, `home → error`, `goals → sync`, `goals → family`
+(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
+publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
+`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
+`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
+`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
+goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp →
+lessons` (`Courses`, #340), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
 `RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
 (`lists` reaches Members through `Operation.memberId()`, and `family` for the
 `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
@@ -184,9 +191,9 @@ and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
 when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
 only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
-that scope on purpose, because none of them belongs to the Family domain and each is shared or
-stands apart:
+Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp`, `time` and `text` go
+beyond that scope on purpose, because none of them belongs to the Family domain and each is shared
+or stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
   `ApiException` and `FieldErrors`; keeping them in `family` would make each later module depend on
@@ -200,6 +207,8 @@ stands apart:
 - `time`: `InstallationTime`, the one reader of the JVM's default zone (`ClockTest`). In the root
   package, `family` using it made a cycle (root → `command` → `family` → root); a module that
   depends on nothing can be used by every module.
+- `text`: `RussianNames.IN_ORDER`, names in the Russian order, as the web's `compareNames` sorts
+  them. Lists, Folders and Courses are sorted by it, and none of them owns it.
 - `webapp`: serving the web bundle (SPA fallback, caching headers, its own public filter chain) is
   infrastructure with no domain code and no dependency on any other module.
 
@@ -270,6 +279,10 @@ Shared patterns inside `family`:
   in Version order (sync.md "Versions commit in order") and check-then-insert races run one after
   another. Taking it publishes `sync.SyncableWriteStarted`, which is what sends live updates after
   the commit (see `sync` below).
+- **`Person(memberId, childId)`** (public): whose a row is that belongs to one Member or one Child;
+  exactly one is set (`Person.of` checks a pushed pair). The one place of the visibility rule:
+  `visibleTo(viewer)` (a Child's: every Member; a Member's: that Member). `medical` (a card's rows)
+  and `lessons` (a Course) use it, each with its own `*.not_found` rejection.
 - **`ChildDeleted(childId)`** (public): `ChildService` publishes it inside the push operation that
   deletes a Child, right after the soft delete. Listeners are plain synchronous `@EventListener`s
   that soft-delete what belongs to the Child in the same operation (its Child field values); one
@@ -286,7 +299,10 @@ Shared patterns inside `family`:
   commits or rolls back with the Member: `lists.list.PinService` pins the Shared shopping lists with
   no Child for the new Member (their starting Pins), and `links.StartingFolders` creates their
   Folder «Моё» (#262).
-- **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not) and
+- **`Children`** (public): `deletedMeanwhile(person, viewer, notSeen)` (the checks of a new sync row
+  for a `Person`, an Illness's and a Course's: `true` when its Child was deleted meanwhile, so the
+  row is stored deleted and `ignored`; throws when the viewer can't see it or the Child never
+  existed), `known(id)` (a Child with this id was ever created, deleted or not) and
   `present(id)` (created and not deleted), for another module's rows that are about a Child, and
   `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with
   it. For an Assistant (`mcp`, #173): `names()` (`whoami`) and `overview()` → `ChildOverview` per
@@ -300,7 +316,8 @@ Shared patterns inside `family`:
   are plain synchronous `@EventListener`s that soft-delete what their module keeps about the
   Child, each named `onChildDeleted`: `family.childfield.ChildFieldValueService` deletes the
   Child field values, `lists.list.ListService` the Child lists (see `lists` below),
-  `medical.IllnessService` the Child's Illnesses and their events. A
+  `medical.IllnessService` the Child's Illnesses and their events, `lessons.CourseService` the
+  Child's Courses with all that belongs to them. A
   listener that throws rejects the delete operation.
 - **One-time tokens** (`OneTimeTokens`): 32 random bytes, base64url without padding. Only the
   SHA-256 hash is stored (`token_hash BYTEA`). Used by Invites and Password resets.
@@ -513,8 +530,8 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
-  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name with a
-  `ru` `Collator`, Goal lists included; `contents(listId, memberId, includeDone)` →
+  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name
+  (`RussianNames.IN_ORDER`), Goal lists included; `contents(listId, memberId, includeDone)` →
   `ListContents` (the `SeenList`, a Shopping list's Categories by position with the Unnamed one at
   `unnamedCategoryPosition`, and `SeenItem`s in the List screen's order: open ones as added, on a
   Todo list by Due date first; then Done ones, most recently done first), or `list.not_found`
@@ -833,6 +850,16 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   same release (deployment.md "Adding an Announcement to a release", the exception to "Empty catalog
   first"). Sent as a Reminder (`PushMessage.reminder`: high urgency, a day's TTL). Tested by
   `notifications.MonthReminderTest`.
+- **The Reminder of a Course due a Payment** (spec #330, #339; also `Reminders`): its moment is
+  `REMINDER_MORNING_TIME` of each day with a Lesson to pay at, in the same window. A step looks at
+  today's morning and, after downtime, yesterday's, and only when one of them is in the window asks
+  `lessons.Courses.toPayOn(day)`: due as of that day, by the records as they are now, with a Lesson
+  that day that isn't cancelled. So a Course that stays due between Lessons sends none, and a change
+  made after the morning sends nothing. When the clocks go forward the window can hold both
+  mornings: a Course is then reminded of once, for the later day. Recipients: every Member for a
+  Child's Course, the Member alone for their own. The payload is a `courseReminder` (`day`, the
+  count that morning as `left`, the Package). Its worker ships in the same release (deployment.md
+  "Adding an Announcement to a release"). Tested by `notifications.CourseReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
   illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card
@@ -888,9 +915,8 @@ Notification), and the read `MedicalCards` (below). A card is not a row: `illnes
 `illness_event` rows name their person. The Family's Medicines (`medicine`) belong to no card: every
 Member sees them.
 
-- `Person(memberId, childId)`: exactly one is set. The one place of the visibility rule:
-  `visibleTo(viewer)` (a Child's card: every Member; a Member's: that Member) and `notFound(…)`,
-  the `medical.not_found` rejection.
+- Who sees a card is `family.Person`'s rule (see [`family`](#family)); `MedicalNotFound.of(param,
+  id)` is the `medical.not_found` rejection.
 - `IllnessService` (the `illness` `SyncableTable`): an operation on a row the pusher can't see is
   `medical.not_found`; creating checks the person (not another Member, a Child that exists) and
   stamps `createdAt` from the `Clock`; an edit renames and describes (#131), ends or resumes
@@ -979,7 +1005,7 @@ Member sees them.
 row of the module belongs to one Member and carries `memberId`. The Goal list itself lives in
 `lists` (see there); `goals → lists` only.
 
-- `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
+- `Owner(memberId)`: the one place of the visibility rule, as `family.Person` for a Member's card:
   `visibleTo(viewer)` (only its Member) and `notFound(param, id)`, the `goals.not_found` (404)
   rejection. Every entity of the module is an `OwnedRow` (`owner()`), whose two static helpers
   every `SyncableTable` of the module applies: `OwnedRow.ofPusher(findById(id), operation,
@@ -1204,6 +1230,53 @@ read only by the pull, no REST endpoints.
   `IdeaStatusChanged` (`IdeaService`, a move to another status) and `IdeaCommented`
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
   push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
+
+### `lessons`
+
+«Занятия» (spec #330, #332, #334, #335, #337, ADR-0017): the Courses of a Child or of a Member. Only
+what a Member says is stored; the Lessons and the count of paid ones left are computed. Written only
+by the push; read by the pull (rules: sync.md "Courses") and, computed, through `Courses`.
+
+- `Courses` (public, #339): `seenBy(memberId)`, the Courses a Member sees (a Child's and their own,
+  finished ones included) as they stand today, by name; `toPayOn(day)`, every Member's Courses due a
+  Payment with an uncancelled Lesson on that day, for the Reminder.
+  Each is a `CourseOverview`: its person, name, Package, first and finished day, Payments (newest
+  first) and `CourseStanding`, that is the count, whether it is due, the next and the past
+  `Lesson`s. One query per table, then the rule in memory. For the Assistants' writes (#340) it also
+  has the app's own day limits, `takesLessonOn` and `takesPaymentOn`, `hasScheduledLesson(day)`, for
+  undoing a move, and `keepsMove(scheduledDay, day)`, whether the rule counts a move. Tested by
+  `CoursesTest`, the limits by `mcp.McpLessonsToolsTest`.
+- `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
+  (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs
+  every case of the web's `courseLessons.json`, so change the rule there first; a field of a Course
+  that `CourseRecords` doesn't have fails the case. It walks the days from the Course's first one,
+  so it is not for every scheduler step.
+
+- `CourseService` (the `course` `SyncableTable`): a Course's person (`family.Person`) and first day
+  are fixed when it is created. Deleting one, or its Child (`onChildDeleted`), deletes what belongs
+  to it: every `CourseTable` bean, injected as a list.
+- `CourseTable<R>`: the base of every table whose rows belong to a Course (`CourseRow`, read through
+  a `CourseRowRepository`). It is the one place of what they share: an operation on a row of a
+  Course the pusher can't see is `lessons.not_found`, one of a deleted Course is `ignored`, the pull
+  leaves out the rows of Courses the Member can't see, and `deleteAllOf(courseId)` is the cascade. A
+  new table extends it and writes only its own fields; `CourseService` doesn't change.
+- `CourseScheduleService` (`course_schedule`, a `CourseTable`): a version's id is
+  `CourseSchedule.idOf(courseId, appliesFrom)`, the UUID v5 the app computes too. It
+  refuses a version from a day before the change was made, and deleting one that already applied
+  (`changedOn`; sync.md "Courses", #336).
+- `CoursePaymentService` (`course_payment`, a `CourseTable`, #334): Payments, with the pushing
+  Member as `recordedById` and `Operation.via()` as `via`, set once.
+- `LessonChangeService` (`lesson_change`, a `CourseTable`, #335): cancelled, moved and added
+  Lessons. The id of a change to a scheduled Lesson is `LessonChange.idOf(courseId, scheduledDay)`,
+  restorable (`Outcome.upsertRestores`); an added one (no scheduled day) is delete-wins.
+- `CourseBreakService` (`course_break`, a `CourseTable`, #337): Breaks, delete-wins; a second one
+  that isn't over is `course_break.exists`. The last ended one is the Course's Break with the
+  greatest `lastDay` before today; when a Course was last resumed is `Course.resumedDay()`.
+- `LessonFields`: the checks more than one of these tables needs: a number of Lessons, a sum, and
+  the days a schedule version, a Break or a changed Lesson may have (`isCourseDay`, `latestDay`:
+  from the Course's first day to a year ahead, with a day's leeway).
+- `VisibleCourses`: which Courses a Member sees, for `CourseService` and every `CourseTable`;
+  repository-backed, so no service depends on another.
 
 ### `links`
 
@@ -1951,20 +2024,24 @@ never existed; `params.medicineId`: a dose of a Medicine that never existed; `pa
 another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409:
 a Medicine renamed to a name the list already has, ignoring case) and
 `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a
-Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`,
-`params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or
-`params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a
-whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than
-the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the
-same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's
-target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than
-this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with
-another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a
-deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone)
-being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period
-other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of
-a day after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author`
-(403: an Idea created for another Member, or changed or deleted by someone other than its author),
+Condition), for Courses (#332) `lessons.not_found` (404, `params.courseId`, or `params.id`, the
+pushed row: another Member's own Course or a row of it, or a Course that never existed),
+`course.icon_invalid` and `course.icon_color_invalid` (`params.field`), `course_break.exists` (409:
+a second Break that isn't over, #337), and for «Цели и сферы»
+`goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`,
+`params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another
+Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
+`area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous
+one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as
+named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start),
+`goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1
+November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another
+`progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted
+one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being
+`value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other
+than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day
+after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403:
+an Idea created for another Member, or changed or deleted by someone other than its author),
 `idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer
 `new`), `idea.title_blank` (400), `idea.too_long` (400: a title over 120 or details over 4000
 characters) and `idea.decline_needs_reason` (400: `declined` pushed as a status, #194). An operation
@@ -2000,10 +2077,13 @@ unchanged, and these are the MCP server's own, listed as `SERVER_ONLY` in
 or locked with a password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`,
 every Medicine of the Family's list: `log_dose` naming none of them, or several, #179),
 `assistant_import.not_found` (404, `params.importId`: `undo_import` of an import the Member doesn't
-have through this Assistant, #254) and `assistant_import.expired` (409, `params.importId`:
-`undo_import` of an import whose records are all older than 7 days,
-#180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
-(#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
+have through this Assistant, #254), `assistant_import.expired` (409, `params.importId`:
+`undo_import` of an import whose records are all older than 7 days, #180),
+`lessons.lesson_not_found` (404, `params.lessonId`: `change_lesson` of a Lesson the Course doesn't
+have, #340) and `lessons.course_finished` (409, `params.courseId`: `add_lesson` to a finished Course
+the Member sees; another Member's own is `lessons.not_found`, #330). `assistant_upload.gone` (410)
+is the answer to a used, expired or unknown upload URL's PUT (#180), which only an Assistant's `curl
+-T` gets; also `SERVER_ONLY`.
 
 The iOS Shortcut's codes (`links.shortcut.ShortcutMessages`, #266) carry a Russian `message` too and
 are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one),
@@ -2179,11 +2259,15 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
 | `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
 | `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
-| `V62__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
-| `V63__post_pictures.sql`        | `kept_page.picture_ids`; `unused_post_picture`: objects still to be deleted, as `unused_video` (#310) |
-| `V64__post_video.sql`           | `post_video` (→ `link` cascading; `video`, `file`, `attempts`, `due_at`): the videos the app gets itself; the downloader's jobs and states of Links to Threads go (#314) |
-| `V65__home_pages.sql`           | `pending_kept_page.for_home` and whose taking it is (`take_id`, `lapses_at`, …): the page is for the home downloader (#317) |
-| `V66__posts_of_saved_links.sql` | `pending_kept_page.saved_at`; a job for every Link there with an address, whose post is to be kept, once; `saved_links_pace`: when the next of them may be begun (#318) |
+| `V62__course.sql`               | `course` (syncable; `member_id` → `member` or `child_id` → `child`, exactly one) and `course_schedule` (syncable; `course_id` → `course`, one per day): Courses and the versions of their schedule (#332) |
+| `V63__course_payment.sql`       | `course_payment` (syncable; `course_id` → `course`, `recorded_by_id` → `member`): the Payments of Courses (#334) |
+| `V64__lesson_change.sql`        | `lesson_change` (syncable; `course_id` → `course`, one per scheduled day): cancelled, moved and added Lessons (#335) |
+| `V65__course_break.sql`         | `course_break` (syncable; `course_id` → `course`): Breaks of Courses; `course.resumed_day` (#337) |
+| `V66__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
+| `V67__post_pictures.sql`        | `kept_page.picture_ids`; `unused_post_picture`: objects still to be deleted, as `unused_video` (#310) |
+| `V68__post_video.sql`           | `post_video` (→ `link` cascading; `video`, `file`, `attempts`, `due_at`): the videos the app gets itself; the downloader's jobs and states of Links to Threads go (#314) |
+| `V69__home_pages.sql`           | `pending_kept_page.for_home` and whose taking it is (`take_id`, `lapses_at`, …): the page is for the home downloader (#317) |
+| `V70__posts_of_saved_links.sql` | `pending_kept_page.saved_at`; a job for every Link there with an address, whose post is to be kept, once; `saved_links_pace`: when the next of them may be begun (#318) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2296,13 +2380,15 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
+  | `LessonOperations` | a test that pushes Courses, their schedules, Payments, changed Lessons or Breaks |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `RestartedApp` | a restart of the app that reads Links' pages (`links`): its first run, and one a day later |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
-  | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
+  | `TestClock` | a test whose answer depends on today or now: fix the server's clock, or move it on by the minute with the scheduler step (`everyMinuteUntil`); `at(day, "09:00")` is the moment to set it to |
+  | `InstallationZone` | a test of the installation's time zone: run its steps in another one |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |

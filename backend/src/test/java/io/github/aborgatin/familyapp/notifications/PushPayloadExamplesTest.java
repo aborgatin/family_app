@@ -14,11 +14,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.LessonOperations;
 import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
+import io.github.aborgatin.familyapp.sync.NameBasedId;
 import io.github.aborgatin.familyapp.sync.Write;
 import io.github.aborgatin.familyapp.sync.Writes;
 import java.io.IOException;
@@ -74,6 +76,8 @@ class PushPayloadExamplesTest {
   static final UUID IDEA = UUID.fromString("55555555-5555-4555-8555-555555555555");
 
   static final UUID FOLDER = UUID.fromString("66666666-6666-4666-8666-666666666666");
+
+  static final UUID COURSE = UUID.fromString("77777777-7777-4777-8777-777777777777");
 
   static final UUID MEDICINE = UUID.randomUUID();
 
@@ -188,6 +192,18 @@ class PushPayloadExamplesTest {
             SyncRequests.upsert(
                 "life_area", UUID.randomUUID(), "{\"name\":\"Спорт\",\"position\":1}"));
         later(Duration.ofDays(16)); // 1 December, 08:00
+        yield runStepForAnna(Duration.ofHours(1));
+      }
+      case "courseReminder" -> {
+        course("childId", child(), "Плавание", ",\"packageSum\":120");
+        yield runStepForAnna(Duration.ofHours(1));
+      }
+      case "courseReminderInDebt" -> {
+        course("childId", child(), "Плавание", ",\"packageSum\":120,\"alreadyPaid\":-1");
+        yield runStepForAnna(Duration.ofHours(1));
+      }
+      case "courseReminderOwn" -> {
+        course("memberId", annaId, "Керамика", "");
         yield runStepForAnna(Duration.ofHours(1));
       }
       case "announcement" -> {
@@ -369,11 +385,28 @@ class PushPayloadExamplesTest {
 
   /** The Child Маша with an Illness, and a Medicine. */
   void illnessAndMedicine() throws Exception {
+    child();
     pushApplied(
         anna,
-        SyncRequests.upsert("child", CHILD, "{\"name\":\"Маша\",\"color\":\"coral\"}"),
         MedicalOperations.illnessOf("childId", CHILD, ILLNESS, "ОРВИ"),
         MedicalOperations.medicine(MEDICINE, "Ибупрофен 20 мг/мл"));
+  }
+
+  /** The Child Маша; returns her id. */
+  UUID child() throws Exception {
+    pushApplied(
+        anna, SyncRequests.upsert("child", CHILD, "{\"name\":\"Маша\",\"color\":\"coral\"}"));
+    return CHILD;
+  }
+
+  /** A Course with its first Lesson today; {@code more} starts with a comma. */
+  void course(String personField, UUID person, String name, String more) throws Exception {
+    String today = TODAY.toString();
+    pushApplied(
+        anna,
+        LessonOperations.courseWith(personField, person, COURSE, name, today, more),
+        LessonOperations.schedule(
+            NameBasedId.of(COURSE, today), COURSE, today, TODAY.getDayOfWeek().getValue()));
   }
 
   void annasIdea() throws Exception {

@@ -26,6 +26,8 @@ const IDEA = '/ideas/55555555-5555-4555-8555-555555555555';
 
 const FOLDER = '/links/folders/66666666-6666-4666-8666-666666666666';
 
+const COURSE = '/lessons/77777777-7777-4777-8777-777777777777';
+
 const SHOWN: Record<string, PushMessage> = {
   notificationOneItem: { title: 'Продукты', body: 'Борис добавил «Молоко»', url: LIST },
   notificationThreeItems: {
@@ -65,6 +67,21 @@ const SHOWN: Record<string, PushMessage> = {
     title: 'Итоги месяца',
     body: 'Пора оценить ноябрь',
     url: '/goals/reviews/2026-11',
+  },
+  courseReminder: {
+    title: 'Сегодня «Плавание», Маша: пора платить',
+    body: '120\u00a0€ за 8 уроков',
+    url: COURSE,
+  },
+  courseReminderInDebt: {
+    title: 'Сегодня «Плавание», Маша: пора платить',
+    body: 'Долг 1 урок. 120\u00a0€ за 8 уроков',
+    url: COURSE,
+  },
+  courseReminderOwn: {
+    title: 'Сегодня «Керамика»: пора платить',
+    body: 'За 8 уроков',
+    url: COURSE,
   },
   announcement: {
     title: 'Новое: медицинские карты',

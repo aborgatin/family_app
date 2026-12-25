@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localStore } from '@/shared/sync/localStore';
+import { localStore, SYNCED_TABLES } from '@/shared/sync/localStore';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { asksForPages, folderRow, keptPage, linkRow, linkRows, seedKeptPage } from '@/test/links';
@@ -336,10 +336,11 @@ describe('A Link’s row', () => {
 describe('The local store', () => {
   it('of an older app gets the Kept pages it skipped', async () => {
     seedKept(thread(3));
-    await upgradeStoreFrom(25, async (older) => {
+    // The app before had every table but this one, those of «Занятия» too (#330).
+    await upgradeStoreFrom(29, async (older) => {
       await older.table('meta').bulkPut([
         { key: 'version', value: 1000 },
-        { key: 'tables', value: ['folder', 'link', 'folder_mute'] },
+        { key: 'tables', value: SYNCED_TABLES.filter((table) => table !== 'kept_page') },
       ]);
       await older.table('folder').put(cinema);
       await older.table('link').put(post);
@@ -348,6 +349,13 @@ describe('The local store', () => {
     renderApp(READING);
 
     expect(await screen.findByText('3/ Совет')).toBeInTheDocument();
+    // One full pull, then only what is new again.
+    syncServer.change('link', post.id, { note: 'В поход' });
+    await announceChanges();
+    await waitFor(() => {
+      expect(syncServer.pulls.length).toBeGreaterThan(1);
+    });
+    expect(syncServer.pulls.filter((since) => since === 0)).toHaveLength(1);
   });
 
   it('drops a Kept page with its Link', async () => {

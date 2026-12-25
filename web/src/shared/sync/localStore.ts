@@ -47,6 +47,11 @@ export const SYNCED_TABLES = [
   'folder_pin',
   'last_folder',
   'folder_mute',
+  'course',
+  'course_schedule',
+  'course_payment',
+  'lesson_change',
+  'course_break',
   'kept_page',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
@@ -70,7 +75,10 @@ export interface Operation {
   table: SyncedTable;
   id: string;
   op: 'upsert' | 'delete';
-  /** An upsert carries only the fields that changed (all of them when it creates the row). */
+  /**
+   * An upsert carries only the fields that changed (all of them when it creates the row); a delete
+   * only what the server asks to know about it (`RowDelete.fields`).
+   */
   fields?: Record<string, unknown>;
   /**
    * Fields written to the local row with the upsert but never sent: what the device knows only
@@ -119,6 +127,11 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'folder', table: 'link', key: 'folderId' },
     { parent: 'folder', table: 'folder_mute', key: 'folderId' },
     { parent: 'link', table: 'kept_page', key: 'linkId' },
+    { parent: 'child', table: 'course', key: 'childId' },
+    { parent: 'course', table: 'course_schedule', key: 'courseId' },
+    { parent: 'course', table: 'course_payment', key: 'courseId' },
+    { parent: 'course', table: 'lesson_change', key: 'courseId' },
+    { parent: 'course', table: 'course_break', key: 'courseId' },
   ];
 
 /**
@@ -209,6 +222,15 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   },
   // The Member's own Mutes of Folders (#264), dependent on their Folder, as Lists' Mutes.
   { folder_mute: 'id, folderId' },
+  // «Занятия» (spec #330, #332): Courses, dependent on their Child (none for a Member's own), and
+  // the versions of their schedule, dependent on their Course, one per day, its id from both.
+  { course: 'id, childId', course_schedule: 'id, courseId' },
+  // The Payments of Courses (#334), dependent on their Course.
+  { course_payment: 'id, courseId' },
+  // Their cancelled, moved and added Lessons (#335), dependent on their Course too.
+  { lesson_change: 'id, courseId' },
+  // Their Breaks (#337), dependent on their Course too.
+  { course_break: 'id, courseId' },
   // The Links' Kept pages (#308), dependent on their Link.
   { kept_page: 'id, linkId' },
 ];

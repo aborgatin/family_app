@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { monthAndYear } from '@/shared/dates';
+import { capitalized } from '@/shared/text';
 import { GroupedSection, ListRow, LoadingRow, Page, Sections } from '@/shared/ui';
 import { GOALS_PATH, reviewPath } from './goalsPaths';
 import { archiveMonths } from './reviewMonth';
@@ -50,9 +51,4 @@ export function ReviewsArchivePage({ homePath }: ReviewsArchivePageProps) {
       </Sections>
     </Page>
   );
-}
-
-/** «Декабрь 2026» from «декабрь 2026». */
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

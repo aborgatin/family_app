@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.medical;
 
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

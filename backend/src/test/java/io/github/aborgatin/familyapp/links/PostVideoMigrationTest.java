@@ -38,7 +38,7 @@ class PostVideoMigrationTest {
   void theVersionBefore() {
     schema = new MigrationSchema(SCHEMA, dataSource, jdbc);
     schema.drop();
-    schema.migrateTo("63");
+    schema.migrateTo("67");
     anna = schema.member("anna@example.com");
     folder = UUID.randomUUID();
     jdbc.update(
@@ -103,7 +103,7 @@ class PostVideoMigrationTest {
     UUID failed = link(address, true);
     UUID waiting = link(address, false);
 
-    schema.migrateTo("64");
+    schema.migrateTo("68");
 
     assertThat(state(failed)).isNull();
     assertThat(jobs(failed)).isZero();
@@ -115,7 +115,7 @@ class PostVideoMigrationTest {
     UUID failed = link("https://youtu.be/film?from=https://threads.com/", true);
     UUID alike = link("https://threads.com.example/@olga.hike/post/1", false);
 
-    schema.migrateTo("64");
+    schema.migrateTo("68");
 
     assertThat(state(failed)).isEqualTo("FAILED");
     assertThat(jobs(failed)).isEqualTo(1);

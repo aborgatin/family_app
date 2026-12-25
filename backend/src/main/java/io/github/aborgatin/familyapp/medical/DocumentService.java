@@ -5,6 +5,7 @@ import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.FamilyLock;
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
@@ -245,11 +246,11 @@ class DocumentService implements SyncableTable, DocumentUploads {
   private void checkCanAdd(
       Person person, UUID uploader, @Nullable UUID illnessEventId, @Nullable UUID replaces) {
     if (person.memberId() != null && !person.visibleTo(uploader)) {
-      throw Person.notFound("memberId", person.memberId());
+      throw MedicalNotFound.of("memberId", person.memberId());
     }
     // A deleted Child is medical.not_found here, not ignored as a sync row is (Person.of).
     if (person.childId() != null && !children.present(person.childId())) {
-      throw Person.notFound("childId", person.childId());
+      throw MedicalNotFound.of("childId", person.childId());
     }
     if (illnessEventId != null
         && events
@@ -258,7 +259,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
             .flatMap(event -> illnesses.findById(event.illnessId()))
             .filter(illness -> !illness.deleted() && illness.person().equals(person))
             .isEmpty()) {
-      throw Person.notFound("illnessEventId", illnessEventId);
+      throw MedicalNotFound.of("illnessEventId", illnessEventId);
     }
     if (illnessEventId != null
         && documents
@@ -298,7 +299,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
   }
 
   private static ApiException notFound(UUID id) {
-    return Person.notFound("documentId", id);
+    return MedicalNotFound.of("documentId", id);
   }
 
   @Override

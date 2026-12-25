@@ -73,7 +73,9 @@ type Rejecter = (
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
  * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
  * #262), and its Mutes (`links.FolderUnshared`, #264); a deleted Link takes its Kept page
- * (`links.KeptPages`, #308).
+ * (`links.KeptPages`, #308); a deleted Child takes their Courses, and a deleted Course its schedule
+ * (`lessons.CourseService`, #332), its Payments (#334), the changes to its Lessons (#335) and its
+ * Breaks (#337).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -97,6 +99,11 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'link', table: 'kept_page', key: 'linkId' },
   { parent: 'folder', table: 'folder_pin', key: 'folderId' },
   { parent: 'folder', table: 'folder_mute', key: 'folderId' },
+  { parent: 'child', table: 'course', key: 'childId' },
+  { parent: 'course', table: 'course_schedule', key: 'courseId' },
+  { parent: 'course', table: 'course_payment', key: 'courseId' },
+  { parent: 'course', table: 'lesson_change', key: 'courseId' },
+  { parent: 'course', table: 'course_break', key: 'courseId' },
 ];
 
 /**
@@ -111,12 +118,15 @@ const DETACHES: readonly { parent: string; table: string; key: string }[] = [
 
 /**
  * Rows whose id is derived from what they record (UUID v5): deleted, an upsert of the same id
- * restores them while the row `key` points at is there.
+ * restores them while the row `key` points at is there. Of `lesson_change` only a scheduled
+ * Lesson's: an added one has a random id and stays deleted (`lessons.LessonChangeService`, #335).
  */
 const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   { parent: 'habit', table: 'check_in', key: 'habitId' },
   { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
+  { parent: 'course', table: 'course_schedule', key: 'courseId' },
+  { parent: 'course', table: 'lesson_change', key: 'courseId' },
 ];
 
 /**
@@ -307,7 +317,8 @@ class FakeSyncServer {
       parent !== undefined &&
       operation.op === 'upsert' &&
       current !== undefined &&
-      !this.gone(parent.parent, current.fields[parent.key]);
+      !this.gone(parent.parent, current.fields[parent.key]) &&
+      !(operation.table === 'lesson_change' && current.fields.scheduledDay === null);
     if (
       (current?.deleted === true && !restored) ||
       (operation.op === 'delete' && current === undefined)
@@ -333,6 +344,20 @@ class FakeSyncServer {
         this.hidePresses.get(operation.id) === hideDone ? {} : { doneHiddenAt: this.now() };
       this.hidePresses.set(operation.id, hideDone);
       this.write(operation.table, operation.id, { ...merged, ...stamp }, false);
+    } else if (operation.table === 'course') {
+      // The pull always has both days, `null` for a Course never finished or resumed (#337).
+      const unfinished = { finishedDay: null, resumedDay: null };
+      this.write(
+        operation.table,
+        operation.id,
+        { ...unfinished, ...current?.fields, ...operation.fields },
+        false,
+      );
+    } else if (operation.table === 'course_schedule') {
+      // `changedOn` (#336) only says when the change was made: checked by the server, not stored.
+      const fields = { ...current?.fields, ...operation.fields };
+      delete fields.changedOn;
+      this.write(operation.table, operation.id, fields, false);
     } else if (operation.table === 'item' && operation.fields?.done !== undefined) {
       // Done changed: the server records when (`doneAt`); set to its current value, nothing.
       const { done } = operation.fields;
@@ -391,6 +416,14 @@ class FakeSyncServer {
       );
       const last = this.rows('last_folder')[0]?.id ?? FIRST_LAST_FOLDER_ID;
       this.write('last_folder', last, { folderId }, false);
+    } else if (operation.table === 'course_payment' && current === undefined) {
+      // A new Payment (#334): the pushing Member (Anna) recorded it.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...operation.fields, recordedById: anna.id, via: null },
+        false,
+      );
     } else if (operation.table === 'recipe' && current === undefined) {
       // A new Recipe (#252): the server stamps when it was made; what it doesn't carry is none.
       this.write(

@@ -19,6 +19,23 @@ export function formatNumber(value: number): string {
   return NUMBER.format(value);
 }
 
+/** The currencies a sum can be in, as their ISO codes. */
+export const CURRENCIES = ['EUR', 'RUB'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/**
+ * A sum of money as the Member reads it: «120 €», «12 500 ₽»; cents only when there are any, then
+ * both digits («99,50 €»).
+ */
+export function formatMoney(sum: number, currency: Currency): string {
+  return new Intl.NumberFormat('ru', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: Number.isInteger(sum) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(sum);
+}
+
 const UNITS = ['megabyte', 'gigabyte'] as const;
 
 /** How large a large file is, a video: «2,4 МБ», «48 МБ», «1 ГБ»; at least «0,1 МБ». */

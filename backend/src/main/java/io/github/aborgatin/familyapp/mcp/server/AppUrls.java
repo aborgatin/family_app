@@ -80,6 +80,11 @@ class AppUrls {
     return recipes() + "/" + recipeId;
   }
 
+  /** The screen of a Course in «Занятия». */
+  String course(UUID courseId) {
+    return origin + "/lessons/" + courseId;
+  }
+
   String item(UUID listId, UUID itemId) {
     return list(listId) + "/items/" + itemId;
   }

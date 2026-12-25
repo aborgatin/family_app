@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.medical;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Children;
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -195,7 +196,7 @@ class MedicalCardReads implements MedicalCards {
         documents
             .findById(documentId)
             .filter(found -> !found.deleted() && found.person().visibleTo(viewer))
-            .orElseThrow(() -> Person.notFound("documentId", documentId));
+            .orElseThrow(() -> MedicalNotFound.of("documentId", documentId));
     byte[] bytes =
         files
             .get(Document.objectKey(documentId))
@@ -216,7 +217,7 @@ class MedicalCardReads implements MedicalCards {
         illnesses
             .findById(illnessId)
             .filter(found -> !found.deleted() && found.person().visibleTo(viewer))
-            .orElseThrow(() -> Person.notFound("illnessId", illnessId));
+            .orElseThrow(() -> MedicalNotFound.of("illnessId", illnessId));
     return new IllnessOnCard(illness.id(), illness.person().childId(), illness.name());
   }
 
@@ -226,7 +227,7 @@ class MedicalCardReads implements MedicalCards {
       return new Person(viewer, null);
     }
     if (!children.present(childId)) {
-      throw Person.notFound("person", childId);
+      throw MedicalNotFound.of("person", childId);
     }
     return new Person(null, childId);
   }
