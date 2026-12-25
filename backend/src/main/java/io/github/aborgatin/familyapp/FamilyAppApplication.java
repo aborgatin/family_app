@@ -13,7 +13,7 @@ public class FamilyAppApplication {
 
   /**
    * Starts the web app, or runs an operator command such as {@code reset-password <email>} and
-   * exits with its exit code.
+   * exits with its exit code (docs/architecture/backend.md, "command").
    */
   public static void main(String[] args) {
     if (Commands.isCommand(args)) {
