@@ -41,6 +41,15 @@ function leftOrDebt(t: TFunction, left: number, text: string, isPaymentNear = fa
   return { value: text, ...(isPaymentNear && { valueTone: 'attention' }) };
 }
 
+/**
+ * The second line of a Course to pay for in «Сегодня»: «Маша · осталось 0 уроков», «Маша · долг 1»;
+ * for the Member's own (no `childName`) «Осталось 0 уроков».
+ */
+export function dueLine(t: TFunction, left: number, childName: string | undefined): string {
+  const { value } = leftOrDebt(t, left, t('lessons.remaining', { count: left }));
+  return childName === undefined ? capitalized(value) : `${childName} · ${value}`;
+}
+
 /** A Lesson's day still to come, at most a year away: «Пн, 28 декабря», never with its year. */
 export function nextLessonDay(t: TFunction, day: string): string {
   return withWeekday(t, day, localDay(day));

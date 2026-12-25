@@ -33,6 +33,7 @@ import {
   courseLessons,
   currentBreak,
   isChanged,
+  isDue,
   scheduleOn,
   type CourseLessons,
   type Lesson,
@@ -88,6 +89,12 @@ export interface CourseGroup {
   courses: ShownCourse[];
 }
 
+/** A Course to show by itself; `child` is `undefined` for the Member's own. */
+export interface DueCourse {
+  child: CourseGroup['child'];
+  course: ShownCourse;
+}
+
 /** A new Course's id, made on the device (S3) once when its sheet opens. */
 export function newCourseId(): string {
   return crypto.randomUUID();
@@ -118,6 +125,8 @@ export function newLessonId(): string {
  *   pull has brought them yet (a new device, an app just updated);
  * - `finished`: the finished ones, the same way, `loading` as `load` is; they are nowhere in `load`,
  *   so no screen shows one by accident;
+ * - `due`: those due a Payment today (`isDue`), in the order of `load`; `undefined` only until the
+ *   first local read, never while waiting for a pull;
  * - `create(id, course)`: adds a Course from today with the first version of its schedule;
  * - `save(id, changes)`: changes a Course and the versions of its schedule (`scheduleChange`), in
  *   one step;
@@ -142,9 +151,10 @@ export function useCourses() {
   const pulled = useTablePulled('course');
   const today = dayOf(useNow());
 
-  const { load, finished } = useMemo<{
+  const { load, finished, due } = useMemo<{
     load: LocalLoad<CourseGroup>;
     finished: LocalLoad<CourseGroup>;
+    due: DueCourse[] | undefined;
   }>(() => {
     if (
       courses === undefined ||
@@ -154,7 +164,7 @@ export function useCourses() {
       breaks === undefined ||
       children.status === 'loading'
     ) {
-      return { load: { status: 'loading' }, finished: { status: 'loading' } };
+      return { load: { status: 'loading' }, finished: { status: 'loading' }, due: undefined };
     }
     const shown = (belongs: (course: Course) => boolean): ShownCourse[] =>
       courses
@@ -202,9 +212,15 @@ export function useCourses() {
         }))
         .filter((group) => group.courses.length > 0),
     });
-    return pulled !== true && everyone.every((group) => group.courses.length === 0)
-      ? { load: { status: 'loading' }, finished: { status: 'loading' } }
-      : { load: those(false), finished: those(true) };
+    if (pulled !== true && everyone.every((group) => group.courses.length === 0)) {
+      return { load: { status: 'loading' }, finished: { status: 'loading' }, due: [] };
+    }
+    const due = everyone.flatMap(({ child, courses }) =>
+      courses
+        .filter((course) => isDue(course, course.standing, today))
+        .map((course) => ({ child, course })),
+    );
+    return { load: those(false), finished: those(true), due };
   }, [courses, schedules, payments, changes, breaks, children, pulled, today, memberId]);
 
   const create = useCallback((id: string, { person, weekdays, ...details }: NewCourse) => {
@@ -320,6 +336,7 @@ export function useCourses() {
   return {
     load,
     finished,
+    due,
     create,
     save,
     finish,

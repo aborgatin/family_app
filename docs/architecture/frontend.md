@@ -1244,7 +1244,7 @@ on any day, for this device only, until the season next starts or ends (`localSt
 (`features/settings/newYear.ts`, over `useNow()`). Test: `home/newYear.test.tsx`.
 
 **«Сегодня»** (`TodaySection`, #209): what needs this Member's attention today, all from the local
-store. It puts together two hooks and renders nothing until both have read what they need, or with
+store. It puts together three hooks and renders nothing until all have read what they need, or with
 nothing to show. "Today" is `useNow()`'s day (`@/shared/clock`), so it moves on at midnight and on
 return to the foreground.
 
@@ -1259,13 +1259,18 @@ return to the foreground.
   screen closes or the day changes: a ticked one stays in its place, ticked, and can be unticked.
 - `DueItemRow` shows one: the toggle, the text, «Вчера · Дом» (red while overdue); a tap opens the
   Item screen with `OPENED_FROM_HOME`, so its List goes back to Home.
+- `useDueCourses()` (`features/lessons`, #338) → the Courses due a Payment today, `{child, course}`
+  each, in the order of «Занятия»; `undefined` only until the first local read. `DueCourseRow` shows
+  one, «Оплатить: Плавание», «Маша · осталось 0 уроков»; it opens the Course, whose back then goes
+  to Home (see [Lessons](#lessons)).
 - `useGoalsToday(now)` (`features/goals`) → `{activeGoalNames, habits: {done, all}, toRate}`, all
   empty while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in
   today or when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
 
-The rows: `due`, five at most, then «Ещё N», which opens the rest in place («Свернуть» closes them
-again); «Привычки: 1 из 3» to the hub, until all are done; «Оцените ноябрь» to that Monthly review;
-`nextStep`. Tests: `home/today.test.tsx`, `home/todayGoals.test.tsx`.
+The rows: the Courses due a Payment, all of them; `due`, five at most, then «Ещё N», which opens the
+rest in place («Свернуть» closes them again); «Привычки: 1 из 3» to the hub, until all are done;
+«Оцените ноябрь» to that Monthly review; `nextStep`. Tests: `home/today.test.tsx`,
+`home/todayGoals.test.tsx`, `home/todayLessons.test.tsx`.
 
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
@@ -1902,9 +1907,9 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, tickets #332–#337 and #341, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332–#338 and #341, ADR-0017), `features/lessons`:
 
-- **Data**: `useCourses()` → `{load, finished, create(id, course), save(id, changes),
+- **Data**: `useCourses()` → `{load, finished, due, create(id, course), save(id, changes),
   finish(course), resume(course), remove(id),
   recordPayment(id, courseId, details), correctPayment(id, details), deletePayment(id),
   changeLesson(courseId, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id),
@@ -1920,8 +1925,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
   "Courses"). `finished` has the finished Courses
   the same way, with the weekdays of their last day; they are never in `load`, so a screen that
-  shows current Courses needs no filter (#337). `remove` deletes the Course; all that belongs to it
-  goes on the server, then here with the pull. `changeLesson` takes the
+  shows current Courses needs no filter (#337). `due` has the Courses due a Payment today, for Home
+  (`useDueCourses`), and doesn't wait for a pull. `remove` deletes the Course; all that belongs to
+  it goes on the server, then here with the pull. `changeLesson` takes the
   Lesson as `courseLessons` gave it and what the Member said of it: `held`, `moved` to a day or
   `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
   deleted: only what differs from the schedule is stored.
@@ -1943,16 +1949,23 @@ the cards the Member may see (their own and the Children's); the client still fi
   example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are for the
   server's copy of the rule too; a new kind of record or answer is a new optional field there, as
   the file's `_about` says, and the older cases stay as they are.
+- **Due a Payment** (`isDue(records, lessons, today)` in `courseLessons.ts`, pure; #338): the latest
+  day up to today with a Lesson that isn't cancelled decides. The count on its morning is at most
+  `DUE_AT_LEFT` of the Course's `dueAt` (0, or 1 for `LAST_PAID`), no Payment is dated that day or
+  later, and the day is after the last ended Break and not before `resumedDay`; never during a Break
+  or once finished. So it stays due between Lessons until a Payment, and a later cancelled Lesson
+  doesn't end it. The same example cases answer it as `due`.
 - **Texts**: `courseRows.ts` has `scheduleText`, «пн, ср, пт» or «без расписания», and `courseIcon`,
   which falls back to the default icon (`study`, blue) for a code this build doesn't know;
-  `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», «долг 1» in red),
-  `countNumber`, the same beside «Осталось уроков» («6»), and a Lesson's day, `nextLessonDay` («Пн,
-  28 декабря») and `pastDay`, any entry's of the history (with the year when it isn't this one);
-  `movedLine` («Перенесён со ср, 30 декабря»), `pastValue` («−1», «отменён», «отменён, −1»);
-  `paymentLine` («Отметил Саша через Claude · 120 €», the name by `throughAssistant` of
-  `features/members`, as in Ideas) and `balanceLine` («Осталось 1, станет 9», «Долг 3, станет долг
-  1»). `lessonLimits.ts` has the limits the sheets check, each function given today, and the sum as
-  typed (`parseSum`, `sumText`).
+  `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», orange at `DUE_AT_LEFT`
+  or fewer unless the Course is finished, «долг 1» in red), `dueLine`, the second line of its row in
+  «Сегодня», `countNumber`, the same beside «Осталось уроков» («6»), and a Lesson's day,
+  `nextLessonDay` («Пн, 28 декабря») and `pastDay`, any entry's of the history (with the year when
+  it isn't this one); `movedLine` («Перенесён со ср, 30 декабря»), `pastValue` («−1», «отменён»,
+  «отменён, −1»); `paymentLine` («Отметил Саша через Claude · 120 €», the name by `throughAssistant`
+  of `features/members`, as in Ideas) and `balanceLine` («Осталось 1, станет 9», «Долг 3, станет
+  долг 1»). `lessonLimits.ts` has the limits the sheets check, each function given today, and the
+  sum as typed (`parseSum`, `sumText`).
 - **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
   and `countValue`; on a day of its Break «перерыв до 10 января» (`courseLine`) stands for the

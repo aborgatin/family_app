@@ -921,6 +921,16 @@ const backToCourses = { click: 'role=banner >> role=link[name="Занятия"]'
 
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
+/** Every weekday, so a Course has a Lesson on whatever day the screenshots are taken (#338). */
+const EVERY_DAY = [
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+  "Воскресенье",
+];
 /** Steps on /lessons that add a Course, open its «Изменить» and add Thursday to its schedule (#336). */
 const editCourse = (name) => [
   ...addCourse(name, "Маша", "Понедельник", "Среда"),
@@ -1290,6 +1300,21 @@ export default {
         { click: `${section("Сегодня")} >> role=button[name="Ещё 1"]` },
         { waitFor: `${section("Сегодня")} >> role=link[name=/Купить билеты/]` },
         { waitFor: `${section("Сегодня")} >> role=button[name="Свернуть"]` },
+      ],
+    },
+    // Courses due a Payment (#338), above the todo items: a long name, a debt, the Member's own.
+    {
+      name: "home-today-lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", ...EVERY_DAY),
+        ...addCourse("Плавание", "Петя", ...EVERY_DAY),
+        ...addCourse("Керамика", "Анна", ...EVERY_DAY),
+        startedWeeksAgo("Плавание", 1, 5),
+        { waitFor: "role=main >> text=долг 2" },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { waitFor: `${section("Сегодня")} >> text=Петя · долг 2` },
       ],
     },
     // Nothing for today: both overdue items ticked, and Home opened again, without «Сегодня».

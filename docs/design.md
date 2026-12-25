@@ -675,10 +675,12 @@ a Child page) for the List menu, the same as the List screen's «⋯» (#288).
 
 **Home «Сегодня»** (#209) is a `GroupedSection`, by default between «Разделы» and «Закреплённые»
 (each Member orders and hides the three, #237), not there with nothing to show. Its rows, top to
-bottom: up to five todo items (`toggle`, `caption`; one ticked there stays in its place, `muted`,
-until the Member leaves Home); «Ещё N», an `accent` button row that opens the rest in place and then
-reads «Свернуть», back to five; then links, «Привычки: 1 из 3» and «Оцените ноябрь», each led by an
-`IconSquare`; last the nearest Goal step, a row like the todo items'.
+bottom: every Course due a Payment (#338), a link with nothing before it, «Оплатить: Плавание» and
+under it «Маша · осталось 0 уроков» or «Маша · долг 1»; up to five todo items (`toggle`, `caption`;
+one ticked there stays in its place, `muted`, until the Member leaves Home); «Ещё N», an `accent`
+button row that opens the rest in place and then reads «Свернуть», back to five; then links,
+«Привычки: 1 из 3» and «Оцените ноябрь», each led by an `IconSquare`; last the nearest Goal step, a
+row like the todo items'.
 
 ### LoadingRow
 
