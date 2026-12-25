@@ -634,6 +634,32 @@ describe('Offline', () => {
       'Вт, 8 декабря | −1',
     ]);
   });
+
+  it('leaves an added Lesson the other Member deleted meanwhile deleted', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming();
+    const lesson = addedLessonRow(course.id, '2026-12-24');
+    syncServer.seed('lesson_change', [lesson]);
+    renderApp(`/lessons/${course.id}`);
+    await expectLeft('4');
+    syncServer.goOffline();
+    const sheet = await openLesson(user, PAST, 'Чт, 24 декабря');
+    await choose(user, sheet, 'Отменить');
+    await press(user, sheet, 'Готово');
+    await expectRows(PAST, [
+      'Чт, 24 декабря | отменён',
+      'Вт, 22 декабря | −1',
+      'Вт, 15 декабря | −1',
+      'Вт, 8 декабря | −1',
+    ]);
+
+    syncServer.change('lesson_change', lesson.id, 'deleted');
+    reconnect();
+
+    await expectRows(PAST, ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    expect(syncServer.operations('lesson_change')).toHaveLength(1);
+    expect(syncServer.row('lesson_change', lesson.id)).toBeUndefined();
+  });
 });
 
 it('leaves this device with its Course, deleted by the other Member', async () => {

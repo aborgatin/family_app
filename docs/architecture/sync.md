@@ -495,7 +495,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   one the Lesson is on; `cancelled` and `stillCounts` (it uses up a paid Lesson all the same) are
   `false` unless said, and `stillCounts` always is for a Lesson that isn't cancelled. `day` is from
   the Course's first day to a year ahead, with a day's leeway for another time zone; the one the
-  Lesson already has, or has by the schedule, is always accepted. The id of a change to a scheduled
+  Lesson has by the schedule is always accepted. The id of a change to a scheduled
   Lesson must be the name-based one. An upsert of a known one changes the fields it carries, never
   `scheduledDay`. Past a limit is `validation.failed`. Deleting the change to a scheduled Lesson
   undoes it, and an upsert brings it back; an added Lesson is delete-wins. A change whose scheduled

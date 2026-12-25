@@ -23,9 +23,8 @@ interface HistorySectionProps {
 /**
  * «История» of a Course, as given: its past Lessons, each with the paid one it used up («−1»), or
  * «отменён», and the day it was moved from, and its Payments («+8», «Отметил Саша · 120 €»). Each
- * opens its sheet. The last `MOST_ENTRIES`, and «Показать
- * все», which opens the rest in place until the Member leaves the screen. Not on the screen without
- * any.
+ * opens its sheet. The last `MOST_ENTRIES`, and «Показать все», which opens the rest in place until
+ * the Member leaves the screen. Not on the screen without any.
  */
 export function HistorySection({ entries, onOpenLesson, onOpenPayment }: HistorySectionProps) {
   const { t } = useTranslation();

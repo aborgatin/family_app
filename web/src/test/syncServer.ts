@@ -115,7 +115,8 @@ const DETACHES: readonly { parent: string; table: string; key: string }[] = [
 
 /**
  * Rows whose id is derived from what they record (UUID v5): deleted, an upsert of the same id
- * restores them while the row `key` points at is there.
+ * restores them while the row `key` points at is there. Of `lesson_change` only a scheduled
+ * Lesson's: an added one has a random id and stays deleted (`lessons.LessonChangeService`, #335).
  */
 const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
@@ -313,7 +314,8 @@ class FakeSyncServer {
       parent !== undefined &&
       operation.op === 'upsert' &&
       current !== undefined &&
-      !this.gone(parent.parent, current.fields[parent.key]);
+      !this.gone(parent.parent, current.fields[parent.key]) &&
+      !(operation.table === 'lesson_change' && current.fields.scheduledDay === null);
     if (
       (current?.deleted === true && !restored) ||
       (operation.op === 'delete' && current === undefined)

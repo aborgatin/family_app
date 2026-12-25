@@ -38,9 +38,9 @@ class LessonChangeService extends CourseTable<LessonChange> {
    * cancelled. An upsert of a known one changes the fields it carries, never the scheduled day.
    *
    * <p>A Lesson is added or moved to a day from the Course's first one to a year ahead, with a
-   * day's leeway for a device in another time zone; the day it already has, or has by the schedule,
-   * is always accepted. Whether the schedule has a Lesson on the scheduled day isn't checked: such
-   * a change is ignored where Lessons are computed.
+   * day's leeway for a device in another time zone; the day it has by the schedule is always
+   * accepted. Whether the schedule has a Lesson on the scheduled day isn't checked: such a change
+   * is ignored where Lessons are computed.
    *
    * <p>Deleting a change to a scheduled Lesson undoes it, and it can be made again, its id being
    * name-based; an added Lesson is delete-wins.
@@ -62,7 +62,7 @@ class LessonChangeService extends CourseTable<LessonChange> {
     LessonChange.Details kept = existing.map(LessonChange::details).orElse(null);
     LocalDate day =
         kept == null || operation.has("day")
-            ? day(operation, course, change.scheduledDay(), kept, errors)
+            ? day(operation, course, change.scheduledDay(), errors)
             : kept.day();
     boolean cancelled = flag(operation, "cancelled", kept != null && kept.cancelled());
     boolean stillCounts = flag(operation, "stillCounts", kept != null && kept.stillCounts());
@@ -99,13 +99,9 @@ class LessonChangeService extends CourseTable<LessonChange> {
   /** Only to be used when {@code errors} has none. */
   @Nullable
   private LocalDate day(
-      Operation operation,
-      Course course,
-      @Nullable LocalDate scheduledDay,
-      @Nullable LessonChange.Details kept,
-      FieldErrors errors) {
+      Operation operation, Course course, @Nullable LocalDate scheduledDay, FieldErrors errors) {
     LocalDate day = errors.requiredParsed("day", operation.text("day"), LocalDate::parse);
-    if (day == null || day.equals(scheduledDay) || (kept != null && day.equals(kept.day()))) {
+    if (day == null || day.equals(scheduledDay)) {
       return day;
     }
     LocalDate latest = InstallationTime.today(clock).plusYears(1).plusDays(1);
