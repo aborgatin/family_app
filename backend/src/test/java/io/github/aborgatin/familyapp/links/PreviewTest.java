@@ -243,6 +243,14 @@ abstract class PreviewTest {
     LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
   }
 
+  /** {@link #pagesRead()} after an hour, and so on: each time every try is due that is left. */
+  void pagesReadHourly(int times) throws Exception {
+    for (int i = 0; i < times; i++) {
+      clock.later(Duration.ofHours(1));
+      pagesRead();
+    }
+  }
+
   private int markers = 100;
 
   /** The status a Member's device gets for the picture. */

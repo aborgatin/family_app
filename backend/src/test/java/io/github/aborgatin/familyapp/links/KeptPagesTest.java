@@ -334,10 +334,7 @@ class KeptPagesTest extends PreviewTest {
     long before = version(boris);
     reads.clear();
 
-    for (int i = 0; i < 4; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(4);
 
     // Two more tries, each of the page of post 22 and, when it answers, of the one above.
     assertThat(reads).hasSize(unread == 22 ? 2 : 4);
@@ -677,10 +674,7 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(reads).hasSize(1);
     assertThat(state()).isEqualTo("SAVING");
-    for (int i = 0; i < 3; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(3);
 
     assertThat(reads).hasSize(3);
     assertStayed(false, "Раз", "Два");
@@ -750,10 +744,7 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(state()).isEqualTo("SAVING");
     assertThat(kept(boris)).containsEntry("parts", posts(numbered(25)));
-    for (int i = 0; i < 2; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(2);
 
     assertStayed(false, numbered(25));
   }
@@ -780,10 +771,7 @@ class KeptPagesTest extends PreviewTest {
       assertKept(true, numbered(7, 25));
     }
     reads.clear();
-    for (int i = 0; i < 4; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(4);
 
     // Two more tries, each of the page of post 22 and of the one above.
     assertThat(reads).hasSize(4);
@@ -802,10 +790,7 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(reads).hasSize(1);
     assertThat(state()).isEqualTo("SAVING");
-    for (int i = 0; i < 3; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(3);
 
     assertThat(reads).hasSize(3);
     assertStayed(true, numbered(7, 25));
@@ -912,10 +897,7 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(reads).hasSize(1);
 
-    for (int i = 0; i < 3; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(3);
     assertThat(reads).hasSize(3);
     assertThat(state()).isEqualTo("FAILED");
   }

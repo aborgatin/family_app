@@ -1380,10 +1380,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     an incomplete one's place unless it has fewer posts, or as many posts and fewer pictures: a
     thread over the limit is never complete, and its text may have changed. `page_state` is `null`
     from then on, and what is left of its tries goes as for any page read in part. When every try
-    fails, or gives only less, the old one stays and the Link says `FAILED`. The pull's
-    `pageReadable` tells the client whether `Sources` knows the address, so it has no list of its
-    own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before only
-    when they change or are pulled in full.
+    fails, or gives nothing that takes its place, the old one stays and the Link says `FAILED`. The
+    pull's `pageReadable` tells the client whether `Sources` knows the address, so it has no list of
+    its own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before
+    only when they change or are pulled in full.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
     Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
@@ -2203,6 +2203,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
+  | `RestartedApp` | a restart of the app that reads Links' pages (`links`): its first run, and one a day later |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
