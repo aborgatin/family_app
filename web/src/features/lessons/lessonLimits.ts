@@ -2,8 +2,8 @@ import { addYears } from '@/shared/dates';
 import { formatNumber, parseDecimal } from '@/shared/numbers';
 
 /*
- * What the server allows in a Course's Package, its Payments, its Lessons and its Breaks (spec #330 "Limits").
- * Days are `YYYY-MM-DD`; whoever calls says what day `today` is.
+ * What the server allows in a Course's Package, its Payments, its Lessons and its Breaks (spec #330
+ * "Limits"). Days are `YYYY-MM-DD`; whoever calls says what day `today` is.
  */
 
 /** The most Lessons in a Package or a Payment, already paid for, or owed. */

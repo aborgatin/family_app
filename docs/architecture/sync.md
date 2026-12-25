@@ -472,7 +472,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   changes the fields it carries, never the person or `firstDay` (`value.invalid`). `finishedDay` is
   set while the Course is finished, `resumedDay` is the day it was last resumed on, kept from then
   on (#337): each `null` or from the first day to today, with a day's leeway. The app writes with
-  them what finishing and resuming do to the other tables, in one batch: the server doesn't. A
+  them what finishing and resuming do to the other tables, in one batch: the server doesn't, so rows
+  for days after `finishedDay` may arrive later; they give no Lessons and go when it is resumed. A
   `course_schedule` upsert carries `courseId`, `appliesFrom` (from the Course's first day to a year
   ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id must be the name-based one; a
   known version changes only its `weekdays`, and a deleted one comes back. No version may apply from
@@ -481,7 +482,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   made offline is taken however late it arrives; without it, today with a day's leeway. By the same
   day a delete takes only a version still to come (its delete carries `changedOn` too); one that
   already applied is refused, and so is the Course's first one, whatever day the device says.
-  Deleting a Course, or its Child, deletes its versions and Payments; anything for a deleted Course
+  Deleting a Course, or its Child, deletes all its rows; anything for a deleted Course
   is `ignored`.
 - **Payments** (`course_payment`, ticket #334; owned by `lessons`): an upsert of an unknown id
   carries `courseId`, `lessons` (1–100) and `paidDay` (`YYYY-MM-DD`, from a year ago to today, with

@@ -1,5 +1,5 @@
 {
-  "_about": "The count of paid Lessons left, the next and the past Lessons of a Course on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. In `changes`, a `scheduledDay` of null is an added Lesson, and only that has an `id` here (the others' is made of the Course and the day); in a Lesson, `movedFrom` is the scheduled day of one that is on another day, `addedId` the id of an added one, `cancelled` and `stillCounts` are there only when true. On one day the scheduled Lesson comes first, then the moved ones by scheduled day, then the added ones by id; `past` is the other way round, newest first. In `breaks`, a `lastDay` of null is a Break without a known end. A Course finished on a day has a version without weekdays from the next one, and one resumed a version from the day it was resumed on. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
+  "_about": "The count of paid Lessons left, the next and the past Lessons of a Course on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. In `changes`, a `scheduledDay` of null is an added Lesson, and only that has an `id` here (the others' is made of the Course and the day); in a Lesson, `movedFrom` is the scheduled day of one that is on another day, `addedId` the id of an added one, `cancelled` and `stillCounts` are there only when true. On one day the scheduled Lesson comes first, then the moved ones by scheduled day, then the added ones by id; `past` is the other way round, newest first. In `breaks`, a `lastDay` of null is a Break without a known end. A Course finished on a day has a version without weekdays from the next one, and one resumed a version from the day it was resumed on; `finishedDay`, left out unless it matters, is the last day of one still finished: it has no Lesson after it, whatever records are left. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
   "cases": [
     {
       "name": "a Lesson whose day is over uses up a paid one, today's not yet",
@@ -2399,6 +2399,59 @@
           },
           {
             "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "finished: a Lesson added, moved or scheduled after its last day meanwhile on another device is none",
+      "course": {
+        "firstDay": "2026-12-04",
+        "finishedDay": "2026-12-25",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          },
+          {
+            "appliesFrom": "2026-12-28",
+            "weekdays": [1]
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-30",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2027-01-22",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2027-01-20",
+      "expected": {
+        "left": 5,
+        "next": [],
+        "past": [
+          {
+            "day": "2026-12-25"
           },
           {
             "day": "2026-12-11"

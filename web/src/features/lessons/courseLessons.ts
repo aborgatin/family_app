@@ -20,7 +20,7 @@ type ScheduleVersion = Pick<CourseSchedule, 'appliesFrom' | 'weekdays'>;
 type BreakDays = Pick<CourseBreak, 'firstDay' | 'lastDay'>;
 
 /** What is stored of one Course that its Lessons and its count come from. */
-export interface CourseRecords extends Pick<Course, 'firstDay' | 'alreadyPaid'> {
+export interface CourseRecords extends Pick<Course, 'firstDay' | 'finishedDay' | 'alreadyPaid'> {
   /** The versions of its schedule, in any order. */
   schedules: readonly ScheduleVersion[];
   /** Its Breaks, the ended ones too, in any order. */
@@ -66,21 +66,29 @@ export interface CourseLessons {
 /** How many of the next Lessons are given, whatever they are. */
 const NEXT_LESSONS = 3;
 
-/** The Lessons of a Course as they stand on the day `today` (`YYYY-MM-DD`). */
+/**
+ * The Lessons of a Course as they stand on the day `today` (`YYYY-MM-DD`). A finished one has none
+ * after its last day, whatever another device wrote for later days before it knew.
+ */
 export function courseLessons(course: CourseRecords, today: string): CourseLessons {
   const changes = course.changes.filter((change) => isKept(course, change));
   const changedDays = new Set(changes.map(({ scheduledDay }) => scheduledDay));
 
-  const lessons: Lesson[] = [];
+  const { finishedDay } = course;
+  const isAfterLast = (day: string) => finishedDay !== null && day > finishedDay;
+  const scheduled: Lesson[] = [];
   let toCome = 0;
   for (const day of scheduledDays(course)) {
+    if (isAfterLast(day)) break;
     if (changedDays.has(day)) continue;
-    lessons.push({ day });
+    scheduled.push({ day });
     if (day >= today) toCome += 1;
     if (toCome === NEXT_LESSONS) break;
   }
-  lessons.push(...changes.map(changedLesson));
-  lessons.sort(inOrder);
+  const lessons = [
+    ...scheduled,
+    ...changes.map(changedLesson).filter(({ day }) => !isAfterLast(day)),
+  ].sort(inOrder);
 
   const past = lessons.filter(({ day }) => day < today).reverse();
   const next = lessons

@@ -142,6 +142,26 @@ describe('«Перерыв» on a Course’s screen', () => {
     expect(syncServer.operations('course_break')[0]?.fields).toEqual({ lastDay: '2026-12-21' });
   });
 
+  it('recorded once it is over gives back the Lessons it took away', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming();
+    renderApp(`/lessons/${course.id}`);
+    await expectLeft('5');
+    const sheet = await openBreak(user);
+    set(firstDay(sheet), '2026-12-14');
+    set(lastDay(sheet), '2026-12-20');
+    await press(user, sheet, 'Готово');
+
+    await expectLeft('6');
+    await expectBreak('нет');
+    await expectRows(HISTORY, ['Вт, 22 декабря | −1', 'Вт, 8 декабря | −1']);
+    await waitFor(() => {
+      expect(syncServer.rows('course_break')).toMatchObject([
+        { firstDay: '2026-12-14', lastDay: '2026-12-20' },
+      ]);
+    });
+  });
+
   it('is «нет» once the last day is over, and a new one leaves the ended one', async () => {
     const user = userEvent.setup();
     const course = seedSwimming();

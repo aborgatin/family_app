@@ -50,6 +50,9 @@ class CoursesSyncTest {
 
   static final String TODAY = "2026-12-25";
 
+  /** The first day of a Course that has had Lessons. */
+  static final String WEEKS_AGO = "2026-12-01";
+
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired TestClock clock;
@@ -57,10 +60,6 @@ class CoursesSyncTest {
   Browser anna;
   Browser boris;
   String annaId;
-
-  /** A first day weeks ago. */
-  static final String FIRST_DAY_BEFORE = "2026-12-01";
-
   final UUID masha = UUID.randomUUID();
   final UUID swimming = UUID.randomUUID();
 
@@ -328,7 +327,7 @@ class CoursesSyncTest {
 
   @Test
   void aCourseIsFinishedAndResumed() throws Exception {
-    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", FIRST_DAY_BEFORE));
+    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", WEEKS_AGO));
 
     pushApplied(
         boris, SyncRequests.upsert(COURSE, swimming, "{\"finishedDay\":\"%s\"}".formatted(TODAY)));
@@ -352,16 +351,16 @@ class CoursesSyncTest {
   @ParameterizedTest
   @ValueSource(strings = {"finishedDay", "resumedDay"})
   void aCourseIsFinishedAndResumedFromItsFirstDayToToday(String field) throws Exception {
-    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", FIRST_DAY_BEFORE));
+    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", WEEKS_AGO));
     LocalDate today = LocalDate.parse(TODAY);
     // A day more is another device's calendar.
-    for (Object day : new Object[] {FIRST_DAY_BEFORE, today.plusDays(1)}) {
+    for (Object day : new Object[] {WEEKS_AGO, today.plusDays(1)}) {
       pushApplied(
           anna, SyncRequests.upsert(COURSE, swimming, "{\"%s\":\"%s\"}".formatted(field, day)));
     }
 
     for (Object day :
-        new Object[] {LocalDate.parse(FIRST_DAY_BEFORE).minusDays(1), today.plusDays(2), "вчера"}) {
+        new Object[] {LocalDate.parse(WEEKS_AGO).minusDays(1), today.plusDays(2), "вчера"}) {
       SyncRequests.push(
               anna, SyncRequests.upsert(COURSE, swimming, "{\"%s\":\"%s\"}".formatted(field, day)))
           .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
@@ -483,6 +482,29 @@ class CoursesSyncTest {
     assertThat(SyncRequests.fields(boris, SCHEDULE, version))
         .containsEntry("weekdays", List.of(4))
         .doesNotContainKey("changedOn");
+  }
+
+  /** Resuming a finished Course takes back what the other Member's device wrote unaware of it. */
+  @Test
+  void aScheduleFromAfterTheLastDayGoesAsOfThatDayEvenOnceItApplied() throws Exception {
+    UUID late = versionId(swimming, "2026-12-21");
+    UUID dayAfter = versionId(swimming, "2026-12-19");
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", WEEKS_AGO),
+        SyncRequests.upsert(COURSE, swimming, "{\"finishedDay\":\"2026-12-18\"}"));
+    pushApplied(
+        boris,
+        scheduleChangedOn("2026-12-19", dayAfter, swimming, "2026-12-19", 4),
+        scheduleChangedOn("2026-12-19", late, swimming, "2026-12-21", 1));
+
+    pushApplied(
+        anna,
+        deleteScheduleOn("2026-12-18", late),
+        SyncRequests.upsert(SCHEDULE, dayAfter, "{\"weekdays\":[],\"changedOn\":\"2026-12-18\"}"));
+
+    assertThat(SyncRequests.fields(boris, SCHEDULE, late)).isNull();
+    assertThat(SyncRequests.fields(boris, SCHEDULE, dayAfter)).containsEntry("weekdays", List.of());
   }
 
   @Test

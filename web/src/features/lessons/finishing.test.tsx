@@ -299,6 +299,82 @@ describe('«Возобновить занятие»', () => {
     });
   });
 
+  it('on the day it was finished leaves the Break it is in', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming({ finishedDay: TODAY });
+    syncServer.seed('course_schedule', [scheduleRow(course.id, [], TOMORROW)]);
+    syncServer.seed('course_break', [breakRow(course.id, '2026-12-21', '2026-12-31')]);
+    renderApp(`/lessons/${course.id}`);
+    await resume(user);
+
+    await expectRows(NEXT, ['Пт, 1 января', 'Вт, 5 января', 'Пт, 8 января', 'Добавить урок']);
+    expect(syncServer.operations('course_break')).toEqual([]);
+  });
+
+  it('brings back nothing the other Member wrote for days after the last one before they knew', async () => {
+    const user = userEvent.setup();
+    const course = seedFinished();
+    const heldEarlier = changeRow(course.id, '2026-12-25', { day: '2026-12-21' });
+    const movedPast = changeRow(course.id, '2026-12-18', { day: '2027-01-15' });
+    // Their schedules: one has applied by now, one is still to come.
+    syncServer.seed('course_schedule', [
+      scheduleRow(course.id, [1], '2026-12-28'),
+      scheduleRow(course.id, [3], '2027-01-20'),
+    ]);
+    syncServer.seed('lesson_change', [
+      heldEarlier,
+      movedPast,
+      addedLessonRow(course.id, '2026-12-30'),
+      addedLessonRow(course.id, '2027-01-11'),
+      changeRow(course.id, '2027-01-12'),
+    ]);
+    vi.setSystemTime(new Date(2027, 0, 8, 12, 0));
+    renderApp(`/lessons/${course.id}`);
+    // The 15th, the 22nd and the one held on the 21st.
+    await expectLeft('5');
+    await expectRows(NEXT, []);
+    await resume(user);
+
+    await expectRows(NEXT, ['Пт, 8 января', 'Вт, 12 января', 'Пт, 15 января', 'Добавить урок']);
+    await expectRows(HISTORY, [
+      'Вт, 22 декабря 2026 | −1',
+      'Пн, 21 декабря 2026 | Перенесён с пт, 25 декабря | −1',
+      'Пт, 18 декабря 2026 | отменён',
+      'Вт, 15 декабря 2026 | −1',
+    ]);
+    await expectLeft('5');
+    await expectVersions(['2026-12-15: 2,5', '2026-12-23: ', '2027-01-08: 2,5']);
+    await waitFor(() => {
+      expect(
+        syncServer
+          .rows('lesson_change')
+          .map(({ id }) => id)
+          .sort(),
+      ).toEqual([heldEarlier.id, movedPast.id].sort());
+    });
+    // The server takes a version that has applied only as of a day before it: the last one.
+    expect(
+      syncServer.operations('course_schedule').map(({ op, fields }) => [op, fields?.changedOn]),
+    ).toEqual([
+      ['delete', '2026-12-22'],
+      ['delete', '2026-12-22'],
+      ['upsert', '2027-01-08'],
+    ]);
+  });
+
+  it('empties the days between when the other Member’s schedule began on the first of them', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming({ finishedDay: '2026-12-22' });
+    syncServer.seed('course_schedule', [scheduleRow(course.id, [4], '2026-12-23')]);
+    renderApp(`/lessons/${course.id}`);
+    await expectLeft('5');
+    await resume(user);
+
+    await expectRows(NEXT, ['Пт, 25 декабря', 'Вт, 29 декабря', 'Пт, 1 января', 'Добавить урок']);
+    await expectLeft('5');
+    await expectVersions(['2026-12-15: 2,5', '2026-12-23: ', '2026-12-25: 2,5']);
+  });
+
   it('keeps a Break still to come', async () => {
     const user = userEvent.setup();
     const course = seedFinished();

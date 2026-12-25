@@ -37,7 +37,7 @@ import {
   type CourseLessons,
   type Lesson,
 } from './courseLessons';
-import { finishing, resuming } from './finishing';
+import { finishing, resuming, type LateChanges } from './finishing';
 import type { ScheduleChange, ScheduleFrom } from './scheduleChange';
 
 /** Whose a new Course is: a Child or the Member themselves. */
@@ -113,8 +113,8 @@ export function newLessonId(): string {
  * of this feature. It reads the local store and writes through the Outbox (S4), so it works the
  * same offline. A Course whose Child is gone is left out: the server deletes it with the Child.
  *
- * - `load`: the current Courses by person, the Children in Home's order, those without a Course left out,
- *   then the Member's own. `loading` until the first local read, and while there are none and no
+ * - `load`: the current Courses by person, the Children in Home's order, those without a Course left
+ *   out, then the Member's own. `loading` until the first local read, and while there are none and no
  *   pull has brought them yet (a new device, an app just updated);
  * - `finished`: the finished ones, the same way, `loading` as `load` is; they are nowhere in `load`,
  *   so no screen shows one by accident;
@@ -216,7 +216,7 @@ export function useCourses() {
         fields: { childId: null, memberId: null, ...person, ...details, firstDay },
         local: { finishedDay: null, resumedDay: null },
       },
-      scheduleWrite(id, { appliesFrom: firstDay, weekdays }),
+      scheduleWrite(id, { appliesFrom: firstDay, weekdays }, firstDay),
     ]);
   }, []);
 
@@ -230,29 +230,27 @@ export function useCourses() {
   );
 
   const finish = useCallback((course: ShownCourse) => {
-    const { finishedDay, schedule, removedChanges, notHeld } = finishing(course, dayOf(new Date()));
+    const { finishedDay, schedule, ...late } = finishing(course, dayOf(new Date()));
     return writeRows([
       { table: 'course', id: course.id, fields: { finishedDay } },
       ...scheduleRows(course.id, schedule),
-      ...removedChanges.map(({ id }) => ({ table: 'lesson_change', id, delete: true }) as const),
-      ...notHeld.map(
-        ({ id, scheduledDay }) =>
-          ({
-            table: 'lesson_change',
-            id,
-            fields: { day: scheduledDay, cancelled: true, stillCounts: false },
-          }) as const,
-      ),
+      ...lateChangeRows(late),
     ]);
   }, []);
-  const resume = useCallback((course: ShownCourse) => {
-    const { resumedDay, schedule, endedBreaks, removedBreaks } = resuming(
+  const resume = useCallback(async (course: ShownCourse) => {
+    const { finishedDay } = course;
+    // Resumed by the other Member meanwhile.
+    if (finishedDay === null) return;
+    const { resumedDay, between, schedule, endedBreaks, removedBreaks, ...late } = resuming(
       course,
+      finishedDay,
       dayOf(new Date()),
     );
-    return writeRows([
+    await writeRows([
       { table: 'course', id: course.id, fields: { finishedDay: null, resumedDay } },
+      ...scheduleRows(course.id, between, finishedDay),
       ...scheduleRows(course.id, schedule),
+      ...lateChangeRows(late),
       ...endedBreaks.map(
         ({ id, lastDay }) => ({ table: 'course_break', id, fields: { lastDay } }) as const,
       ),
@@ -338,14 +336,30 @@ export function useCourses() {
   };
 }
 
-/** The writes and deletes a `ScheduleChange` is made of. */
+/** The writes and deletes of the changes to Lessons after a finished Course's last day. */
+function lateChangeRows({ removedChanges, notHeld }: LateChanges): (RowWrite | RowDelete)[] {
+  return [
+    ...removedChanges.map(({ id }) => ({ table: 'lesson_change', id, delete: true }) as const),
+    ...notHeld.map(
+      ({ id, scheduledDay }) =>
+        ({
+          table: 'lesson_change',
+          id,
+          fields: { day: scheduledDay, cancelled: true, stillCounts: false },
+        }) as const,
+    ),
+  ];
+}
+
+/** The writes and deletes a `ScheduleChange` is made of, as made on `changedOn`, today unless said. */
 function scheduleRows(
   courseId: string,
   { write, remove }: ScheduleChange,
+  changedOn = dayOf(new Date()),
 ): (RowWrite | RowDelete)[] {
   return [
-    ...remove.map((day) => scheduleDelete(courseId, day)),
-    ...(write === undefined ? [] : [scheduleWrite(courseId, write)]),
+    ...remove.map((day) => scheduleDelete(courseId, day, changedOn)),
+    ...(write === undefined ? [] : [scheduleWrite(courseId, write, changedOn)]),
   ];
 }
 
@@ -353,21 +367,25 @@ function scheduleRows(
  * The write of a Course's schedule version. The server takes no day before the one the change was
  * made on, and learns that one from `changedOn`: a push made offline may reach it days later.
  */
-function scheduleWrite(courseId: string, { appliesFrom, weekdays }: ScheduleFrom): RowWrite {
+function scheduleWrite(
+  courseId: string,
+  { appliesFrom, weekdays }: ScheduleFrom,
+  changedOn: string,
+): RowWrite {
   return {
     table: 'course_schedule',
     id: scheduleId(courseId, appliesFrom),
     fields: { courseId, appliesFrom, weekdays },
-    always: { changedOn: dayOf(new Date()) },
+    always: { changedOn },
   };
 }
 
 /** Deletes the schedule version still to come from this day; the server refuses one that applied. */
-function scheduleDelete(courseId: string, appliesFrom: string): RowDelete {
+function scheduleDelete(courseId: string, appliesFrom: string, changedOn: string): RowDelete {
   return {
     table: 'course_schedule',
     id: scheduleId(courseId, appliesFrom),
     delete: true,
-    fields: { changedOn: dayOf(new Date()) },
+    fields: { changedOn },
   };
 }

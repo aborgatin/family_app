@@ -7,8 +7,8 @@ import { server } from './server';
 import { syncServer } from './syncServer';
 
 /*
- * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment`,
- * `lesson_change` and `course_break` rows as the pull sends them, the steps in «Новое занятие», and what a Course's
+ * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment`, `lesson_change`
+ * and `course_break` rows as the pull sends them, the steps in «Новое занятие», and what a Course's
  * screen shows.
  */
 

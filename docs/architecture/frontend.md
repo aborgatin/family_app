@@ -1937,12 +1937,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   before that (#337): to a day before the schedule version, or the finishing, that took the
   scheduled day away, or out of the Break the day is in; cancelled after such a move, it stays too.
   A day of a Break has no Lesson from the schedule; an added Lesson, or one moved there from outside
-  the Break, counts. The walk over the days ends at a last version without weekdays or a Break
-  without an end. `scheduleOn(versions, day)` is the schedule version in force on a day, the latest
-  that applies by then. Nothing of it is stored or synced. Its example cases,
-  `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are for the server's copy of
-  the rule too; a new kind of record or answer is a new optional field there, as the file's `_about`
-  says, and the older cases stay as they are.
+  the Break, counts. The walk over the days ends at a last version without weekdays, a Break
+  without an end or the day a Course was finished on. `scheduleOn(versions, day)` is the schedule
+  version in force on a day, the latest that applies by then. Nothing of it is stored or synced. Its
+  example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are for the
+  server's copy of the rule too; a new kind of record or answer is a new optional field there, as
+  the file's `_about` says, and the older cases stay as they are.
 - **Texts**: `courseRows.ts` has `scheduleText`, «пн, ср, пт» or «без расписания», and `courseIcon`,
   which falls back to the default icon (`study`, blue) for a code this build doesn't know;
   `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», «долг 1» in red),
@@ -1974,8 +1974,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   `finishedDay`, writes a version without weekdays from the day after (`scheduleChange`), and
   removes the versions and the changes to Lessons after today. A Lesson of a past day moved past
   today becomes a cancelled one on its own day, or without its change it would count there.
-  `resuming(course, today)` clears `finishedDay`, sets `resumedDay`, writes the last weekdays from
-  today, and ends a Break today is in the day before (one that begins today goes).
+  `resuming(course, finishedDay, today)` clears `finishedDay`, sets `resumedDay`, writes the last
+  weekdays from today, and ends a Break today is in the day before (one that begins today goes);
+  resumed on its last day, the Course keeps that Break. The other Member's device may write versions
+  and changes for later days before it knows of the finishing: `courseLessons` gives a finished
+  Course no Lesson after `finishedDay`, and `resuming` removes them as finishing does, the versions
+  with that day as `changedOn`, or the server would keep those that have applied.
 - **«Завершённые»** `FinishedCoursesPage` (`/lessons/finished`, back to «Занятия»): the finished
   Courses by person (`CourseGroups`, as in the list), with their count or debt.
 - **«Перерыв»** `BreakSheet`, from its row on a Course: the first day, today at first, and the last

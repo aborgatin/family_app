@@ -12,9 +12,9 @@ interface LessonsPageProps {
 
 /**
  * The Courses «Занятия» (`/lessons`), back to Home: a group per Child with Courses, in Home's
- * order, then «Мои»; in each the Courses by name (`CourseRow`), opening the Course's screen; at the end «Завершённые» with their
- * number, when there are any. «+» in
- * the nav bar opens «Новое занятие»; with no Course yet, so does the button under what will be here.
+ * order, then «Мои»; in each the Courses by name (`CourseRow`), opening the Course's screen; at the
+ * end «Завершённые» with their number, when there are any. «+» in the nav bar opens «Новое
+ * занятие»; with no Course yet, so does the button under what will be here.
  */
 export function LessonsPage({ homePath }: LessonsPageProps) {
   const { t } = useTranslation();
