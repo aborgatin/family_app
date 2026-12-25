@@ -9,6 +9,7 @@ import threading
 from . import versions
 from .app import App
 from .jobs import Downloader
+from .pages import Pages
 from .settings import Settings, SettingsError
 
 
@@ -29,7 +30,11 @@ def main(arguments: list[str]) -> int:
     stop = threading.Event()
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: stop.set())
-    Downloader(settings, App(settings.app_url, settings.key), stop).run()
+    app = App(settings.app_url, settings.key)
+    pages = threading.Thread(target=Pages(settings, app, stop).run, daemon=True)
+    pages.start()
+    Downloader(settings, app, stop).run()
+    pages.join(10)
     return 0
 
 

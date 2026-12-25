@@ -146,7 +146,7 @@ class DownloaderController {
     }
   }
 
-  private static ApiException gone() {
+  static ApiException gone() {
     return new ApiException(HttpStatus.GONE, "downloader_job.gone");
   }
 }

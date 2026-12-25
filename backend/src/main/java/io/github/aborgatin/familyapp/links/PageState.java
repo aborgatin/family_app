@@ -9,6 +9,8 @@ package io.github.aborgatin.familyapp.links;
 enum PageState {
   /** It is to be read, or read again after a failure. */
   SAVING,
+  /** The server's tries failed; it waits for the home downloader ({@link HomePages}). */
+  WAITING_FOR_HOME,
   /** Every try failed, or gave nothing better than the Kept page there is. */
   FAILED,
   /** The page was read and has nothing to keep: the app says nothing of it. */

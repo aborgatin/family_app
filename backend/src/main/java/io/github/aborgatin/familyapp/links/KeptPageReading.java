@@ -136,10 +136,10 @@ class KeptPageReading {
     }
   }
 
-  /** Another try comes by itself, unless this was the last. */
+  /** Another try comes by itself, unless this was the server's last. */
   private void endIfLast(Pending page) {
     if (page.last()) {
-      locked(() -> pages.end(page.linkId(), PageState.FAILED));
+      locked(() -> pages.giveUpHere(page.linkId()));
     }
   }
 

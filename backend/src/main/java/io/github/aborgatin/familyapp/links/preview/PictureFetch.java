@@ -33,9 +33,18 @@ public class PictureFetch {
 
   /** The picture at the address, made ready to be kept; empty when it can't be had. */
   public Optional<Picture> get(URI address) {
+    return get(address, fetch::get);
+  }
+
+  /** {@link #get(URI)}, by what was brought from home. */
+  public Optional<Picture> get(URI address, BroughtAnswers brought) {
+    return get(address, brought::get);
+  }
+
+  private Optional<Picture> get(URI address, SafeFetch.Way way) {
     try {
       SafeFetch.Fetched file =
-          fetch.get(address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
+          way.get(address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
       return file.whole() ? Optional.of(pictures.picture(file.body())) : Optional.empty();
     } catch (IOException | UnusablePictureException e) {
       log.debug("No picture for a Kept page", e);

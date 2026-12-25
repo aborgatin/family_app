@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.links.downloader.DownloaderKeys;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
@@ -34,6 +35,7 @@ class KeptPages implements SyncableTable {
   private final PendingKeptPages pending;
   private final Sources sources;
   private final UnusedPostPictures unusedPictures;
+  private final DownloaderKeys downloaders;
 
   KeptPages(
       KeptPageRepository pages,
@@ -42,7 +44,8 @@ class KeptPages implements SyncableTable {
       VisibleFolders visibleFolders,
       PendingKeptPages pending,
       Sources sources,
-      UnusedPostPictures unusedPictures) {
+      UnusedPostPictures unusedPictures,
+      DownloaderKeys downloaders) {
     this.pages = pages;
     this.links = links;
     this.folders = folders;
@@ -50,6 +53,7 @@ class KeptPages implements SyncableTable {
     this.pending = pending;
     this.sources = sources;
     this.unusedPictures = unusedPictures;
+    this.downloaders = downloaders;
   }
 
   @Override
@@ -118,12 +122,20 @@ class KeptPages implements SyncableTable {
    * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
    * the Kept page there is got again, with all its tries. One kept in part, still to be read for
    * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
-   * for already is left alone. {@code link.source_unknown} when the app can't read such an address.
+   * for already is left alone, and so is one that waits for the home downloader, which the Link
+   * then says. {@code link.source_unknown} when the app can't read such an address.
    */
   void ask(Link link) {
     if (!canRead(link)) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
+    }
+    if (pending.isForHome(link.id())) {
+      if (link.pageState() != PageState.WAITING_FOR_HOME) { // The rest of one kept in part.
+        link.changePageState(PageState.WAITING_FOR_HOME);
+        links.saveAndFlush(link);
+      }
+      return;
     }
     boolean inPart = link.kept() != null && link.kept().incomplete();
     if (link.pageState() == PageState.SAVING && !inPart) {
@@ -188,6 +200,24 @@ class KeptPages implements SyncableTable {
   }
 
   /**
+   * The server's tries of the Link's page are over: it waits for the home downloader, if one is set
+   * up, and else has failed. Of a rest that waits there the Link says nothing, unless a Member
+   * asked for the page.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void giveUpHere(UUID linkId) {
+    if (!downloaders.home()) {
+      end(linkId, PageState.FAILED);
+    } else if (pending.sendHome(linkId)) {
+      Link link = linkOf(linkId);
+      if (link.kept() == null || link.pageState() == PageState.SAVING) {
+        link.changePageState(PageState.WAITING_FOR_HOME);
+        links.saveAndFlush(link);
+      }
+    }
+  }
+
+  /**
    * Reading the Link's page is over without a new Kept page, unless nobody waits for one any more.
    */
   @Transactional(propagation = Propagation.MANDATORY)
@@ -204,7 +234,8 @@ class KeptPages implements SyncableTable {
   private void endWithoutNew(Link link, PageState state) {
     if (link.kept() == null) {
       link.changePageState(state);
-    } else if (link.pageState() == PageState.SAVING) {
+    } else if (link.pageState() == PageState.SAVING
+        || link.pageState() == PageState.WAITING_FOR_HOME) {
       link.changePageState(PageState.FAILED);
     } else {
       return;

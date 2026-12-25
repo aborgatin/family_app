@@ -14,6 +14,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -147,6 +148,13 @@ class SafeFetch {
     }
   }
 
+  /** How an address is asked: by this server, or in its place at home ({@link BroughtAnswers}). */
+  @FunctionalInterface
+  interface Way {
+    /** As {@link SafeFetch#get(URI, String, int, String)}. */
+    Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException;
+  }
+
   /** Not worth asking again: a refused address, or an answer that isn't one. */
   static class RefusedException extends IOException {
 
@@ -255,9 +263,7 @@ class SafeFetch {
       URI next = address;
       for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
         HttpGet request = new HttpGet(next);
-        request.setHeader("User-Agent", agent);
-        request.setHeader("Accept", accept);
-        request.setHeader("Accept-Language", "ru,en;q=0.7");
+        headers(accept, agent).forEach(request::setHeader);
         ClassicHttpResponse response = null;
         try {
           response = client.executeOpen(null, request, null);
@@ -280,6 +286,11 @@ class SafeFetch {
     }
   }
 
+  /** All that a site is told of who asks and for what. */
+  static Map<String, String> headers(String accept, String agent) {
+    return Map.of("User-Agent", agent, "Accept", accept, "Accept-Language", "ru,en;q=0.7");
+  }
+
   /** Where the answer leads, or empty for a 200; anything else is thrown. */
   private static Optional<URI> redirect(URI address, ClassicHttpResponse response)
       throws IOException {
@@ -295,13 +306,18 @@ class SafeFetch {
       }
       throw new RefusedException("a redirect to nowhere that may be asked");
     }
+    throw failure(status);
+  }
+
+  /** What an answer with this status, neither a 200 nor a redirect, is. */
+  static IOException failure(int status) {
     if (status == 408 || status == 429 || status >= 500) {
-      throw new IOException("answered " + status);
+      return new IOException("answered " + status);
     }
     if (status == 404 || status == 410) {
-      throw new GoneException(status);
+      return new GoneException(status);
     }
-    throw new RefusedException("answered " + status);
+    return new RefusedException("answered " + status);
   }
 
   private static Fetched read(URI address, @Nullable HttpEntity entity, int maxBytes)
