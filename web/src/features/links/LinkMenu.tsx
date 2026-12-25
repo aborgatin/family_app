@@ -15,7 +15,8 @@ interface LinkMenuProps {
 }
 
 /**
- * «⋯» of a Link: «Скачать», for its video and its post, whichever the server never tried; with a
+ * «⋯» of a Link: «Скачать», for its video and its post, whichever the server never tried (a Threads
+ * video comes with its post, `canAskForVideo`); with a
  * Kept page «Скачать заново», and «Удалить сохранённое», which asks. Not there without an entry.
  * How asking goes stands where the video and the post do (`VideoDownload`, `KeptPageSection`).
  */
@@ -23,7 +24,7 @@ export function LinkMenu({ link, links, page, askingForVideo, askingForPage }: L
   const { t } = useTranslation();
   /** The Kept page the question is about: one that comes after it went isn't asked about. */
   const [deleting, setDeleting] = useState<string>();
-  const video = links.downloads && canAskForVideo(link);
+  const video = canAskForVideo(link, links.downloads);
   const post = canAskForPage(link);
   const kept = page ?? undefined;
 

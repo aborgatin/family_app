@@ -233,6 +233,7 @@ class SafeFetch {
       }
     }
 
+    /** Its time ends no more. */
     @Override
     public void close() {
       deadline.cancel(false);
@@ -250,6 +251,37 @@ class SafeFetch {
 
   /** {@link #get(URI, String, int)}, the app naming itself {@code agent}. */
   Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException {
+    return answered(address, accept, agent, (attempt, at, entity) -> read(at, entity, maxBytes));
+  }
+
+  /**
+   * Has {@code use} read what the address answers while it arrives, however much and however long
+   * it is; else as {@link #get}. The time limit is for the answer to begin, and then for each wait
+   * for more of it. What {@code use} throws goes through.
+   */
+  void stream(URI address, String accept, String agent, VideoFetch.Use use) throws IOException {
+    answered(
+        address,
+        accept,
+        agent,
+        (attempt, at, entity) -> {
+          attempt.close();
+          if (entity == null) {
+            throw new RefusedException("answered nothing");
+          }
+          use.of(entity.getContent(), entity.getContentLength());
+          return at;
+        });
+  }
+
+  /** What is made of a 200; {@code at}: where the redirects led. */
+  @FunctionalInterface
+  private interface Answered<T> {
+    T of(Attempt attempt, URI at, @Nullable HttpEntity entity) throws IOException;
+  }
+
+  private <T> T answered(URI address, String accept, String agent, Answered<T> use)
+      throws IOException {
     try (Attempt attempt = new Attempt();
         CloseableHttpClient client = client(attempt)) {
       URI next = address;
@@ -263,7 +295,7 @@ class SafeFetch {
           response = client.executeOpen(null, request, null);
           Optional<URI> redirect = redirect(next, response);
           if (redirect.isEmpty()) {
-            return read(next, response.getEntity(), maxBytes);
+            return use.of(attempt, next, response.getEntity());
           }
           next = redirect.get();
         } catch (NotPublicException e) {

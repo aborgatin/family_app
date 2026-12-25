@@ -320,7 +320,7 @@ A copy of a Kept video that a Member saved on one device («Сохранить �
 _Avoid_: Download, offline video, cached video, saved video
 
 **Downloader** — —:
-The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later.
+The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later. It isn't asked for a Threads video, which the app gets itself with the Kept page.
 _Avoid_: Bot, scraper, crawler, worker, yt-dlp
 
 **Home downloader** — —:

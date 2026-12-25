@@ -143,7 +143,7 @@ public class KeptVideos {
    * {@code use} give it to a Link, in a transaction under the lock. When {@code use} doesn't want
    * it ({@code false}, answered here too) or anything fails, the video is deleted.
    */
-  private boolean store(InputStream file, Predicate<KeptVideo> use) throws IOException {
+  boolean store(InputStream file, Predicate<KeptVideo> use) throws IOException {
     UUID videoId = UUID.randomUUID();
     Instant deadline = clock.instant().plus(UPLOAD_LIMIT);
     unused.uploading(videoId, deadline.plus(FINISHING));

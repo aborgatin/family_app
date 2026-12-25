@@ -34,6 +34,7 @@ class KeptPages implements SyncableTable {
   private final PendingKeptPages pending;
   private final Sources sources;
   private final UnusedPostPictures unusedPictures;
+  private final PostVideos videos;
 
   KeptPages(
       KeptPageRepository pages,
@@ -42,7 +43,8 @@ class KeptPages implements SyncableTable {
       VisibleFolders visibleFolders,
       PendingKeptPages pending,
       Sources sources,
-      UnusedPostPictures unusedPictures) {
+      UnusedPostPictures unusedPictures,
+      PostVideos videos) {
     this.pages = pages;
     this.links = links;
     this.folders = folders;
@@ -50,6 +52,7 @@ class KeptPages implements SyncableTable {
     this.pending = pending;
     this.sources = sources;
     this.unusedPictures = unusedPictures;
+    this.videos = videos;
   }
 
   @Override
@@ -160,8 +163,9 @@ class KeptPages implements SyncableTable {
    * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Kept page
    * there is stays ({@link KeptSummary#replaces}): {@code false} then, the draft's pictures are
    * nobody's, and at most the Link says that getting it again failed. It takes the place of an
-   * older one in the same row, whose pictures go. {@code mayGoOn}: the page is still to be read
-   * again, for the rest.
+   * older one in the same row, whose pictures go. One of its videos is the Link's, and got next if
+   * need be ({@link PostVideos#found}). {@code mayGoOn}: the page is still to be read again, for
+   * the rest.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean keep(UUID linkId, KeptDraft draft, boolean mayGoOn) {
@@ -179,7 +183,7 @@ class KeptPages implements SyncableTable {
     KeptPage page = pages.findByLinkIdAndDeletedFalse(linkId).orElseGet(() -> new KeptPage(linkId));
     page.pictureIds().forEach(unusedPictures::add);
     draft.pictureIds().forEach(unusedPictures::used);
-    page.replace(draft);
+    page.replace(draft.withLinkVideo(videos.found(link, draft.videos())));
     pages.saveAndFlush(page);
     link.changeKept(summary);
     links.saveAndFlush(link);

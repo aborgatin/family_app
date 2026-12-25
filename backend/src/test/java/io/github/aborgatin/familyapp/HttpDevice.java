@@ -57,7 +57,7 @@ public final class HttpDevice {
     return this;
   }
 
-  /** Sets the new installation up as Anna, who is logged in on this device then. */
+  /** Sets up the Installation of the app, with Anna its first Member, signed in here. */
   public void bootstrapAnna() throws IOException, InterruptedException {
     send("GET", "/api/auth/session", null);
     HttpResponse<String> response =

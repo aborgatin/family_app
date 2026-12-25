@@ -8,8 +8,8 @@ interface VideoPlayerProps {
 }
 
 /**
- * A video a screen is about, across the whole column at the top of a `Page`, with the browser's own
- * controls: play, seek, full screen. It keeps its shape, an upright one no taller than most of the
+ * A video, across the whole column at the top of a `Page`, or at its place in a text or a
+ * `PictureStrip`, with the browser's own controls: play, seek, full screen. It keeps its shape, an upright one no taller than most of the
  * window. Nothing but its beginning is read before it is played.
  */
 export function VideoPlayer({ src, label, onError }: VideoPlayerProps) {
