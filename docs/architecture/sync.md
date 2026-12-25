@@ -69,6 +69,7 @@ table adds it here.
 | `course`      | `V62__course.sql`               | client (`newCourseId()`); a Child's or a Member's, seen as a Medical card is; deleted with its Child; deleting it deletes what belongs to it (#332) | #330  |
 | `course_schedule` | `V62__course.sql`           | client: UUID v5 of the day it applies from in the Course's id (`scheduleId`), so one version per Course and day on every device; seen and deleted with its Course (#332) | #330  |
 | `course_payment` | `V63__course_payment.sql`   | client (`newPaymentId()`), random, so Payments recorded on two devices are both kept; `recordedById` and `via` by the server; seen and deleted with its Course (#334) | #330  |
+| `lesson_change` | `V64__lesson_change.sql`     | client: UUID v5 of the scheduled day in the Course's id (`lessonChangeId`), so one change per scheduled Lesson on every device; random (`newLessonId()`) for an added Lesson; seen and deleted with its Course (#335) | #330  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -110,14 +111,14 @@ rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is 
 Member's id (#162); a Module choice's is the Module in its Member's id (#234), a Home block
 choice's the block's code (`block:today`, #237); an Item's link to a Recipe has the Recipe's id in
 its Item's id (#256); a Course's schedule version has the day it applies from (`YYYY-MM-DD`) in its
-Course's id (#332). Two devices writing it offline push the same id, so
-they write one row and the last write wins, with no second row to resolve. Such a row is not
-delete-wins: an upsert of its deleted id restores it (an Area rating rated again after «—», a day
-checked in again after unchecking it, a month answered again), unless its parent is deleted.
-Delete-wins would make the row unwritable for good once deleted, since the same id is the only one
-it can have; its tables apply operations through `Outcome.upsertRestores` instead of
-`Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the question
-doesn't arise.
+Course's id (#332), a change to a scheduled Lesson that Lesson's day (#335). Two devices writing it
+offline push the same id, so they write one row and the last write wins, with no second row to
+resolve. Such a row is not delete-wins: an upsert of its deleted id restores it (an Area rating
+rated again after «—», a day checked in again after unchecking it, a month answered again), unless
+its parent is deleted. Delete-wins would make the row unwritable for good once deleted, since the
+same id is the only one it can have; its tables apply operations through `Outcome.upsertRestores`
+instead of `Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the
+question doesn't arise.
 
 **Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying only
 the moved field's `position` (midpoint between its new neighbours, computed by the client in
@@ -481,6 +482,19 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   upsert of a known one changes the fields it carries, never the Course; the day it already has is
   accepted however old, so a repeated push and a late correction work. Past a limit is
   `validation.failed`. Delete wins.
+- **Changed Lessons** (`lesson_change`, ticket #335; owned by `lessons`): a scheduled Lesson
+  cancelled or moved, or one added outside the schedule. An upsert of an unknown id carries
+  `courseId`, `scheduledDay` (`YYYY-MM-DD`, the day of the schedule whose Lesson it changes, from
+  the Course's first day to two years ahead; `null` or absent for an added Lesson) and `day`, the
+  one the Lesson is on; `cancelled` and `stillCounts` (it uses up a paid Lesson all the same) are
+  `false` unless said, and `stillCounts` always is for a Lesson that isn't cancelled. `day` is from
+  the Course's first day to a year ahead, with a day's leeway for another time zone; the one the
+  Lesson already has, or has by the schedule, is always accepted. The id of a change to a scheduled
+  Lesson must be the name-based one. An upsert of a known one changes the fields it carries, never
+  `scheduledDay`. Past a limit is `validation.failed`. Deleting the change to a scheduled Lesson
+  undoes it, and an upsert brings it back; an added Lesson is delete-wins. A change whose scheduled
+  day has no Lesson (any more) is stored and pulled like any other: whoever computes the Lessons
+  ignores it.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An

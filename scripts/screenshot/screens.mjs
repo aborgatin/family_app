@@ -873,6 +873,26 @@ const recordPayment = [
   { waitFor: 'role=region[name="История"] >> text=Отметила Анна' },
 ];
 
+/** A step on a Course's screen that opens the `nth` (from 0) Lesson of its section `header` (#335). */
+const openLesson = (header, nth) => ({
+  click: `role=region[name="${header}"] >> role=button >> nth=${nth}`,
+});
+/** A step in a Lesson's sheet that chooses one of its three segments (#335). */
+const chooseOutcome = (label) => ({
+  click: `role=dialog >> role=radiogroup >> text="${label}"`,
+});
+/** A step that saves the open sheet and waits until it is gone (#335). */
+const saveSheet = async (page) => {
+  await page.click('role=dialog >> role=button[name="Готово"]');
+  await page.waitForSelector("role=dialog", { state: "detached" });
+};
+/** The day `days` days from today, `YYYY-MM-DD`. */
+const dayFromToday = (days) => {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  return day.toLocaleDateString("sv-SE");
+};
+
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** A Recipe with every field (#252). */
@@ -4918,6 +4938,128 @@ export default {
         { fill: 'role=dialog >> css=input[name="paidDay"]', value: "2020-01-01" },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "role=dialog >> text=Дата — не позже сегодняшней" },
+        { wait: 300 },
+      ],
+    },
+    // Changed Lessons (#335): the next ones with one cancelled, one moved and one added, the past
+    // ones cancelled with and without the paid one used up; the sheet of a Lesson in its three
+    // states, of an added one, with a day that can't be saved, and «Добавить урок».
+    {
+      name: "lessons-changed",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        startedWeeksAgo("Плавание", 4, 8),
+        { waitFor: 'role=region[name="История"]' },
+        openLesson("История", 0),
+        chooseOutcome("Отменить"),
+        saveSheet,
+        openLesson("История", 1),
+        chooseOutcome("Отменить"),
+        { click: "role=dialog >> text=Списать урок" },
+        saveSheet,
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Отменить"),
+        saveSheet,
+        openLesson("Ближайшие уроки", 1),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(17) },
+        saveSheet,
+        { click: 'role=button[name="Добавить урок"]' },
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(40) },
+        saveSheet,
+        { waitFor: "text=Перенесён" },
+        { eval: "window.scrollTo(0, 0)" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        { waitFor: "role=dialog >> text=Состоится" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-move",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(9) },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-move-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не раньше первого дня" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-cancel",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Отменить"),
+        { waitFor: "role=dialog >> text=Урок останется оплаченным." },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-added-past",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Керамика", "Анна"),
+        { click: "role=main >> role=link[name=/^Керамика/]" },
+        startedWeeksAgo("Керамика", 1, 4),
+        { click: 'role=button[name="Добавить урок"]' },
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(-3) },
+        saveSheet,
+        openLesson("История", 0),
+        { waitFor: 'role=dialog >> role=button[name="Удалить урок"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-add-lesson",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        { click: 'role=button[name="Добавить урок"]' },
+        { waitFor: 'role=dialog >> css=input[name="day"]' },
         { wait: 300 },
       ],
     },
