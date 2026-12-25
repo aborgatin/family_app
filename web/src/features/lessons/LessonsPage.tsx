@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, GroupedSection, Page, Sections } from '@/shared/ui';
 import { CourseRow } from './CourseRow';
-import { NewCourseSheet } from './NewCourseSheet';
-import { newCourseId, useCourses } from './useCourses';
+import { useCourses } from './useCourses';
+import { useNewCourseSheet } from './useNewCourseSheet';
 
 interface LessonsPageProps {
   /** Path of Home, where the screen goes back to. */
@@ -18,24 +17,20 @@ interface LessonsPageProps {
 export function LessonsPage({ homePath }: LessonsPageProps) {
   const { t } = useTranslation();
   const { load, create } = useCourses();
-  // The id of the Course being added, made once when its sheet opens (S3).
-  const [addingId, setAddingId] = useState<string>();
-  const add = () => {
-    setAddingId(newCourseId());
-  };
+  const newCourse = useNewCourseSheet(create);
 
   return (
     <Page
       title={t('lessons.title')}
       back={{ to: homePath, title: t('app.name') }}
-      actions={<Button icon="add" label={t('lessons.add')} onClick={add} />}
+      actions={<Button icon="add" label={t('lessons.add')} onClick={newCourse.open} />}
     >
       {load.status === 'loading' ? (
         <EmptyState role="status">{t('common.loading')}</EmptyState>
       ) : load.value.length === 0 ? (
         <EmptyState
           action={
-            <Button variant="primary" onClick={add}>
+            <Button variant="primary" onClick={newCourse.open}>
               {t('lessons.add')}
             </Button>
           }
@@ -53,16 +48,7 @@ export function LessonsPage({ homePath }: LessonsPageProps) {
           ))}
         </Sections>
       )}
-      {addingId !== undefined && (
-        <NewCourseSheet
-          key={addingId}
-          id={addingId}
-          create={create}
-          onClose={() => {
-            setAddingId(undefined);
-          }}
-        />
-      )}
+      {newCourse.sheet}
     </Page>
   );
 }

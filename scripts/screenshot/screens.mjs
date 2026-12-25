@@ -4001,6 +4001,37 @@ export default {
       ],
     },
     {
+      // «Занятия» on the Child page (#341): Маша's Courses, a long name and a debt; without Courses
+      // only «Добавить занятие» (child-page, child-page-no-birthday).
+      name: "child-page-lessons",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        startedWeeksAgo("Плавание", 3, 2),
+        startedWeeksAgo(LONG_COURSE, 1, 24),
+        { waitFor: "role=main >> text=долг 1" },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { click: childCard("Маша") },
+        { waitFor: `${section("Занятия")} >> text=долг 1` },
+      ],
+    },
+    {
+      // «Добавить занятие» on the Child page: «Новое занятие» with Петя chosen (#341).
+      name: "child-page-new-course",
+      group: "Lessons",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: childCard("Петя") },
+        { click: 'role=button[name="Добавить занятие"]' },
+        { waitFor: 'role=dialog >> role=combobox[name="Напоминать"]' },
+        { wait: 300 },
+      ],
+    },
+    {
       // The List menu of a Child list's row (#288).
       name: "child-row-menu",
       path: "/",

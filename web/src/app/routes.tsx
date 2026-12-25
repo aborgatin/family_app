@@ -26,7 +26,13 @@ import {
   useModuleOn,
 } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
-import { COURSE_PATH, CoursePage, LESSONS_PATH, LessonsPage } from '@/features/lessons';
+import {
+  ChildCoursesSection,
+  COURSE_PATH,
+  CoursePage,
+  LESSONS_PATH,
+  LessonsPage,
+} from '@/features/lessons';
 import {
   DEVICE_VIDEOS_PATH,
   DeviceVideoKeeper,
@@ -149,7 +155,12 @@ export const routes: RouteObject[] = [
           {
             path: CHILD_PATH,
             element: (
-              <ChildPage homePath={HOME_PATH} lists={ListsSection} medical={MedicalCardRow} />
+              <ChildPage
+                homePath={HOME_PATH}
+                medical={MedicalCardRow}
+                lessons={ChildCoursesSection}
+                lists={ListsSection}
+              />
             ),
           },
           { path: MY_CARD_PATH, element: <MedicalCardPage homePath={HOME_PATH} /> },

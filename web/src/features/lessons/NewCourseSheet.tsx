@@ -15,6 +15,8 @@ const NOBODY = '';
 interface NewCourseSheetProps {
   /** The new Course's id, made once when the sheet opened (S3). */
   id: string;
+  /** The Child chosen in «Кто занимается» as the sheet opens; nobody without it. */
+  childId?: string;
   /** Saves the Course in the local store and the Outbox; resolves at once, offline too. */
   create: (id: string, course: NewCourse) => Promise<unknown>;
   /** Closes the sheet: after «Отмена», Esc, or once saved. */
@@ -26,12 +28,12 @@ interface NewCourseSheetProps {
  * required as the name is, and the Lessons already paid for (below zero: owed). The Package is 8
  * Lessons and no sum unless changed. Saved only with «Готово».
  */
-export function NewCourseSheet({ id, create, onClose }: NewCourseSheetProps) {
+export function NewCourseSheet({ id, childId, create, onClose }: NewCourseSheetProps) {
   const { t } = useTranslation();
   const member = useSession().session.member;
   const children = useChildren().load;
   const [input, setInput] = useState(NEW_COURSE_INPUT);
-  const [person, setPerson] = useState(NOBODY);
+  const [person, setPerson] = useState(childId ?? NOBODY);
   const [alreadyPaid, setAlreadyPaid] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<CourseField>>({});
 

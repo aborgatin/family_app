@@ -14,7 +14,7 @@ interface EditCourseSheetProps {
   course: ShownCourse;
   /** Saves the changes in the local store and the Outbox; resolves at once, offline too. */
   save: (changes: CourseChanges) => Promise<unknown>;
-  /** Deletes the Course; the screen goes back to the list. */
+  /** Deletes the Course; the screen goes where its back link does. */
   remove: () => void;
   /** Closes the sheet: after «Отмена», Esc, or once saved. */
   onClose: () => void;
