@@ -14,7 +14,7 @@ import org.springframework.lang.Nullable;
  * @param person whose it is: a Child's or a Member's own
  * @param packageLessons how many Lessons are usually paid for at once
  * @param packageSum what they cost, {@code null} when not given
- * @param packageCurrency {@code EUR} or {@code RUB}, there without a sum too
+ * @param packageCurrency there without a sum too
  * @param firstDay the day it was created: it has no Lesson before it
  * @param finishedDay its last day once it is finished, {@code null} while it goes on
  * @param standing its count, whether it is due a Payment, its next and past Lessons
@@ -26,7 +26,7 @@ public record CourseOverview(
     String name,
     int packageLessons,
     @Nullable BigDecimal packageSum,
-    String packageCurrency,
+    Currency packageCurrency,
     LocalDate firstDay,
     @Nullable LocalDate finishedDay,
     CourseStanding standing,
@@ -61,7 +61,7 @@ public record CourseOverview(
       LocalDate paidDay,
       int lessons,
       @Nullable BigDecimal sum,
-      String currency,
+      Currency currency,
       UUID recordedById,
       @Nullable String via) {}
 }

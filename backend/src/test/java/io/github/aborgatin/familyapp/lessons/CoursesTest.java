@@ -90,7 +90,7 @@ class CoursesTest {
     assertThat(course.name()).isEqualTo("Плавание");
     assertThat(course.packageLessons()).isEqualTo(8);
     assertThat(course.packageSum()).isEqualByComparingTo("120");
-    assertThat(course.packageCurrency()).isEqualTo("EUR");
+    assertThat(course.packageCurrency()).isEqualTo(Currency.EUR);
     assertThat(course.finishedDay()).isNull();
     assertThat(course.standing())
         .isEqualTo(
@@ -105,9 +105,15 @@ class CoursesTest {
     assertThat(course.payments())
         .containsExactly(
             new CourseOverview.Payment(
-                paid, LocalDate.of(2026, 12, 9), 2, new BigDecimal("30.50"), "RUB", annaId, null),
+                paid,
+                LocalDate.of(2026, 12, 9),
+                2,
+                new BigDecimal("30.50"),
+                Currency.RUB,
+                annaId,
+                null),
             new CourseOverview.Payment(
-                paidEarlier, LocalDate.of(2026, 12, 7), 1, null, "EUR", annaId, null));
+                paidEarlier, LocalDate.of(2026, 12, 7), 1, null, Currency.EUR, annaId, null));
   }
 
   @Test

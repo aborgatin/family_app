@@ -383,6 +383,63 @@ describe('«Прошёл» of a Lesson moved, then cancelled on its new day', ()
     await expectRows(HISTORY, [HELD, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
     await expectLeft('5');
   });
+
+  it.each([
+    ['its own day, which a Break took away,', inBreak, '2026-12-22', 'Вт, 22 декабря'],
+    [
+      'its own day, which a new schedule took away,',
+      withNewSchedule,
+      '2026-12-22',
+      'Вт, 22 декабря',
+    ],
+    ['another day of the Break that took its own away', inBreak, '2026-12-23', 'Ср, 23 декабря'],
+    [
+      'a day after the new schedule that took its own away',
+      withNewSchedule,
+      '2026-12-24',
+      'Чт, 24 декабря',
+    ],
+  ])('moved to %s it is an added one there, offline too', async (_, takeAway, day, row) => {
+    const user = userEvent.setup();
+    const seeded = seedCancelledMove();
+    takeAway(seeded);
+    renderApp(`/lessons/${seeded.course.id}`);
+    await expectRows(HISTORY, [CANCELLED, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    syncServer.goOffline();
+    const sheet = await openLesson(user, HISTORY, 'Чт, 17 декабря');
+    await choose(user, sheet, 'Перенести');
+    await setDay(user, sheet, 'Новая дата', day);
+    await press(user, sheet, 'Готово');
+    await sheetClosed();
+
+    const moved = [`${row} | −1`, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1'];
+    await expectRows(HISTORY, moved);
+    await expectLeft('5');
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.rows('lesson_change')).toMatchObject([
+        { scheduledDay: null, day, cancelled: false },
+      ]);
+    });
+    await expectRows(HISTORY, moved);
+  });
+
+  it('isn’t moved to its own day once that is after the last one of a finished Course', async () => {
+    const user = userEvent.setup();
+    const seeded = seedCancelledMove();
+    finished(seeded);
+    renderApp(`/lessons/${seeded.course.id}`);
+    await expectRows(HISTORY, [CANCELLED, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    const sheet = await openLesson(user, HISTORY, 'Чт, 17 декабря');
+    await choose(user, sheet, 'Перенести');
+    await setDay(user, sheet, 'Новая дата', '2026-12-22');
+    await press(user, sheet, 'Готово');
+
+    expect(sheet.getByLabelText('Новая дата')).toHaveAccessibleDescription(
+      'Дата — от первого дня занятия до дня, когда его завершили',
+    );
+    expect(syncServer.operations('lesson_change')).toEqual([]);
+  });
 });
 
 describe('«Добавить урок»', () => {

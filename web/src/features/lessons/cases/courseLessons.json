@@ -1432,6 +1432,53 @@
       }
     },
     {
+      "name": "a Lesson put back on its own day inside a Break is none, one added on that day is",
+      "course": {
+        "firstDay": "2026-12-11",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-11",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-17",
+            "lastDay": "2026-12-19"
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "7d0a3c52-6a1f-4c0e-9a55-3f1f0c8b2e01",
+            "scheduledDay": null,
+            "day": "2026-12-18",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-20",
+      "expected": {
+        "left": 6,
+        "past": [
+          {
+            "day": "2026-12-18",
+            "addedId": "7d0a3c52-6a1f-4c0e-9a55-3f1f0c8b2e01"
+          },
+          {
+            "day": "2026-12-11"
+          }
+        ]
+      }
+    },
+    {
       "name": "a changed schedule drops the changes to the Lessons it no longer has, not the added ones",
       "course": {
         "firstDay": "2026-12-04",

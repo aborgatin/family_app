@@ -5,6 +5,7 @@ import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
 import io.github.aborgatin.familyapp.lessons.Courses;
+import io.github.aborgatin.familyapp.lessons.Currency;
 import io.github.aborgatin.familyapp.lessons.Lesson;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -159,12 +160,12 @@ class LessonReads {
 
   /** The currency only with a sum: without one it says nothing. */
   private static Map<String, Object> paidLessons(
-      int lessons, @Nullable BigDecimal sum, String currency) {
+      int lessons, @Nullable BigDecimal sum, Currency currency) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("lessons", lessons);
     if (sum != null) {
       answer.put("sum", sum);
-      answer.put("currency", currency);
+      answer.put("currency", currency.name());
     }
     return answer;
   }

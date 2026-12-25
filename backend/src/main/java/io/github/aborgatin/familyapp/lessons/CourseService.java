@@ -176,11 +176,11 @@ class CourseService implements SyncableTable {
         operation.has("packageSum")
             ? LessonFields.sum("packageSum", operation, errors)
             : keptSum(kept);
-    Course.Currency currency =
+    Currency currency =
         operation.has("packageCurrency")
             ? errors.requiredChoice(
-                "packageCurrency", operation.text("packageCurrency"), Course.Currency.values())
-            : orDefault(kept, Course.Details::packageCurrency, () -> Course.Currency.EUR);
+                "packageCurrency", operation.text("packageCurrency"), Currency.values())
+            : orDefault(kept, Course.Details::packageCurrency, () -> Currency.EUR);
     Integer alreadyPaid =
         operation.has("alreadyPaid")
             ? LessonFields.wholeNumber("alreadyPaid", operation, -LessonFields.MOST_LESSONS, errors)

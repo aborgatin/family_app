@@ -403,7 +403,7 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     the Member's own; `finished` only once it is; `sum` and `currency` only when there is a sum), a
     Lesson `{id, day, movedFrom, added, cancelled, stillCounts}` without what it doesn't have. A
     Lesson's `id` is that of its `lesson_change`, stored or not (`Lesson.changeId`), so it stays the
-    same wherever the Lesson is moved. URL: `/lessons/<id>`.
+    same wherever the Lesson is moved (but see `change_lesson`). URL: `/lessons/<id>`.
     - `list_courses()`: `courses` by name, `finishedCourses` apart. `get_course(courseId,
       historyLimit?=30)`: `course`, `history` (past Lessons and Payments, each with its `kind`,
       newest first, a Lesson above a Payment of its day; a Payment has `recordedBy {id, name}` and
@@ -416,7 +416,9 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     - `change_lesson(courseId, lessonId, action, day?, stillCounts?)`: `cancel` (on the day it is
       on; `stillCounts` only here), `move` to `day`, `restore` to its day in the schedule, not
       cancelled (an added one stays on its day, and so does one moved from a day that has no
-      Lesson any more, `Courses.hasScheduledLesson`: put back there it would be gone, #330). Only a
+      Lesson any more, `Courses.hasScheduledLesson`: put back there it would be gone, #330). Such a
+      one moved again, to its own day or another, becomes an added one there with a new id: its
+      change is put back on the scheduled day, where the rule ignores it. Only a
       Lesson of `nextLessons` or of the history, as in the app; else `lessons.lesson_not_found`.
       Restoring is no delete, unlike the app's (ADR-0012): an upsert of the scheduled day, which the
       rule reads as an ordinary Lesson. What the Lesson already is writes and logs nothing. Answers

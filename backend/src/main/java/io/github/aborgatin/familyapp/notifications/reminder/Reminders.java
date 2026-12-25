@@ -6,6 +6,7 @@ import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
 import io.github.aborgatin.familyapp.lessons.Courses;
+import io.github.aborgatin.familyapp.lessons.Currency;
 import io.github.aborgatin.familyapp.lists.DueItem;
 import io.github.aborgatin.familyapp.lists.ListSummary;
 import io.github.aborgatin.familyapp.lists.Lists;
@@ -87,7 +88,7 @@ public class Reminders {
       int left,
       int packageLessons,
       @Nullable BigDecimal packageSum,
-      String packageCurrency,
+      Currency packageCurrency,
       String url) {
 
     @JsonProperty

@@ -73,10 +73,9 @@ class CoursePaymentService extends CourseTable<CoursePayment> {
             : Integer.valueOf(kept.lessons());
     BigDecimal sum =
         isNew || operation.has("sum") ? LessonFields.sum("sum", operation, errors) : kept.sum();
-    Course.Currency currency;
+    Currency currency;
     if (operation.has("currency")) {
-      currency =
-          errors.requiredChoice("currency", operation.text("currency"), Course.Currency.values());
+      currency = errors.requiredChoice("currency", operation.text("currency"), Currency.values());
     } else {
       currency = isNew ? course.details().packageCurrency() : kept.currency();
     }

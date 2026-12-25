@@ -1932,7 +1932,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
   deleted: only what differs from the schedule is stored. One moved from a day that has no Lesson
   any more (a Break, a new schedule; `hasScheduledLesson`) keeps its change when held: it takes
-  place on the day it was moved to, since without the change it would be gone.
+  place on the day it was moved to, since without the change it would be gone. Moved again, to its
+  own day or another, it becomes an added Lesson there in place of the change, as the rule may count
+  no move from such a day; its own day is then checked as any other (`lessonDayError`).
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid plus the Lessons of
   every Payment, minus the Lessons that use one up (`usesUpOne`: not cancelled, or still counting)

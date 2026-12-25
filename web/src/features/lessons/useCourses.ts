@@ -82,6 +82,7 @@ export type LessonOutcome =
    * Lesson any more, on the day it is on; an added one on its own.
    */
   | { kind: 'held' }
+  /** To another day; from a day that has no Lesson any more it becomes an added one there. */
   | { kind: 'moved'; day: string }
   /** It doesn't take place on the day it is on; `stillCounts`: it uses up a paid one all the same. */
   | { kind: 'cancelled'; stillCounts: boolean };
@@ -117,6 +118,11 @@ export function newBreakId(): string {
 /** An added Lesson's id, made on the device (S3) once when its sheet opens. */
 export function newLessonId(): string {
   return crypto.randomUUID();
+}
+
+/** What is stored of a Lesson added on `day`. */
+function addedLesson(courseId: string, day: string) {
+  return { courseId, scheduledDay: null, day, cancelled: false, stillCounts: false };
 }
 
 /**
@@ -303,6 +309,18 @@ export function useCourses() {
       // Without its change, a Lesson moved from a day that has none any more would be gone.
       const hasOwnDay =
         lesson.movedFrom === undefined || hasScheduledLesson(course, lesson.movedFrom);
+      if (!hasOwnDay && outcome.kind === 'moved' && outcome.day !== lesson.day) {
+        // The rule may count no move from such a day (`isKept`): it goes on as an added one.
+        await writeRows([
+          { table: 'lesson_change', id, delete: true },
+          {
+            table: 'lesson_change',
+            id: newLessonId(),
+            fields: addedLesson(course.id, outcome.day),
+          },
+        ]);
+        return;
+      }
       const asScheduled =
         (outcome.kind === 'held' && hasOwnDay) ||
         (outcome.kind === 'moved' && outcome.day === scheduledDay);
@@ -323,13 +341,7 @@ export function useCourses() {
   );
   const addLesson = useCallback(
     (id: string, courseId: string, day: string) =>
-      upsertRow('lesson_change', id, {
-        courseId,
-        scheduledDay: null,
-        day,
-        cancelled: false,
-        stillCounts: false,
-      }),
+      upsertRow('lesson_change', id, addedLesson(courseId, day)),
     [],
   );
   const deleteLesson = useCallback((id: string) => deleteRow('lesson_change', id), []);

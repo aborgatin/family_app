@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
 import io.github.aborgatin.familyapp.lessons.Courses;
+import io.github.aborgatin.familyapp.lessons.Currency;
 import io.github.aborgatin.familyapp.lessons.Lesson;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Write;
@@ -14,7 +15,6 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -70,7 +70,7 @@ class LessonWrites {
     Optional<Integer> given = arguments.number("lessons", 1, CourseOverview.MOST_LESSONS);
     boolean saysSum = arguments.has("sum");
     BigDecimal givenSum = arguments.decimal("sum").map(BigDecimal::valueOf).orElse(null);
-    String givenCurrency = arguments.optionalText("currency");
+    Currency givenCurrency = arguments.choice("currency", Currency.values()).orElse(null);
     if (givenCurrency != null && !saysSum) {
       throw ToolArguments.failed("sum", FieldErrors.REQUIRED, Map.of());
     }
@@ -84,8 +84,7 @@ class LessonWrites {
     int lessons = given.orElse(course.packageLessons());
     BigDecimal usualSum = lessons == course.packageLessons() ? course.packageSum() : null;
     BigDecimal sum = saysSum ? givenSum : usualSum;
-    String currency =
-        givenCurrency == null ? course.packageCurrency() : givenCurrency.toUpperCase(Locale.ROOT);
+    Currency currency = givenCurrency == null ? course.packageCurrency() : givenCurrency;
 
     Optional<CourseOverview.Payment> same =
         course.payments().stream()
@@ -100,7 +99,7 @@ class LessonWrites {
     fields.put("courseId", courseId.toString());
     fields.put("lessons", lessons);
     fields.put("sum", sum);
-    fields.put("currency", currency);
+    fields.put("currency", currency.name());
     fields.put("paidDay", day.toString());
     writes.push(memberId, List.of(Write.upsert("course_payment", id, fields)));
     log(
@@ -118,11 +117,11 @@ class LessonWrites {
   }
 
   private static boolean isSameSum(
-      CourseOverview.Payment payment, @Nullable BigDecimal sum, String currency) {
+      CourseOverview.Payment payment, @Nullable BigDecimal sum, Currency currency) {
     if (payment.sum() == null || sum == null) {
       return payment.sum() == null && sum == null;
     }
-    return payment.sum().compareTo(sum) == 0 && payment.currency().equals(currency);
+    return payment.sum().compareTo(sum) == 0 && payment.currency() == currency;
   }
 
   /**
@@ -131,8 +130,10 @@ class LessonWrites {
    * {@code restore} puts it back on its scheduled day (an added one stays on its own, and so does
    * one moved from a day that has no Lesson any more: a Break, a new schedule). Restoring is an
    * upsert that says what the schedule says, which the rule reads as no change: nothing is deleted
-   * through an Assistant (ADR-0012). What the Lesson already is writes and logs nothing, so a retry
-   * is safe.
+   * through an Assistant (ADR-0012). A Lesson whose scheduled day has none any more, moved again,
+   * is put back there, where it is none, and added on {@code day}: the rule may count no move from
+   * such a day. It has a new id then, so a repeated call finds no Lesson and adds no second one.
+   * What the Lesson already is writes and logs nothing, so a retry is safe.
    */
   @Transactional
   Map<String, Object> changeLesson(ToolArguments arguments) {
@@ -151,13 +152,15 @@ class LessonWrites {
     CourseOverview course = reads.visible(courseId, memberId);
     Lesson lesson = lesson(course, lessonId);
     LocalDate scheduledDay = lesson.scheduledDay();
+    boolean hasOwnDay =
+        lesson.movedFrom() == null || courses.hasScheduledLesson(courseId, lesson.movedFrom());
     LocalDate day =
         switch (action) {
           case CANCEL -> lesson.day();
           case MOVE -> newDay;
-          case RESTORE -> restoredDay(courseId, lesson);
+          case RESTORE -> hasOwnDay && scheduledDay != null ? scheduledDay : lesson.day();
         };
-    boolean isKnownDay = day.equals(lesson.day()) || day.equals(scheduledDay);
+    boolean isKnownDay = day.equals(lesson.day()) || (hasOwnDay && day.equals(scheduledDay));
     if (!isKnownDay && !course.takesLessonOn(day, InstallationTime.today(clock))) {
       throw invalid("day");
     }
@@ -167,8 +170,14 @@ class LessonWrites {
         && stillCounts == lesson.stillCounts()) {
       return Map.of("course", reads.course(course));
     }
+    boolean isAddedAnew = !hasOwnDay && !day.equals(lesson.day());
     writes.push(
-        memberId, List.of(change(lessonId, courseId, scheduledDay, day, cancelled, stillCounts)));
+        memberId,
+        isAddedAnew
+            ? List.of(
+                change(lessonId, courseId, scheduledDay, scheduledDay, false, false),
+                change(UUID.randomUUID(), courseId, null, day, false, false))
+            : List.of(change(lessonId, courseId, scheduledDay, day, cancelled, stillCounts)));
     String childName = reads.childName(course);
     log(
         memberId,
@@ -183,13 +192,6 @@ class LessonWrites {
         },
         courseId);
     return Map.of("course", reads.course(reads.visible(courseId, memberId)));
-  }
-
-  private LocalDate restoredDay(UUID courseId, Lesson lesson) {
-    LocalDate movedFrom = lesson.movedFrom();
-    return movedFrom != null && courses.hasScheduledLesson(courseId, movedFrom)
-        ? movedFrom
-        : lesson.day();
   }
 
   private static Lesson lesson(CourseOverview course, UUID lessonId) {

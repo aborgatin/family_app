@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaStatus;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
+import io.github.aborgatin.familyapp.lessons.Currency;
 import io.github.aborgatin.familyapp.links.SavedLink;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
@@ -1452,7 +1453,7 @@ class Tools {
                             "type",
                             "string",
                             "enum",
-                            List.of("EUR", "RUB"),
+                            Arrays.stream(Currency.values()).map(Currency::name).toList(),
                             "description",
                             "Of the sum, given with it; left out, the package's."),
                         "day",
@@ -1471,8 +1472,9 @@ class Tools {
                     + " another day, and is no longer cancelled. restore: undoes a cancellation and"
                     + " a move, so it is on its day in the schedule again; an added lesson stays on"
                     + " its day, and so does a moved one whose day in the schedule has no lesson any"
-                    + " more (a break, a new schedule). The id stays the same. What the lesson already is writes nothing."
-                    + " An added lesson can be deleted only in the app: cancel it. For several"
+                    + " more (a break, a new schedule); such a one, moved again, becomes an"
+                    + " added lesson with a new id, otherwise the id stays the same. What the"
+                    + " lesson already is writes nothing. An added lesson can be deleted only in the app: cancel it. For several"
                     + " weeks without lessons the app has a break «Перерыв». Answers the course.",
                 schema(
                     Map.of(

@@ -38,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -508,6 +509,52 @@ class McpLessonsToolsTest {
     long version = SyncRequests.version(SyncRequests.pull(boris, 0));
     change("2027-01-08", Map.of("action", "restore"));
     assertThat(SyncRequests.version(SyncRequests.pull(boris, 0))).isEqualTo(version);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"BREAK, 2027-01-08", "BREAK, 2027-01-07", "SCHEDULE, 2027-01-08"})
+  void aMovedLessonWhoseDayHasNoneAnyMoreIsAnAddedOneOnceMovedAgain(String takenBy, String day)
+      throws Exception {
+    change("2027-01-08", Map.of("action", "move", "day", "2026-12-23"));
+    pushApplied(
+        anna,
+        takenBy.equals("BREAK")
+            ? courseBreak(UUID.randomUUID(), swimming, "2027-01-07", "2027-01-09")
+            : schedule(NameBasedId.of(swimming, "2027-01-05"), swimming, "2027-01-05"));
+
+    String moved = change("2027-01-08", Map.of("action", "move", "day", day));
+
+    // It has left the 23rd, the 4th, 11th and 18th of the three paid for stay.
+    assertThat(JsonPath.<Integer>read(moved, "$.course.left")).isZero();
+    assertThat(
+            JsonPath.<List<Map<String, Object>>>read(
+                moved, "$.course.nextLessons[?(@.day == '%s')]".formatted(day)))
+        .singleElement()
+        .satisfies(
+            lesson ->
+                assertThat(lesson)
+                    .containsEntry("added", true)
+                    .containsEntry("cancelled", false)
+                    .doesNotContainKey("movedFrom"));
+    assertThat(summaries(anna)).hasSize(2);
+
+    // A call repeated after a lost answer adds no second one.
+    long version = SyncRequests.version(SyncRequests.pull(boris, 0));
+    String again =
+        error(claude, "change_lesson", lesson("2027-01-08", Map.of("action", "move", "day", day)));
+    assertThat(JsonPath.<String>read(again, "$.code")).isEqualTo("lessons.lesson_not_found");
+    assertThat(SyncRequests.version(SyncRequests.pull(boris, 0))).isEqualTo(version);
+  }
+
+  @Test
+  void aMovedLessonIsNotMovedBackAfterTheLastDayOfAFinishedCourse() throws Exception {
+    change("2027-01-08", Map.of("action", "move", "day", "2026-12-23"));
+    pushApplied(anna, SyncRequests.upsert("course", swimming, "{\"finishedDay\":\"2026-12-25\"}"));
+
+    assertInvalid(
+        "change_lesson",
+        lesson("2027-01-08", Map.of("action", "move", "day", "2027-01-08")),
+        "day");
   }
 
   @Test

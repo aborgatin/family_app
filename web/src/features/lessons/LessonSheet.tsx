@@ -13,7 +13,7 @@ import {
   SwitchRow,
   useFooterLines,
 } from '@/shared/ui';
-import type { Lesson } from './courseLessons';
+import { hasScheduledLesson, type Lesson } from './courseLessons';
 import { lessonDayError } from './lessonLimits';
 import { nextLessonDay, pastDay } from './lessonTexts';
 import type { LessonOutcome, ShownCourse } from './useCourses';
@@ -53,7 +53,9 @@ export function LessonSheet({ course, lesson, save, remove, onClose }: LessonShe
 
   async function done() {
     if (kind === 'moved') {
-      const known = day === lesson.day || day === lesson.movedFrom;
+      // Its own day, once it has no Lesson any more, is a day like any other.
+      const known =
+        day === lesson.day || (day === lesson.movedFrom && hasScheduledLesson(course, day));
       const errors: FieldMessages<'day'> = {};
       if (day === '') errors.day = fieldMessageKey('required');
       else if (!known) errors.day = lessonDayError(day, course, dayOf(new Date()));

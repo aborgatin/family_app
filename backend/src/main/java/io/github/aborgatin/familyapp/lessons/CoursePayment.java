@@ -27,8 +27,7 @@ class CoursePayment implements CourseRow {
    * What the Members write of a Payment. {@code sum} is optional; {@code currency} stays chosen
    * without one. Both are the Payment's own: a changed Package leaves them.
    */
-  record Details(
-      int lessons, @Nullable BigDecimal sum, Course.Currency currency, LocalDate paidDay) {}
+  record Details(int lessons, @Nullable BigDecimal sum, Currency currency, LocalDate paidDay) {}
 
   @Id private UUID id;
 
@@ -42,7 +41,7 @@ class CoursePayment implements CourseRow {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private Course.Currency currency;
+  private Currency currency;
 
   @Column(nullable = false)
   private LocalDate paidDay;

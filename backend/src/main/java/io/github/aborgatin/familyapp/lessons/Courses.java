@@ -162,7 +162,7 @@ public class Courses {
         details.name(),
         details.packageLessons(),
         details.packageSum(),
-        details.packageCurrency().name(),
+        details.packageCurrency(),
         course.firstDay(),
         course.finishedDay(),
         standing,
@@ -182,7 +182,7 @@ public class Courses {
         details.paidDay(),
         details.lessons(),
         details.sum(),
-        details.currency().name(),
+        details.currency(),
         payment.recordedById(),
         payment.via());
   }

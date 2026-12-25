@@ -25,12 +25,6 @@ import org.springframework.lang.Nullable;
 @Table(name = "course")
 class Course implements SyncedRecord {
 
-  /** The currency of a sum. */
-  enum Currency {
-    EUR,
-    RUB
-  }
-
   /** The Lesson a Payment is due at: the first one not paid for, or the last paid one. */
   enum DueAt {
     FIRST_UNPAID,
