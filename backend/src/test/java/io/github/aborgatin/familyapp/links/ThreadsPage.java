@@ -1,7 +1,9 @@
 package io.github.aborgatin.familyapp.links;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.lang.Nullable;
 
@@ -14,11 +16,20 @@ final class ThreadsPage {
 
   static final String SITE = "https://www.threads.com";
 
+  /** As a post of text alone has them. */
+  private static final String NO_MEDIA =
+      "\"media_type\":19,\"carousel_media\":null,\"video_versions\":null,"
+          + "\"image_versions2\":{\"candidates\":[]}";
+
   private final String account;
   private final int first;
   private final List<String> thread;
   private final List<String> blocks = new ArrayList<>();
   private final List<String> joined = new ArrayList<>();
+
+  /** What the account's posts show, by the posts' numbers. */
+  private final Map<Integer, List<String>> shown = new HashMap<>();
+
   private boolean more;
   private boolean continued = true;
   @Nullable private String above;
@@ -82,16 +93,49 @@ final class ThreadsPage {
     return this;
   }
 
+  /** The account's post of this number shows these, {@link #picture}s and {@link #video}s. */
+  ThreadsPage shows(int number, String... media) {
+    shown.put(number, List.of(media));
+    return this;
+  }
+
+  /**
+   * A picture, at this address in full. The site offers smaller ones too, and one cut to a square,
+   * at addresses that go on after it.
+   */
+  static String picture(String address) {
+    return "\"media_type\":1,\"video_versions\":null," + candidates(address);
+  }
+
+  /** A video, with a cover at this address. */
+  static String video(String cover) {
+    return "\"media_type\":2,\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],"
+        + candidates(cover);
+  }
+
+  /** A video without a cover. */
+  static String videoAlone() {
+    return "\"media_type\":2,\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],"
+        + "\"image_versions2\":{\"candidates\":[]}";
+  }
+
+  private static String candidates(String address) {
+    return "\"image_versions2\":{\"candidates\":["
+        + "{\"width\":1200,\"height\":800,\"url\":\"%1$s\"},".formatted(address)
+        + "{\"width\":600,\"height\":400,\"url\":\"%1$s&s=600\"},".formatted(address)
+        + "{\"width\":800,\"height\":800,\"url\":\"%1$s&c=800\"}]}".formatted(address);
+  }
+
   static String address(String account, int number) {
     return SITE + "/@" + account + "/post/" + code(number);
   }
 
   String html() {
     List<String> all = new ArrayList<>(blocks);
-    all.add(block("\"media\":" + post(account, first, thread.get(0), above != null)));
+    all.add(block("\"media\":" + own(first, thread.get(0), above != null)));
     List<String> rest = new ArrayList<>();
     for (int i = 1; i < thread.size(); i++) {
-      rest.add(post(account, first + i, thread.get(i), true));
+      rest.add(own(first + i, thread.get(i), true));
     }
     rest.addAll(joined);
     if (continued) {
@@ -134,14 +178,38 @@ final class ThreadsPage {
         + "}}";
   }
 
+  private String own(int number, String text, boolean reply) {
+    List<String> media = shown.getOrDefault(number, List.of());
+    return post(
+        account,
+        number,
+        text,
+        reply,
+        switch (media.size()) {
+          case 0 -> NO_MEDIA;
+          case 1 -> media.get(0);
+          default ->
+              "\"media_type\":8,\"video_versions\":null,"
+                  + candidates("https://covers.example/first.jpg?")
+                  + ",\"carousel_media\":["
+                  + media.stream().map(one -> "{" + one + "}").collect(Collectors.joining(","))
+                  + "]";
+        });
+  }
+
   private static String post(String account, int number, String text, boolean reply) {
-    return "{\"id\":\"%s\",\"code\":\"%s\",\"user\":{\"username\":\"%s\"},\"caption\":%s,\"text_post_app_info\":{\"is_reply\":%s}}"
+    return post(account, number, text, reply, NO_MEDIA);
+  }
+
+  private static String post(String account, int number, String text, boolean reply, String media) {
+    return "{\"id\":\"%s\",\"code\":\"%s\",\"user\":{\"username\":\"%s\"},\"caption\":%s,\"text_post_app_info\":{\"is_reply\":%s},%s}"
         .formatted(
             id(number),
             code(number),
             account,
             text.isEmpty() ? "null" : "{\"text\":\"" + escaped(text) + "\"}",
-            reply);
+            reply,
+            media);
   }
 
   private static String id(int number) {

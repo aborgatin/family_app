@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.links.page.KeptContent;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
@@ -34,6 +33,7 @@ class KeptPages implements SyncableTable {
   private final VisibleFolders visibleFolders;
   private final PendingKeptPages pending;
   private final Sources sources;
+  private final UnusedPostPictures unusedPictures;
 
   KeptPages(
       KeptPageRepository pages,
@@ -41,13 +41,15 @@ class KeptPages implements SyncableTable {
       FolderRepository folders,
       VisibleFolders visibleFolders,
       PendingKeptPages pending,
-      Sources sources) {
+      Sources sources,
+      UnusedPostPictures unusedPictures) {
     this.pages = pages;
     this.links = links;
     this.folders = folders;
     this.visibleFolders = visibleFolders;
     this.pending = pending;
     this.sources = sources;
+    this.unusedPictures = unusedPictures;
   }
 
   @Override
@@ -73,13 +75,19 @@ class KeptPages implements SyncableTable {
   }
 
   private Outcome delete(KeptPage page) {
-    page.markDeleted();
-    pages.saveAndFlush(page);
+    drop(page);
     pending.forget(page.linkId());
     Link link = linkOf(page.linkId());
     link.changeKept(null);
     links.saveAndFlush(link);
     return Outcome.APPLIED;
+  }
+
+  /** The Kept page goes, its pictures with it. */
+  private void drop(KeptPage page) {
+    page.markDeleted();
+    pages.saveAndFlush(page);
+    page.pictureIds().forEach(unusedPictures::add);
   }
 
   private Link linkOf(UUID linkId) {
@@ -122,18 +130,13 @@ class KeptPages implements SyncableTable {
   /** The Link goes: its Kept page with it, and nobody waits for one any more. */
   void deleteOf(Link link) {
     pending.forget(link.id());
-    pages
-        .findByLinkIdAndDeletedFalse(link.id())
-        .ifPresent(
-            page -> {
-              page.markDeleted();
-              pages.saveAndFlush(page);
-            });
+    pages.findByLinkIdAndDeletedFalse(link.id()).ifPresent(this::drop);
   }
 
   /** {@link #deleteOf}, for every Link of the Folder. */
   void deleteInFolder(UUID folderId) {
     pending.forgetFolder(folderId);
+    pages.pictureIdsInFolder(folderId).forEach(unusedPictures::add);
     pages.markDeletedInFolder(folderId);
   }
 
@@ -147,15 +150,21 @@ class KeptPages implements SyncableTable {
     pages.bumpVersionOf(linkId);
   }
 
-  /** Keeps what was read of the Link's page, unless nobody waits for it any more. */
+  /**
+   * Keeps what was read of the Link's page; {@code false}: nobody waits for it any more, and its
+   * pictures are nobody's.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
-  void keep(UUID linkId, KeptContent content) {
-    if (pending.forget(linkId)) {
-      Link link = linkOf(linkId);
-      pages.saveAndFlush(new KeptPage(linkId, content));
-      link.changeKept(KeptSummary.of(content));
-      links.saveAndFlush(link);
+  boolean keep(UUID linkId, KeptDraft draft) {
+    if (!pending.forget(linkId)) {
+      return false;
     }
+    Link link = linkOf(linkId);
+    draft.pictureIds().forEach(unusedPictures::used);
+    pages.saveAndFlush(new KeptPage(linkId, draft));
+    link.changeKept(KeptSummary.of(draft));
+    links.saveAndFlush(link);
+    return true;
   }
 
   /** Reading the Link's page is over without a Kept page, unless nobody waits for one any more. */

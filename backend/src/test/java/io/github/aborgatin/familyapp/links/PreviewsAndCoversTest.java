@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.aborgatin.familyapp.LinkOperations;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.recipes.Photos;
 import java.awt.image.BufferedImage;
@@ -68,6 +69,32 @@ class PreviewsAndCoversTest extends PreviewTest {
     assertThat(field(film, "pageTitle")).isNull();
     decoded.countDown();
     awaitTitle("Страница");
+  }
+
+  /** Spec #305, ticket #310. */
+  @Test
+  void aCoverAndAPreviewsPictureAreMadeWhileAPostsPictureIsStillDecoded() throws Exception {
+    String slow = "http://pictures.example/slow.jpg?n=1";
+    String post = ThreadsPage.address("olga.hike", 1);
+    internet.answers(slow, 200, "image/jpeg", SLOW_PICTURE);
+    internet.page(
+        post, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.picture(slow)).html());
+    internet.page(
+        "http://site.example/page",
+        "<title>Страница</title><meta property=\"og:image\" content=\"/small.jpg\">");
+    internet.answers("http://site.example/small.jpg", 200, "image/jpeg", Photos.jpeg(100, 100));
+    UUID borsch = UUID.randomUUID();
+    pushApplied(anna, SyncRequests.upsert("recipe", borsch, "{\"name\":\"Борщ\"}"));
+    pushApplied(anna, LinkOperations.link(UUID.randomUUID(), cinema, post));
+    assertThat(decoding.await(10, TimeUnit.SECONDS)).isTrue();
+
+    save("http://site.example/page");
+    int status = CompletableFuture.supplyAsync(() -> uploadCover(borsch)).get(10, TimeUnit.SECONDS);
+
+    assertThat(status).isEqualTo(201);
+    awaitTitle("Страница");
+    assertThat(field(film, "pictureId")).isNotNull();
+    assertThat(SyncRequests.changes(anna, "kept_page")).isEmpty();
   }
 
   int uploadCover(UUID recipe) {

@@ -2,11 +2,13 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.links.PendingKeptPages.PageWanted;
 import io.github.aborgatin.familyapp.links.PendingKeptPages.Pending;
+import io.github.aborgatin.familyapp.links.page.KeptContent;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.links.page.Sources.Reading;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,6 +36,7 @@ class KeptPageReading {
   private final PendingKeptPages pending;
   private final Sources sources;
   private final KeptPages pages;
+  private final PostPictures pictures;
   private final SyncLock lock;
   private final TransactionTemplate transaction;
 
@@ -43,11 +46,13 @@ class KeptPageReading {
       PendingKeptPages pending,
       Sources sources,
       KeptPages pages,
+      PostPictures pictures,
       SyncLock lock,
       TransactionTemplate transaction) {
     this.pending = pending;
     this.sources = sources;
     this.pages = pages;
+    this.pictures = pictures;
     this.lock = lock;
     this.transaction = transaction;
     this.loop = new BackgroundLoop("kept-pages", this::readDue);
@@ -97,10 +102,35 @@ class KeptPageReading {
 
   private void write(Pending page, Reading reading) {
     switch (reading) {
-      case Reading.Found found -> locked(() -> pages.keep(page.linkId(), found.content()));
+      case Reading.Found found -> keep(page, found.content());
       case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
       case Reading.Refused refused -> failed(page);
       case Reading.NotNow notNow -> failed(page);
+    }
+  }
+
+  /** The pictures are got first, however long they take; a store that fails costs the try. */
+  private void keep(Pending page, KeptContent content) {
+    KeptDraft draft;
+    try {
+      draft = pictures.store(content, loop::stopped);
+    } catch (RuntimeException | OutOfMemoryError e) {
+      if (!loop.stopped()) {
+        log.warn("Could not store the pictures of Link {}", page.linkId(), e);
+        failed(page);
+      }
+      return;
+    }
+    if (loop.stopped()) {
+      return; // The page is read again after the start, and these pictures go once due.
+    }
+    boolean kept = false;
+    try {
+      kept = locked(() -> pages.keep(page.linkId(), draft));
+    } finally {
+      if (!kept) {
+        pictures.discard(draft);
+      }
     }
   }
 
@@ -112,10 +142,19 @@ class KeptPageReading {
   }
 
   private void locked(Runnable change) {
-    transaction.executeWithoutResult(
-        status -> {
-          lock.lock();
+    locked(
+        () -> {
           change.run();
+          return true;
         });
+  }
+
+  private boolean locked(BooleanSupplier change) {
+    return Boolean.TRUE.equals(
+        transaction.execute(
+            status -> {
+              lock.lock();
+              return change.getAsBoolean();
+            }));
   }
 }

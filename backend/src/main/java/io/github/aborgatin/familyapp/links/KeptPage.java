@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.links;
 
-import io.github.aborgatin.familyapp.links.page.KeptContent;
 import io.github.aborgatin.familyapp.links.page.KeptPart;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
@@ -35,6 +34,11 @@ class KeptPage implements SyncedRecord {
   @Column(nullable = false)
   private List<KeptPart> parts = List.of();
 
+  /** Every picture the {@link #parts} name, to find the page by one. */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(nullable = false)
+  private List<UUID> pictureIds = List.of();
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -48,11 +52,12 @@ class KeptPage implements SyncedRecord {
 
   protected KeptPage() {}
 
-  KeptPage(UUID linkId, KeptContent content) {
+  KeptPage(UUID linkId, KeptDraft draft) {
     this.id = UUID.randomUUID();
     this.linkId = linkId;
-    this.author = content.author();
-    this.parts = content.parts();
+    this.author = draft.author();
+    this.parts = draft.parts();
+    this.pictureIds = draft.pictureIds();
   }
 
   /** Soft delete (S2). */
@@ -75,6 +80,10 @@ class KeptPage implements SyncedRecord {
 
   List<KeptPart> parts() {
     return parts;
+  }
+
+  List<UUID> pictureIds() {
+    return pictureIds;
   }
 
   @Override

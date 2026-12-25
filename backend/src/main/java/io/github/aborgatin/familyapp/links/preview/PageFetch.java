@@ -19,7 +19,7 @@ public class PageFetch {
   /** Several times what the pages of the known sources are. */
   private static final int MAX_BYTES = 5 * 1024 * 1024;
 
-  private static final String AGENT = "FamilyAppLinkPreview/1.0";
+  static final String AGENT = "FamilyAppLinkPreview/1.0";
 
   private final SafeFetch fetch;
 

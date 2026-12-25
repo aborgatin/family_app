@@ -110,6 +110,10 @@ public final class SmallPictures {
     }
   }
 
+  /** A picture made: a JPEG, and its size in pixels. */
+  @SuppressWarnings("ArrayRecordComponent") // Handed over once, never compared.
+  public record Picture(byte[] jpeg, int width, int height) {}
+
   private static final float[] QUALITIES = {0.82f, 0.65f, 0.5f};
 
   /** The long edge, in pixels, largest first: the next ones are for a file over the limit. */
@@ -129,11 +133,16 @@ public final class SmallPictures {
     this.limits = limits;
   }
 
+  /** The JPEG of {@link #picture}. */
+  public byte[] of(byte[] file) {
+    return picture(file).jpeg();
+  }
+
   /**
    * The small picture made from the file; {@link UnusablePictureException} when it isn't a JPEG or
    * a PNG, is a broken one, or is over the limits.
    */
-  public byte[] of(byte[] file) {
+  public Picture picture(byte[] file) {
     reading.acquireUninterruptibly();
     try {
       return small(upright(read(file), orientation(file)));
@@ -235,18 +244,18 @@ public final class SmallPictures {
   }
 
   /** The first encoding that is small enough: worse, then smaller; the last one always is. */
-  private byte[] small(BufferedImage image) {
-    byte[] encoded = {};
+  private Picture small(BufferedImage image) {
+    Picture made = new Picture(new byte[0], 0, 0);
     for (int edge : longEdges) {
       BufferedImage fitted = fitted(image, edge);
       for (float quality : QUALITIES) {
-        encoded = jpeg(fitted, quality);
-        if (encoded.length <= maxBytes) {
-          return encoded;
+        made = new Picture(jpeg(fitted, quality), fitted.getWidth(), fitted.getHeight());
+        if (made.jpeg().length <= maxBytes) {
+          return made;
         }
       }
     }
-    return encoded;
+    return made;
   }
 
   /** The picture on white, no longer than {@code edge}: halved until near, so none is skipped. */

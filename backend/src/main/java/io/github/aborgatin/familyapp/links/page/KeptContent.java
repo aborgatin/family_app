@@ -6,27 +6,32 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What a page says, in the one form of every source (spec #305): who wrote it and its parts in
- * order.
+ * What a page says and shows, in the one form of every source (spec #305): who wrote it and its
+ * parts in order.
  *
  * @param incomplete the page has more than this: over the limits, or beyond what could be read
  */
-public record KeptContent(String author, List<KeptPart> parts, boolean incomplete) {
+public record KeptContent(String author, List<PagePart> parts, boolean incomplete) {
 
   private static final int MAX_POSTS = 100;
+
+  /** Of all the parts together, the covers of videos too: each is a file to keep. */
+  private static final int MAX_PICTURES = 100;
 
   /** Of all the parts together, as {@link FieldErrors#length} counts them. */
   private static final int MAX_CHARACTERS = 100_000;
 
   /**
    * As it may be kept: without what a text can't have, and only its start when it is over the
-   * limits, the last part cut where they end.
+   * limits, the last part cut where they end. Pictures over theirs are left out, not the texts
+   * after them.
    */
   KeptContent fitted() {
-    List<KeptPart> fitted = new ArrayList<>();
+    List<PagePart> fitted = new ArrayList<>();
     int left = MAX_CHARACTERS;
+    int picturesLeft = MAX_PICTURES;
     boolean cut = false;
-    for (KeptPart part : parts) {
+    for (PagePart part : parts) {
       if (fitted.size() == MAX_POSTS || left == 0) {
         cut = true;
         break;
@@ -37,7 +42,13 @@ public record KeptContent(String author, List<KeptPart> parts, boolean incomplet
         cut = true;
       }
       left -= FieldErrors.length(text);
-      fitted.add(part.with(text.stripTrailing()));
+      List<PageMedia> media = part.media();
+      if (media.size() > picturesLeft) {
+        media = media.subList(0, picturesLeft);
+        cut = true;
+      }
+      picturesLeft -= media.size();
+      fitted.add(new PagePart(part.kind(), text.stripTrailing(), List.copyOf(media)));
     }
     return new KeptContent(cleaned(author), List.copyOf(fitted), incomplete || cut);
   }

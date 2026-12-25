@@ -18,6 +18,22 @@ interface KeptPageRepository extends Repository<KeptPage, UUID> {
 
   Optional<KeptPage> findByLinkIdAndDeletedFalse(UUID linkId);
 
+  /** The Kept page that names the picture, unless it was deleted. */
+  @Query(
+      nativeQuery = true,
+      value =
+          "SELECT * FROM kept_page WHERE NOT deleted"
+              + " AND picture_ids @> ARRAY[CAST(:pictureId AS uuid)]")
+  Optional<KeptPage> findByPicture(@Param("pictureId") UUID pictureId);
+
+  /** The pictures of the Kept pages of the Folder's Links. */
+  @Query(
+      nativeQuery = true,
+      value =
+          "SELECT unnest(p.picture_ids) FROM kept_page p JOIN link l ON l.id = p.link_id"
+              + " WHERE l.folder_id = :folderId AND NOT p.deleted")
+  List<UUID> pictureIdsInFolder(@Param("folderId") UUID folderId);
+
   /** Every Kept page written after this Version, deleted ones included (for the pull). */
   List<KeptPage> findByVersionGreaterThan(long version);
 

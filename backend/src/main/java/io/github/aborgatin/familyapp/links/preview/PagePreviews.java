@@ -50,15 +50,16 @@ public class PagePreviews {
   /** A page's metadata is at its start, so no more of it is read. */
   private static final int MAX_PAGE_BYTES = 1024 * 1024;
 
-  private static final int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+  static final int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
   /**
    * Of a stranger's picture: ~12 megapixels, a phone's photo. At worst (a progressive JPEG) that
    * takes ~75 MB while it is read; a row of more pixels than {@code side} would take more. The
    * scans end what would be drawn over and over for minutes: a real photo has about ten. One
-   * picture is read at a time, and never in a Recipe cover's way.
+   * picture is read at a time, and never in a Recipe cover's way; one of a Kept page may be at the
+   * same time ({@link PictureFetch}).
    */
-  private static final SmallPictures.Limits PICTURE_LIMITS =
+  static final SmallPictures.Limits PICTURE_LIMITS =
       new SmallPictures.Limits(12_500_000, 20_000, 200);
 
   /** For a row's 40 points on a phone's screen, a wide picture cut to a square. */

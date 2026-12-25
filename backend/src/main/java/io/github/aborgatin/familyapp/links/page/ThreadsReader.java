@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  * its {@code code}; others, with the same {@code id}, one more thing each of its {@code
  * text_post_app_info}: {@code self_thread}, the author's continuations, and {@code
  * containing_thread}, the posts above it. The replies ({@code direct_replies}), the author's
- * answers among them, and the posts Threads suggests ({@code relatedPosts}) are never looked at.
+ * answers among them, and the posts Threads suggests ({@code relatedPosts}) are never looked at. A
+ * post shows its {@code carousel_media}, or is one picture or video itself.
  */
 @Component
 class ThreadsReader implements SourceReader {
@@ -95,13 +96,13 @@ class ThreadsReader implements SourceReader {
     if (author.isBlank()) {
       throw NotReadException.refusal("a post without its author");
     }
-    List<KeptPart> parts = new ArrayList<>();
-    parts.add(KeptPart.post(text(post)));
+    List<PagePart> parts = new ArrayList<>();
+    parts.add(part(post));
     Optional<JsonNode> continuations = posts(media, post, "self_thread");
     for (JsonNode edge : edges(continuations)) {
       JsonNode next = edge.path("node");
       if (author(next).equals(author)) {
-        parts.add(KeptPart.post(text(next)));
+        parts.add(part(next));
       }
     }
     boolean endReached =
@@ -126,6 +127,36 @@ class ThreadsReader implements SourceReader {
     List<JsonNode> edges = new ArrayList<>();
     posts.ifPresent(found -> found.path("edges").forEach(edges::add));
     return edges;
+  }
+
+  private static PagePart part(JsonNode post) {
+    List<PageMedia> media = new ArrayList<>();
+    JsonNode carousel = post.path("carousel_media");
+    if (!carousel.isEmpty()) {
+      carousel.forEach(one -> media.add(media(one)));
+    } else if (!post.path("video_versions").isEmpty()
+        || !post.path("image_versions2").path("candidates").isEmpty()) {
+      media.add(media(post));
+    }
+    return PagePart.post(text(post), media);
+  }
+
+  /**
+   * A picture, or a video by its cover, in full: the page gives it in several sizes, and cut to a
+   * square, which is never larger.
+   */
+  private static PageMedia media(JsonNode one) {
+    long largest = 0;
+    String address = null;
+    for (JsonNode candidate : one.path("image_versions2").path("candidates")) {
+      long pixels = candidate.path("width").asLong() * candidate.path("height").asLong();
+      if (address == null || pixels > largest) {
+        largest = pixels;
+        address = candidate.path("url").asText();
+      }
+    }
+    boolean video = !one.path("video_versions").isEmpty();
+    return PageMedia.of(video ? KeptMedia.Kind.VIDEO : KeptMedia.Kind.PICTURE, address);
   }
 
   private static String author(JsonNode post) {

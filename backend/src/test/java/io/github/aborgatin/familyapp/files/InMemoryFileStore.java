@@ -63,6 +63,11 @@ public final class InMemoryFileStore implements FileStore {
     failingDeletes = true;
   }
 
+  /** Deletes work again. */
+  public void allowDeletes() {
+    failingDeletes = false;
+  }
+
   /** From now on, runs {@code check} in every put, while the upload's request is still open. */
   public void whilePutting(Runnable check) {
     onPut = check;
