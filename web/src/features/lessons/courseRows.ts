@@ -53,6 +53,28 @@ export interface CourseSchedule {
   weekdays: Weekday[];
 }
 
+/** What a Member writes of a Payment (GLOSSARY). */
+export interface PaymentDetails {
+  /** How many Lessons were paid for, 1–100. */
+  lessons: number;
+  /** For how much, if said, in the Payment's own currency: a changed Package leaves both. */
+  sum: number | null;
+  /** Stays chosen while there is no sum. */
+  currency: Currency;
+  /** `YYYY-MM-DD`: the day it was paid. */
+  paidDay: string;
+}
+
+/** A Payment of a Course. */
+export interface CoursePayment extends PaymentDetails {
+  id: string;
+  courseId: string;
+  /** The Member who recorded it, as the server says. */
+  recordedById: string;
+  /** The Assistant they recorded it through («Claude»); `null` for none. */
+  via: string | null;
+}
+
 /** A schedule version's id: the UUID v5 of its day (`YYYY-MM-DD`) in its Course's id. */
 export function scheduleId(courseId: string, appliesFrom: string): string {
   return nameBasedId(courseId, appliesFrom);

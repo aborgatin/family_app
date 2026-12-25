@@ -1,11 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { nameBasedId } from '@/shared/sync';
-import { fixtureId, masha } from './fixtures';
+import { anna, fixtureId, masha } from './fixtures';
 
 /*
- * The «Занятия» helpers (spec #330): `course` and `course_schedule` rows as the pull sends them, and
- * the steps in «Новое занятие».
+ * The «Занятия» helpers (spec #330): `course`, `course_schedule` and `course_payment` rows as the
+ * pull sends them, and the steps in «Новое занятие».
  */
 
 let courses = 0;
@@ -38,6 +38,29 @@ export function scheduleRow(
   appliesFrom = '2026-12-01',
 ) {
   return { id: nameBasedId(courseId, appliesFrom), courseId, appliesFrom, weekdays };
+}
+
+let payments = 0;
+
+/** A Payment of the Course as the pull sends it: Anna's, without a sum, unless `fields` say so. */
+export function paymentRow(
+  courseId: string,
+  lessons: number,
+  paidDay: string,
+  fields: Record<string, unknown> = {},
+) {
+  payments += 1;
+  return {
+    id: fixtureId('9a7e0000', payments),
+    courseId,
+    lessons,
+    sum: null as number | null,
+    currency: 'EUR',
+    paidDay,
+    recordedById: anna.id,
+    via: null as string | null,
+    ...fields,
+  };
 }
 
 /** Opens «Новое занятие» with the «+» of the nav bar. */

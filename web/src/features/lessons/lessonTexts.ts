@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next';
+import { memberByline, throughAssistant, type FamilyMember } from '@/features/members';
 import { localDay, longDay, weekdayOf } from '@/shared/dates';
+import { formatMoney } from '@/shared/numbers';
 import { capitalized } from '@/shared/text';
 import { weekdaysText } from '@/shared/ui';
+import type { CoursePayment } from './courseRows';
 
 /** The value of a `ListRow` that says how many paid Lessons are left, red in debt. */
 interface CountValue {
@@ -29,8 +32,43 @@ export function nextLessonDay(t: TFunction, day: string): string {
 }
 
 /** A day of a Course's history: «Ср, 23 декабря», with the year when it isn't `now`'s. */
-export function pastLessonDay(t: TFunction, day: string, now: Date): string {
+export function pastDay(t: TFunction, day: string, now: Date): string {
   return withWeekday(t, day, now);
+}
+
+/**
+ * The second line of a Payment in the history: «Отметил Саша · 120 €», «Отметила Даша через Claude»;
+ * only the sum while the Member isn't on this device yet; `undefined` with neither.
+ */
+export function paymentLine(
+  t: TFunction,
+  payment: CoursePayment,
+  members: ReadonlyMap<string, FamilyMember> | undefined,
+): string | undefined {
+  const byline = memberByline(members, payment.recordedById, payment.paidDay);
+  const parts = [
+    ...(byline === undefined
+      ? []
+      : [
+          t('lessons.recordedBy', {
+            ...byline,
+            name: throughAssistant(t, byline.name, payment.via),
+          }),
+        ]),
+    ...(payment.sum === null ? [] : [formatMoney(payment.sum, payment.currency)]),
+  ];
+  return parts.length === 0 ? undefined : parts.join(' · ');
+}
+
+/** «Осталось 1, станет 9», «Долг 3, станет долг 1»: the paid Lessons left now and then. */
+export function balanceLine(t: TFunction, now: number, then: number): string {
+  return t('lessons.balance', {
+    now:
+      now < 0
+        ? capitalized(t('lessons.debt', { number: -now }))
+        : t('lessons.leftNow', { number: now }),
+    then: then < 0 ? t('lessons.debt', { number: -then }) : String(then),
+  });
 }
 
 function withWeekday(t: TFunction, day: string, sameYearAs: Date): string {

@@ -849,6 +849,30 @@ const startedWeeksAgo = (name, weeks, alreadyPaid) => async (page, { sql }) => {
     WHERE id = ${course};`);
   await page.reload();
 };
+/**
+ * Steps on /lessons that add the Course `name` of Маша's, every Tuesday, with the usual sum `sum`
+ * (`""`: none), and open its screen (#334).
+ */
+const openNewPaidCourse = (name, sum) => [
+  ...fillCourse(name, "Маша", "Вторник"),
+  ...(sum === "" ? [] : [{ fill: 'role=dialog >> role=textbox[name="Сумма"]', value: sum }]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { waitFor: "text=Маша · вт" },
+];
+/** Steps on a Course's screen that open «Оплата» for a new Payment (#334). */
+const openPayment = [
+  { click: 'role=button[name="Отметить оплату"]' },
+  { waitFor: 'role=dialog >> role=group[name="Уроков"]' },
+  { wait: 300 },
+];
+/** Steps on a Course's screen that record the usual Payment (#334). */
+const recordPayment = [
+  ...openPayment,
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: 'role=region[name="История"] >> text=Отметила Анна' },
+];
+
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** A Recipe with every field (#252). */
@@ -4788,6 +4812,82 @@ export default {
         ...addCourse("Керамика", "Анна"),
         { click: "role=main >> role=link[name=/^Керамика/]" },
         { waitFor: "text=Без расписания" },
+      ],
+    },
+    // Payments (#334): in the history among past Lessons, with a sum and without, one through an
+    // Assistant by the other Member; the sheet «Оплата» with a sum, without one in debt, from the
+    // history, and with what can't be saved.
+    {
+      name: "lessons-payments",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...openNewPaidCourse("Плавание", "12 500"),
+        ...recordPayment,
+        ...recordPayment,
+        async (page, { sql }) => {
+          await sql(`
+            UPDATE course_payment SET paid_day = paid_day - 9, sum = NULL, lessons = 1
+            WHERE id = (SELECT id FROM course_payment ORDER BY version LIMIT 1);
+            UPDATE course_payment SET via = 'Claude', currency = 'RUB',
+              recorded_by_id = (SELECT id FROM member WHERE display_name = 'Борис')
+            WHERE sum IS NOT NULL;`);
+        },
+        startedWeeksAgo("Плавание", 3, 0),
+        { waitFor: "text=Отметил Борис через Claude" },
+      ],
+    },
+    {
+      name: "lessons-payment-new",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [...openNewPaidCourse("Плавание", "12 500"), ...openPayment],
+    },
+    {
+      name: "lessons-payment-no-sum",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        startedWeeksAgo("Плавание", 9, 0),
+        { waitFor: "text=долг 9" },
+        ...openPayment,
+        { waitFor: "role=dialog >> text=Долг 9, станет долг 1" },
+      ],
+    },
+    {
+      name: "lessons-payment-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", "120"),
+        ...recordPayment,
+        { click: 'role=region[name="История"] >> role=button[name=/Отметила Анна/]' },
+        { waitFor: 'role=dialog >> role=button[name="Удалить оплату"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-payment-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", "120"),
+        ...openPayment,
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "0" },
+        { fill: 'role=dialog >> css=input[name="paidDay"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не позже сегодняшней" },
+        { wait: 300 },
       ],
     },
     {

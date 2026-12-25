@@ -379,6 +379,201 @@
           }
         ]
       }
+    },
+    {
+      "name": "a Package of 2: the first Lesson's morning has none left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": []
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 0
+      }
+    },
+    {
+      "name": "a Package of 2: a Payment that day adds its Lessons at once",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 2
+      }
+    },
+    {
+      "name": "a Package of 2: the second Lesson's morning has one left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-11",
+      "expected": {
+        "left": 1
+      }
+    },
+    {
+      "name": "a Package of 2: the third Lesson's morning has none left again",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-18",
+      "expected": {
+        "left": 0
+      }
+    },
+    {
+      "name": "a Package of 2: the next Payment starts it over",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          },
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-18"
+          }
+        ]
+      },
+      "today": "2026-12-18",
+      "expected": {
+        "left": 2
+      }
+    },
+    {
+      "name": "a Package of 2: the fourth Lesson's morning has one left again",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          },
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-18"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 1
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt leaves the rest of it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-25"
+          }
+        ]
+      },
+      "today": "2026-12-26",
+      "expected": {
+        "left": -3
+      }
+    },
+    {
+      "name": "all Payments count, whatever their days and order, on top of those already paid",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 4,
+            "paidDay": "2026-12-24"
+          },
+          {
+            "lessons": 8,
+            "paidDay": "2026-11-30"
+          },
+          {
+            "lessons": 8,
+            "paidDay": "2026-12-24"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 20
+      }
     }
   ]
 }

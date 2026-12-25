@@ -10,6 +10,7 @@ describe('The Lessons of a Course', () => {
   it.each(file.cases)('$name', ({ course, today, expected }) => {
     const lessons = courseLessons(
       {
+        payments: [],
         ...course,
         // JSON types a weekday as any number.
         schedules: course.schedules.map((version) => ({

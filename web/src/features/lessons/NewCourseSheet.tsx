@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '@/features/auth';
 import { useChildren } from '@/features/children';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
-import { parseDecimal, type Currency } from '@/shared/numbers';
+import type { Currency } from '@/shared/numbers';
 import {
   GroupedSection,
   IconChoice,
@@ -22,16 +22,13 @@ import {
   type Weekday,
 } from '@/shared/ui';
 import { DEFAULT_COURSE_ICON, DUE_AT, type DueAt } from './courseRows';
+import { MOST_LESSONS, parseSum } from './lessonLimits';
 import type { NewCourse } from './useCourses';
 
 type Field = 'name' | 'person' | 'packageSum';
 
 /** «Кто занимается» until someone is chosen. */
 const NOBODY = '';
-
-/** The most Lessons in a Package, already paid for or owed, as the server allows. */
-const MOST_LESSONS = 100;
-const HIGHEST_SUM = 1_000_000;
 
 interface NewCourseSheetProps {
   /** The new Course's id, made once when the sheet opened (S3). */
@@ -189,11 +186,4 @@ export function NewCourseSheet({ id, create, onClose }: NewCourseSheetProps) {
       />
     </Sheet>
   );
-}
-
-/** The sum as typed, above 0 and up to 1 000 000 with two decimals; `undefined` for any other. */
-function parseSum(text: string): number | undefined {
-  const sum = parseDecimal(text);
-  if (sum === undefined || sum <= 0 || sum > HIGHEST_SUM) return undefined;
-  return Number(sum.toFixed(2)) === sum ? sum : undefined;
 }

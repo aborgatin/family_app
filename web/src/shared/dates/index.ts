@@ -85,6 +85,16 @@ export function addDays(day: string, days: number): string {
   return dayOf(new Date(year, month - 1, date + days));
 }
 
+/**
+ * The same day `years` years after `day` (before it when negative), both `YYYY-MM-DD`; 29 February
+ * is the 28th in a year without one, as the server counts.
+ */
+export function addYears(day: string, years: number): string {
+  const { year, month, day: date } = dayParts(day);
+  const lastOfMonth = new Date(year + years, month, 0).getDate();
+  return dayOf(new Date(year + years, month - 1, Math.min(date, lastOfMonth)));
+}
+
 /** The weekday of `day` (`YYYY-MM-DD`) as its ISO number: Monday is 1, Sunday 7. */
 export function weekdayOf(day: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
   // getDay(): 0 is Sunday.

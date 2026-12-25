@@ -1,24 +1,30 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { capitalized } from '@/shared/text';
-import { EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
-import { scheduleText } from './courseRows';
+import { Button, EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
+import { courseHistory } from './courseHistory';
+import { scheduleText, type CoursePayment } from './courseRows';
 import { HistorySection } from './HistorySection';
 import { LESSONS_PATH } from './lessonsPaths';
 import { countNumber } from './lessonTexts';
 import { NextLessonsSection } from './NextLessonsSection';
-import { useCourses } from './useCourses';
+import { PaymentSheet } from './PaymentSheet';
+import { newPaymentId, useCourses } from './useCourses';
 
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses: its name as the large title, and
  * under it whose it is and its weekdays («Маша · пн, ср, пт»; for the Member's own the weekdays
- * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history. An
+ * alone, «Пн, ср»). Then how many paid Lessons are left, «Отметить оплату», the next Lessons and the
+ * history, whose Payments open in the same sheet as a new one. An
  * unknown Course, or one deleted while the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
   const { courseId } = useParams();
-  const { load } = useCourses();
+  const { load, recordPayment, correctPayment, deletePayment } = useCourses();
+  // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
+  const [paying, setPaying] = useState<{ id: string; payment?: CoursePayment }>();
   const back = { to: LESSONS_PATH, title: t('lessons.title') };
 
   const group =
@@ -49,9 +55,37 @@ export function CoursePage() {
         <GroupedSection>
           <ListRow title={t('lessons.leftLabel')} {...countNumber(t, course.lessons.left)} />
         </GroupedSection>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setPaying({ id: newPaymentId() });
+          }}
+        >
+          {t('lessons.recordPayment')}
+        </Button>
         <NextLessonsSection lessons={course.lessons.next} />
-        <HistorySection lessons={course.lessons.past} />
+        <HistorySection
+          entries={courseHistory(course.lessons.past, course.payments)}
+          onOpenPayment={(payment) => {
+            setPaying({ id: payment.id, payment });
+          }}
+        />
       </Sections>
+      {paying !== undefined && (
+        <PaymentSheet
+          course={course}
+          payment={paying.payment}
+          save={(details) =>
+            paying.payment === undefined
+              ? recordPayment(paying.id, course.id, details)
+              : correctPayment(paying.id, details)
+          }
+          remove={deletePayment}
+          onClose={() => {
+            setPaying(undefined);
+          }}
+        />
+      )}
     </Page>
   );
 }

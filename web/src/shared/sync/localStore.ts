@@ -49,6 +49,7 @@ export const SYNCED_TABLES = [
   'folder_mute',
   'course',
   'course_schedule',
+  'course_payment',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -120,6 +121,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'folder', table: 'folder_mute', key: 'folderId' },
     { parent: 'child', table: 'course', key: 'childId' },
     { parent: 'course', table: 'course_schedule', key: 'courseId' },
+    { parent: 'course', table: 'course_payment', key: 'courseId' },
   ];
 
 /**
@@ -213,6 +215,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // «Занятия» (spec #330, #332): Courses, dependent on their Child (none for a Member's own), and
   // the versions of their schedule, dependent on their Course, one per day, its id from both.
   { course: 'id, childId', course_schedule: 'id, courseId' },
+  // The Payments of Courses (#334), dependent on their Course.
+  { course_payment: 'id, courseId' },
 ];
 
 interface Meta {
