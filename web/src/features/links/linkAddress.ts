@@ -73,11 +73,11 @@ const NAMES: Partial<Record<LinkSourceKind, ParseKeys>> = {
 };
 
 /**
- * Whether the address is on the site of a source whose posts the server keeps; on any other a page
- * may have an article (#319).
+ * Whether the page at the address may have an article (#319), as the server tells it: not on the
+ * site of a source, whose posts it keeps, nor on YouTube, whose pages hold videos.
  */
-export function isAtSource(address: string | null): boolean {
-  return NAMES[linkSource(address).kind] !== undefined;
+export function mayHaveArticle(address: string | null): boolean {
+  return linkSource(address).kind === 'web';
 }
 
 /** What a Link's source is called: its name, else its host. */

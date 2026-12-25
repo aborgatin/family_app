@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links.page;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.Reason;
+import io.github.aborgatin.familyapp.links.preview.PagePreviews;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -10,8 +11,8 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * The sources whose posts the app keeps, every {@link SourceReader}, and on any other site articles
- * ({@link ArticleReader}).
+ * The sources whose posts the app keeps, every {@link SourceReader}, and on any other site but
+ * YouTube articles ({@link ArticleReader}).
  */
 @Component
 public class Sources {
@@ -64,10 +65,11 @@ public class Sources {
 
   /**
    * Whether the page at the address may be read as an article when a Member asks: the trial is on,
-   * and the site is no source's. {@link #know} never says so of one: nothing is read by itself.
+   * and the site has articles: it is no source's, nor YouTube's. {@link #know} never says so of
+   * one: nothing is read by itself.
    */
   public boolean mayHaveArticle(@Nullable String address) {
-    return articles.on() && isAtNoSource(address);
+    return articles.on() && isWhereArticlesAre(address);
   }
 
   /**
@@ -75,16 +77,18 @@ public class Sources {
    * for before it ended is not to be had any more, here or at home.
    */
   public boolean isArticleTurnedOff(String address) {
-    return !articles.on() && isAtNoSource(address);
+    return !articles.on() && isWhereArticlesAre(address);
   }
 
-  /** Whether it is the address of a page, on a site that is no source's. */
-  private boolean isAtNoSource(@Nullable String address) {
-    return PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
+  /** Whether it is the address of a page, on a site that may have articles. */
+  private boolean isWhereArticlesAre(@Nullable String address) {
+    return PageFetch.address(address).filter(page -> !hasNoArticles(page)).isPresent();
   }
 
-  private boolean isAtSource(URI address) {
-    return readers.stream().anyMatch(reader -> reader.isAtSource(address));
+  /** Whether the site is a source's, with posts, or YouTube's, with videos. */
+  private boolean hasNoArticles(URI address) {
+    return PagePreviews.isYouTube(address)
+        || readers.stream().anyMatch(reader -> reader.isAtSource(address));
   }
 
   /** Whether the app gets the videos of the address's site itself, not the Downloader. */
@@ -109,7 +113,7 @@ public class Sources {
     if (reader.isPresent()) {
       return read(() -> reader.get().read(page.get(), pages));
     }
-    if (isAtSource(page.get())) {
+    if (hasNoArticles(page.get())) {
       return new Reading.Nothing();
     }
     if (!articles.on()) {

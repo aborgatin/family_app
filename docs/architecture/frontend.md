@@ -2009,12 +2009,12 @@ the cards the Member may see (their own and the Children's); the client still fi
     the Outbox, so also offline, and clears the Link's summary here at once (the delete's
     `records`). Getting is online only (`useAskForPage`).
   - **An article** (#319, `isArticle`) is what a Link has or may have when its site is no source's
-    (`isAtSource`); a kept one has no posts. «Сохранить текст» in «⋯» (`canAskForArticle`) is there
-    only while the server has the trial on: `articles` of `useAskForPage`, from `GET
-    /api/links/kept-pages`, kept on the device for offline as `useHasDownloader` is
-    (`useServerOffer`). Without it «Скачать заново» and «Попробовать ещё раз» of an article aren't
-    there either; reading, searching and deleting stay. The states have words of their own
-    («Сохраняем текст…»), and a row says «статья», never its pictures.
+    nor YouTube's (`mayHaveArticle`); a kept one has no posts. «Сохранить текст» in «⋯»
+    (`canAskForArticle`) is there only while the server has the trial on: `articles` of
+    `useAskForPage`, from `GET /api/links/kept-pages`, kept on the device for offline as
+    `useHasDownloader` is (`useServerOffer`). Without it «Скачать заново» and «Попробовать ещё раз»
+    of an article aren't there either; reading, searching and deleting stay. The states have words
+    of their own («Сохраняем текст…»), and a row says «статья», never its pictures.
     - «Не нашли здесь статью» (`noArticle` of `useAskForPage`) shows only for an answer that came
       while the Link's screen was open, so it is gone with the next visit.
     - The Link's screen has the start of its text, without the title and pictures, and always

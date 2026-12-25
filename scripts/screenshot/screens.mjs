@@ -5930,7 +5930,7 @@ export default {
       picturesDrawn,
     ),
     // Articles (#319): in rows, «⋯» of one nobody asked for, on the Link's screen and to read, being
-    // kept, failed, and a page without one.
+    // kept, failed, and a page without one; and a YouTube Link, which isn't offered it: no «⋯».
     {
       name: "folder-kept-articles",
       group: "Links",
@@ -5956,6 +5956,7 @@ export default {
       { click: SAVE_ARTICLE },
       { waitFor: "text=Не нашли здесь статью" },
     ),
+    articleLink("link-article-youtube", "/^Дюна/"),
     // The video of a Threads post (#314): on top of the Link's screen, at its post to read, alone
     // and among pictures; and while the server still gets it.
     postPicturesLink("link-post-video", "/^Первые лыжи/", ...addPostVideo(26)),

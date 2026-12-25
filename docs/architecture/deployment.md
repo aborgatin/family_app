@@ -652,7 +652,8 @@ here; what it keeps to instead: [`backend.md`](backend.md) `links`, "The program
 ## The trial of articles
 
 «Сохранить текст» on a Link (spec #305, #319) is a trial, off until the operator turns it on:
-whether articles come out well enough differs from site to site.
+whether articles come out well enough differs from site to site. Links to Instagram, Telegram,
+Threads and YouTube are never offered it.
 
 - **On**: `ARTICLES_ENABLED=true` in `.env`, then `docker compose up -d`. A phone learns of it the
   next time a Link is opened with a connection.

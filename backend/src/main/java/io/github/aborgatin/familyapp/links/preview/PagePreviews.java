@@ -80,6 +80,13 @@ public class PagePreviews {
     this.json = json;
   }
 
+  /**
+   * Whether the address, one of {@link PageFetch#address}, is YouTube's, whose pages hold videos.
+   */
+  public static boolean isYouTube(URI address) {
+    return YOUTUBE_HOST.matcher(address.getHost()).matches();
+  }
+
   /** What is found before the picture itself is fetched; the title as the page writes it. */
   private record Found(@Nullable String title, Optional<URI> picture) {}
 
@@ -91,7 +98,7 @@ public class PagePreviews {
     }
     try {
       URI uri = page.get();
-      Found found = YOUTUBE_HOST.matcher(uri.getHost()).matches() ? oembed(uri) : metadata(uri);
+      Found found = isYouTube(uri) ? oembed(uri) : metadata(uri);
       return new PagePreview(
           PageTexts.read(address, found.title()), found.picture().map(this::picture).orElse(null));
     } catch (SafeFetch.RefusedException e) {

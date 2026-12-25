@@ -4,7 +4,7 @@ import { deviceValue } from '@/shared/deviceStorage';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { usePulledRows, useRows, useRowsWith, type Row } from '@/shared/sync';
 import { keepsArticles } from './keptPagesApi';
-import { isAtSource } from './linkAddress';
+import { mayHaveArticle } from './linkAddress';
 import { useAsking } from './useAsking';
 import type { Link, Links } from './useLinks';
 import { useServerOffer } from './useServerOffer';
@@ -147,7 +147,7 @@ export function hasKeptPage({ keptPosts }: Link): boolean {
  * and a kept one by having no posts (its `KeptSummary`).
  */
 export function isArticle(link: Link): boolean {
-  return hasKeptPage(link) ? link.keptPosts === 0 : !isAtSource(link.address);
+  return hasKeptPage(link) ? link.keptPosts === 0 : mayHaveArticle(link.address);
 }
 
 /** «olga.hike · 25 постов»; a single post's author alone, and an article's. */
@@ -236,7 +236,6 @@ function useKeepsArticles(): boolean {
 export function canAskForArticle(link: Link, articles: boolean): boolean {
   return (
     articles &&
-    link.address !== null &&
     link.version !== undefined &&
     isArticle(link) &&
     !hasKeptPage(link) &&

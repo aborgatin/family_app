@@ -129,9 +129,9 @@ class KeptPages implements SyncableTable {
    * have the Kept page there is got again: now, with all its tries, also when the rest of one kept
    * in part was still to be read. While it is {@code SAVING} already nothing changes; one that
    * waits for the home downloader has no new try, but the Link says so from now on, also of a rest
-   * that waited without a word. Of a site that is no source it is an article, while the trial is on
-   * ({@link Sources#mayHaveArticle}). {@code link.source_unknown} when the app can't read such an
-   * address.
+   * that waited without a word. Of a site that is no source, nor YouTube, it is an article, while
+   * the trial is on ({@link Sources#mayHaveArticle}). {@code link.source_unknown} when the app
+   * can't read such an address.
    */
   void ask(Link link) {
     if (!canRead(link) && !sources.mayHaveArticle(link.address())) {

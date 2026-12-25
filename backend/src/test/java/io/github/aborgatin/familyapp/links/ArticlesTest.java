@@ -114,6 +114,48 @@ class ArticlesTest extends PreviewTest {
     assertThat(state()).isNull();
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://youtu.be/dune",
+        "https://www.youtube.com/watch?v=dune",
+        "https://YouTube.com/shorts/dune",
+        "https://m.youtube.com/watch?v=dune",
+      })
+  void aYouTubePageHoldsAVideoNotAnArticle(String address) throws Exception {
+    save(address);
+
+    ask(boris, film, 409);
+
+    assertThat(state()).isNull();
+  }
+
+  /** One asked for before the app left YouTube out. */
+  @Test
+  void aYouTubePageStillQueuedIsNotRead() throws Exception {
+    String video = "https://www.youtube.com/watch?v=dune";
+    internet.page(video, ArticlePage.with("").html());
+    save(video);
+    KeptPageRows.queue(jdbc, film, video, PageState.SAVING);
+
+    pagesRead();
+
+    assertThat(state()).isEqualTo("NOTHING");
+    assertThat(kept(boris, film)).isNull();
+    assertThat(internet.requests(video)).isZero();
+  }
+
+  @Test
+  void aSiteThatOnlySoundsLikeYouTubeMayHaveArticles() throws Exception {
+    String page = "http://notyoutube.com/a";
+    internet.page(page, ArticlePage.with("").html());
+    save(page);
+
+    ask(boris, film, 204);
+
+    assertThat(keptParts()).isEqualTo(around());
+  }
+
   // What is taken of the page
 
   static Stream<Arguments> taken() {

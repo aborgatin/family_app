@@ -14,9 +14,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads an article on any site that is no source's (spec #305, ticket #319), as a trial: off until
- * the operator sets {@code links.articles.enabled}. It is no {@link SourceReader}: {@link Sources}
- * asks it only of a page a Member asked for.
+ * Reads an article on any site that is no source's nor YouTube's (spec #305, ticket #319), as a
+ * trial: off until the operator sets {@code links.articles.enabled}. It is no {@link SourceReader}:
+ * {@link Sources} asks it only of a page a Member asked for.
  */
 @Component
 class ArticleReader {

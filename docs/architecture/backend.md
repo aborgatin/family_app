@@ -1391,13 +1391,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     for each pull, so a new `SourceReader` reaches Links pulled before only when they change or are
     pulled in full.
   - **Articles** (#319), a trial, off unless `links.articles.enabled`. A page of a site that is no
-    source's (`SourceReader.isAtSource`) is read as an article only when a Member asks, by the same
-    `POST`; everything after that is as for a post: the queue, the tries, home, the pictures, the
-    limits. `Sources.know`, and so `pageReadable`, stays `false` for it: nothing is read by itself,
-    neither for a new Link nor for one saved before. `GET /api/links/kept-pages` → `{articles}`
-    tells the client whether the trial is on. Off, asking is `link.source_unknown`, and a page still
-    queued is `FAILED` at once, without a try here or at home (`Sources.isArticleTurnedOff`); one
-    that waits for home already, by `HomePages.endLost`.
+    source's (`SourceReader.isAtSource`) nor YouTube's (`PagePreviews.isYouTube`: its pages hold
+    videos) is read as an article only when a Member asks, by the same `POST`; everything after that
+    is as for a post: the queue, the tries, home, the pictures, the limits. `Sources.know`, and so
+    `pageReadable`, stays `false` for it: nothing is read by itself, neither for a new Link nor for
+    one saved before. `GET /api/links/kept-pages` → `{articles}` tells the client whether the trial
+    is on. Off, asking is `link.source_unknown`, and a page still queued is `FAILED` at once,
+    without a try here or at home (`Sources.isArticleTurnedOff`); one that waits for home already,
+    by `HomePages.endLost`.
     - `page.ArticleReader` is no `SourceReader`. The author is the page's `author`, else the site's
       name, else its host. Under 400 characters of paragraphs, or a file that is no page, is
       `NOTHING`.
@@ -1410,7 +1411,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       hides can't be told.
     - A page that needs scripts to show its text has none here. A page of teasers, not an article,
       may be taken for one.
-    - The client offers it by a list of its own (`isAtSource` in `linkAddress.ts`).
+    - The client offers it by a list of its own (`mayHaveArticle` in `linkAddress.ts`).
     - An article has no posts: `kept_posts` is 0, which is how a client tells it. The limit of 100
       posts doesn't count its parts.
     - Tested by `links.ArticlesTest` (pages by `links.ArticlePage`), `links.ArticlesOffTest` and
@@ -1894,7 +1895,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
 | 404    | `link.not_found`                                  | `POST /api/links/videos` again for a Link deleted since, `POST /api/links/videos/downloads` for one the Member doesn't see (`params.linkId`); `folder.not_found` for an upload's Folder |
-| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose address no reader knows; with the trial of articles on, only one on a known source's site (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
+| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose address no reader knows; with the trial of articles on, only one on a known source's site or YouTube's (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos/downloads`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |

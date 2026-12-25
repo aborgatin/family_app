@@ -24,7 +24,7 @@ import { layOutLines } from '@/test/textLines';
 import { searchPath } from './linksPaths';
 
 // The trial of keeping articles (spec #305, ticket #319): «Сохранить текст» of a Link whose site is
-// no known source, how that goes, and the article on the Link's screen, to read, and in a row.
+// no known source nor YouTube, how that goes, and the article on the Link's screen, to read, and in a row.
 
 const cinema = folderRow(1, 'Полезное');
 const article = linkRow(1, cinema.id, 'https://velo.example/kak-vybrat', {
@@ -137,6 +137,44 @@ describe('«Сохранить текст» in «⋯»', () => {
   ])('is not there for a known source: %s', async (address) => {
     keepsArticles();
     syncServer.seed('link', [{ ...article, address }, linkRow(2, cinema.id, 'https://a.example/')]);
+    const user = userEvent.setup();
+    const app = renderApp(OTHER);
+    expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
+
+    await app.router.navigate(LINK);
+    await opened();
+
+    expect(more()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    'https://youtu.be/dune',
+    'https://www.youtube.com/watch?v=dune',
+    'https://m.youtube.com/watch?v=dune',
+  ])('is not there for YouTube, only «Скачать» of the video: %s', async (address) => {
+    keepsArticles();
+    downloaderServer();
+    syncServer.seed('link', [{ ...article, address }, linkRow(2, cinema.id, 'https://a.example/')]);
+    const user = userEvent.setup();
+    const app = renderApp(OTHER);
+    await openMoreMenu(user);
+    await waitFor(() => {
+      expect(menuEntries()).toEqual(['Скачать', SAVE]); // The trial is known to be on by now.
+    });
+    await user.keyboard('{Escape}');
+
+    await app.router.navigate(LINK);
+    await opened();
+
+    expect(await entries(user)).toEqual(['Скачать']);
+  });
+
+  it('leaves no «⋯» for YouTube when there is nothing else in it', async () => {
+    keepsArticles();
+    syncServer.seed('link', [
+      { ...article, address: 'https://youtu.be/dune' },
+      linkRow(2, cinema.id, 'https://a.example/'),
+    ]);
     const user = userEvent.setup();
     const app = renderApp(OTHER);
     expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
