@@ -134,13 +134,14 @@ describe('«Отметить оплату»', () => {
     await expectLeft('3');
   });
 
-  it('may leave the sum out this once', async () => {
+  it.each(['', '  '])('may leave the sum out this once: «%s»', async (typed) => {
     const user = userEvent.setup();
     const course = seedCourse('Плавание', { packageSum: 120 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
     await user.clear(sum(sheet));
+    if (typed !== '') await user.type(sum(sheet), typed);
     await press(user, sheet, 'Готово');
 
     await expectRows(HISTORY, ['Пт, 25 декабря | Отметила Анна | +8']);

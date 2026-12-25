@@ -235,6 +235,27 @@ describe('A changed schedule', () => {
     });
   });
 
+  it('applies from the first day at the earliest, of a Course from a device a day ahead', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming({ firstDay: '2026-12-26' });
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    await user.click(day(form, 'Пятница'));
+
+    setAppliesFrom(form, TODAY);
+    await user.click(done(form));
+    expect(form.getByLabelText('Действует с')).toHaveAccessibleDescription(NOT_FROM_TODAY);
+    setAppliesFrom(form, '2026-12-26');
+    await user.click(done(form));
+
+    await sheetClosed();
+    await waitFor(() => {
+      expect(syncServer.rows('course_schedule')).toMatchObject([
+        { appliesFrom: '2026-12-26', weekdays: [2, 5] },
+      ]);
+    });
+  });
+
   it('saved after midnight applies from the new day unless one was chosen', async () => {
     const user = userEvent.setup();
     const course = seedSwimming();
