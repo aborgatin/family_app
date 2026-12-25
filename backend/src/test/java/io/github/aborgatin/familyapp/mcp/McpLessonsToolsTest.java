@@ -201,6 +201,12 @@ class McpLessonsToolsTest {
   void theOtherMembersOwnCourseIsNeitherSeenNorChanged() throws Exception {
     UUID guitar = UUID.randomUUID();
     course(boris, "memberId", borisId, guitar, "Гитара", "");
+    // Already there, so a call that writes nothing would answer them.
+    pushApplied(
+        boris,
+        payment(UUID.randomUUID(), guitar, 8, "2026-12-25"),
+        addedLesson(UUID.randomUUID(), guitar, "2026-12-30"));
+    long version = SyncRequests.version(SyncRequests.pull(boris, 0));
     String lesson = NameBasedId.of(guitar, "2026-12-25").toString();
 
     assertThat(call(claude, "list_courses", Map.of())).doesNotContain("Гитара");
@@ -214,14 +220,17 @@ class McpLessonsToolsTest {
                   claude,
                   "change_lesson",
                   Map.of("courseId", id, "lessonId", lesson, "action", "cancel")),
+              error(
+                  claude,
+                  "change_lesson",
+                  Map.of("courseId", id, "lessonId", lesson, "action", "restore")),
               error(claude, "add_lesson", Map.of("courseId", id, "day", "2026-12-30")))) {
         assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("lessons.not_found");
         assertThat(JsonPath.<String>read(refused, "$.message"))
             .isEqualTo("Такого занятия нет или оно вам не видно. Возьмите id из list_courses.");
       }
     }
-    assertThat(SyncRequests.changes(boris, PAYMENT)).isEmpty();
-    assertThat(SyncRequests.changes(boris, CHANGE)).isEmpty();
+    assertThat(SyncRequests.version(SyncRequests.pull(boris, 0))).isEqualTo(version);
     assertThat(summaries(anna)).isEmpty();
   }
 
