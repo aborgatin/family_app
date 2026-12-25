@@ -1914,14 +1914,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
-  Telegram, Threads or any site by its host; `sourceName`, the host, but «Threads» for both hosts of
-  Threads), `foldersFor` (where a Link may go: the other Member's never from a Shared Folder into a
-  Private one), `findLinks` (the title and description shown, note, address, and the Kept page's
-  author and texts, ignoring case and ё/е; both sides run `shared/cases/linkSearch.json`),
-  `shownTitle` (the Members', else the page's, else «Видео» without an address), `shownDescription`
-  (the Members', else the page's, #281), `change` (a title or description equal to the page's, or
-  empty, is saved as `null`, none of the Members' own, #282), `shownName` (the title shown, else
-  note, else address).
+  Telegram, Threads or any site by its host; `sourceName`, the host, but «Telegram» and «Threads»
+  for every host of theirs), `foldersFor` (where a Link may go: the other Member's never from a
+  Shared Folder into a Private one), `findLinks` (the title and description shown, note, address,
+  and the Kept page's author and texts, ignoring case and ё/е; both sides run
+  `shared/cases/linkSearch.json`), `shownTitle` (the Members', else the page's, else «Видео» without
+  an address), `shownDescription` (the Members', else the page's, #281), `change` (a title or
+  description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
+  `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are

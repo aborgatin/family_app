@@ -842,7 +842,8 @@ const keptPageLink = (name, row, shown, ...then) => ({
 });
 /**
  * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: a
- * carousel of 16 with a video in it, a single picture, a post without text and a thread.
+ * carousel of 16 with a video in it, a single picture, a post without text and a thread, all of
+ * Threads, and a Telegram channel's post with three pictures (#313).
  */
 const postPictures = async (page, { sql }) => {
   const drawn = await page.evaluate(() =>
@@ -886,14 +887,19 @@ const postPictures = async (page, { sql }) => {
       { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
       { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
     ]],
+    ["25", "Библиотека на Лесной", "Библиотека на Лесной", 1, 3, [{
+      kind: "POST",
+      text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
+      media: [shown(1), shown(0), shown(2)],
+    }], "https://t.me/biblioteka_na_lesnoy/25"],
   ];
-  for (const [n, author, title, count, pictures, parts] of kept) {
+  for (const [n, author, title, count, pictures, parts, address] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
     await sql(`
       INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
         kept_posts, kept_pictures, kept_incomplete)
       SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
-        'https://www.threads.com/@${author}/post/${n}', '${title}', now() - ${n} * interval '1 second',
+        '${address ?? `https://www.threads.com/@${author}/post/${n}`}', '${title}', now() - ${n} * interval '1 second',
         ${count}, ${pictures}, false
       FROM member m WHERE m.email = 'anna@example.com';
       INSERT INTO kept_page (id, link_id, author, parts)
@@ -5658,6 +5664,7 @@ export default {
     },
     postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
     postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
+    postPicturesLink("link-post-telegram", "/^Библиотека на Лесной/", picturesDrawn),
     postPicturesLink(
       "link-reading-pictures",
       "/^Зимний поход/",

@@ -56,7 +56,7 @@ public final class FakeInternet implements Internet, DisposableBean {
   public static final String PUBLIC = "93.184.215.14";
 
   static final List<String> SECURE_HOSTS =
-      List.of("www.youtube.com", "i.ytimg.com", "www.threads.com", "secure.example");
+      List.of("www.youtube.com", "i.ytimg.com", "www.threads.com", "t.me", "secure.example");
 
   private final Map<String, Deque<InetAddress[]>> names = new ConcurrentHashMap<>();
   private final Map<String, HttpHandler> answers = new ConcurrentHashMap<>();

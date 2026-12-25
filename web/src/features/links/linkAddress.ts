@@ -66,9 +66,10 @@ export function linkSource(address: string | null): LinkSource {
   return { kind: site?.kind ?? 'web', host };
 }
 
-/** What a Link's source is called: its host, but Threads by its name, which both its hosts share. */
+/** What a Link's source is called: its host, but Telegram and Threads by name: each has several hosts. */
 export function sourceName(address: string | null, t: TFunction): string {
   const { kind, host } = linkSource(address);
+  if (kind === 'telegram') return t('links.telegram');
   if (kind === 'threads') return t('links.threads');
   return host ?? t('links.fromPhone');
 }
