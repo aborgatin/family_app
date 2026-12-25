@@ -434,6 +434,10 @@ switch on, telling them what is new. The catalog is
   one tap. The Announcement itself is the old `announcement` kind. After this release the operator
   turns «Новые идеи» on for themselves on Settings «Уведомления» (with Notifications on, which it
   needs): it is off for everyone, so otherwise no one hears of new Ideas.
+- **A third exception, the Reminder of a Course** (`courseReminder`, spec #330, ticket #339): its
+  worker ships in the same release as the server that sends it. Nothing sends one until a Member has
+  made a Course in the new app and the morning of its Lesson comes; a phone that hasn't opened the
+  app since shows the generic «Семья» notification, which opens `/` instead of the Course.
 
 ## Password reset
 

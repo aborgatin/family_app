@@ -2,9 +2,10 @@
 -- which the downloader doesn't know. At most one per Link, written with its Kept page or when a
 -- Member asks. The row stays once the video is there or it failed: the page may be read again, and
 -- then neither gets the video twice nor brings back one a Member deleted. video: which of the
--- source's videos it is (links.page.PageVideo), NULL until a page said so. file: its address, for
--- the first try only, as it is good for some time; the next ones read the page again. due_at: when
--- to try, NULL: nothing is to be got. Server-only, hard-deleted.
+-- source's videos it is (links.page.PageVideo), NULL until a page said so. file: its address
+-- as a page named it last, good for some time: the first try gets it from there, the next ones read
+-- the page again and use it only when that can't be read. due_at: when to try, NULL: nothing is to
+-- be got. Server-only, hard-deleted.
 CREATE TABLE post_video (
   link_id  UUID PRIMARY KEY REFERENCES link (id) ON DELETE CASCADE,
   video    TEXT,

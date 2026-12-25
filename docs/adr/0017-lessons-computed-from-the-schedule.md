@@ -19,10 +19,14 @@ Alternatives considered:
 
 ## Decision
 - Stored: the Course, its schedule with the day each version of it applies from, its Breaks, its
-  Payments, and the exceptions (cancelled, moved, added Lessons).
+  Payments, the exceptions (cancelled, moved, added Lessons), and the days it was finished and last
+  resumed on.
 - Not stored: the Lessons that went as scheduled, and the count of paid Lessons left. Both are
   computed from the above and today's date.
-- A changed schedule is a new version from a chosen day; earlier Lessons keep the one they had.
+- A changed schedule is a new version from a chosen day; earlier Lessons keep the one they had. A
+  version still to come may be replaced or removed; one that has applied never changes.
+- A moved Lesson belongs to its scheduled day. When that day stops having one (a Break, a new
+  schedule, finishing), a Lesson already held on its new day isn't lost: it stays there and counts.
 - Whether a day is over is judged by the installation's time zone on the server and by the device's
   clock on a device, as for Due dates.
 
@@ -30,4 +34,6 @@ Alternatives considered:
 - The count is right offline, and any correction, however late, changes it at once.
 - The rule exists twice: in the web app, and on the server for Reminders and Assistants. One set of
   example cases tests both. In different time zones the two can differ for a few hours.
-- A schedule is never edited in place, or past Lessons would change.
+- Undoing a change through an Assistant leaves a stored row that equals the Lesson as scheduled, as
+  an Assistant never deletes (ADR-0012); the rule reads it as an ordinary Lesson.
+- A schedule version that has applied is never edited in place, or past Lessons would change.

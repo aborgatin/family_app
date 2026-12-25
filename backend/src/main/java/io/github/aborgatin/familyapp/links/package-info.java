@@ -13,10 +13,11 @@
  * query interface with what it answers ({@link FolderSummary}, {@link SeenFolder}, {@link
  * SavedLink}, {@link FolderContents}). {@link KeptVideos} with {@link NewVideoLink} is public for
  * {@code links.shortcut} only. Dependencies: {@code links → sync}, {@code links → error}, {@code
- * links → icon}, {@code links → files} and {@code links → picture} (the Links' pictures and
- * videos), {@code links → lists} (only the {@code Visibility} enum), {@code links → family} ({@code
- * Members}, the {@code FirstMemberRegistered} and {@code MemberJoined} events, for the starting
- * Folder, and {@code PasswordResetCompleted}, which ends the Shortcut keys).
+ * links → icon}, {@code links → text}, {@code links → files} and {@code links → picture} (the
+ * Links' pictures and videos), {@code links → lists} (only the {@code Visibility} enum), {@code
+ * links → family} ({@code Members}, the {@code FirstMemberRegistered} and {@code MemberJoined}
+ * events, for the starting Folder, and {@code PasswordResetCompleted}, which ends the Shortcut
+ * keys).
  */
 @ApplicationModule(displayName = "Links")
 package io.github.aborgatin.familyapp.links;

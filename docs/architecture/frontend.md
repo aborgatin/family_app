@@ -41,6 +41,8 @@ step with the headings).
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
+- [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
+  Course's screen and its form «Изменить», the count of paid Lessons left
 - [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
   a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
@@ -99,6 +101,8 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
+    lessons/            Lessons «Занятия»: the Courses, their schedules, the Lessons and
+                        their count
     links/              Links «Ссылки»: the Folders, the Links in them, the search
     recipes/            Recipes: the two tabs, a Recipe, its form, search and filters, covers
   shared/
@@ -118,10 +122,10 @@ web/src/
                         videos in pieces; the largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
-                        (`isTooLong`)
-    dates/              days written YYYY-MM-DD: parsing, comparing, showing them
-    numbers/            numbers with a decimal comma: parsing, showing them
-    text/               an optional text as saved: trimmed, blank as none
+                        (`isTooLong`), a large first letter (`capitalized`)
+    dates/              days written YYYY-MM-DD: parsing, comparing, counting from one (`addDays`,
+                        `addYears`), their weekday (`weekdayOf`), showing them
+    numbers/            numbers with a decimal comma: parsing, showing them; sums of money
     retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
@@ -199,6 +203,9 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/lessons`               | `LessonsPage` «Занятия» | logged in |
+| `/lessons/finished`      | `FinishedCoursesPage` «Завершённые» | logged in |
+| `/lessons/:courseId`     | `CoursePage` (an unknown Course says «Такого занятия нет») | logged in |
 | `/links`                 | `LinksPage` «Ссылки» (`?q=`: the search) | logged in |
 | `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
 | `/links/folders/:folderId/settings` | `FolderSettingsPage` «Настройки папки» | logged in |
@@ -374,8 +381,11 @@ code that touches IndexedDB or the sync API:
   adds `item_recipe`, the Items' links to Recipes, indexed by `itemId`, a dependent table of its
   Item, #256; version 24 adds `folder`, `link`, indexed by `folderId`, a dependent table of its
   Folder, `folder_pin`, not one, and `last_folder`, #262; version 25 adds `folder_mute`, indexed by
-  `folderId`, a dependent table of its Folder, #264; version 26 adds `kept_page`, indexed by
-  `linkId`, a dependent table of its Link, #308). A row of
+  `folderId`, a dependent table of its Folder, #264; version 26 adds `course`, indexed by `childId`,
+  a dependent table of its Child, and `course_schedule`, indexed by `courseId`, one of its Course,
+  #332; version 27 adds `course_payment`, indexed by `courseId`, one of its Course too, #334;
+  version 28 adds `lesson_change`, the same, #335; version 29 adds `course_break`, the same, #337;
+  version 30 adds `kept_page`, indexed by `linkId`, a dependent table of its Link, #308). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -455,7 +465,8 @@ code that touches IndexedDB or the sync API:
     several upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their
     Outbox operations go together and in order (a new Illness, then its first event; a new Goal,
     then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
-    `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
+    `{table, id, delete: true}`, with `fields` the server asks about it (a schedule version's
+    `changedOn`): a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
     is sent, as the server does the same or sends it again); `deleteRow(table, id, {records?})`,
     whose `records` name another row by its `id` (a Kept page's delete clears its Link's summary,
@@ -508,9 +519,9 @@ The synced hooks:
 
 - `useChildren()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('child', …)`): `load`
   is `loading` until the first local read, then `ready` with the Children in order (birthday, then
-  name by `Intl.Collator('ru')`, then id); it never fails. `useChild(id)` is the same with
-  `child` picked out (`undefined` while loading, and for an unknown or deleted Child), for the
-  screens about one Child. `save` resolves at once, offline too:
+  name by `compareNames` of `@/shared/text`, the Russian order, then id); it never fails.
+  `useChild(id)` is the same with `child` picked out (`undefined` while loading, and for an unknown
+  or deleted Child), for the screens about one Child. `save` resolves at once, offline too:
   the «Новый ребёнок» sheet passes every field, the Child screen only the field that changed, and
   only fields that differ from the local row are sent, so a change the other Member made meanwhile
   stays. `newChildId()` uses `crypto.randomUUID()`; the sheet gets its id once when it opens.
@@ -537,7 +548,7 @@ The synced hooks:
   without the List whose delete can still be undone (`deleteList`, below), so whoever shows Lists or
   their Items goes by it, never by the `list` rows; `load` is `ready` with every List the pull
   brought (never the other Member's Private ones: the server filters them), by name with
-  `Intl.Collator('ru')`, then id. `save` creates (all of `name`, `kind`, `visibility`) or sends only
+  `compareNames`, then id. `save` creates (all of `name`, `kind`, `visibility`) or sends only
   the given fields that differ from the current local row (List settings pass only the changed one).
   `ownerId` and `createdAt` are set by the server and absent locally until the pull after the
   create. `newListId()` makes the id once when «Новый список» opens. Used by `ListsSection` (the
@@ -1116,13 +1127,14 @@ fields (a wrong current password empties that field). `app/routes.tsx` passes
 nothing without a birthday or before it; `i18n` plurals `children.age.years_*` / `months_*`,
 computed from the device's date) and a chevron to `/settings/children/:id`
 (`childSettingsPath(id)`). Edit mode deletes only (Children have no order); a swipe and right-click
-delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль и медкарта ребёнка
-тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists and the Medical
-card with the Child, #90, #129). «Добавить ребёнка» in the screen's «+» menu (`useAddChild()`, #226)
-opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen
-(`ChildRows`), name and colour required, saved only with «Готово» (at once, also offline); the Child
-appears in the list in order. With no Children the footer says «Детей пока нет». A rejected new
-Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
+delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль, медкарта и занятия
+ребёнка тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists, the
+Medical card and the Courses with the Child, #90, #129, #332). «Добавить ребёнка» in the screen's
+«+» menu (`useAddChild()`, #226) opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows
+as the Child screen (`ChildRows`), name and colour required, saved only with «Готово» (at once, also
+offline); the Child appears in the list in order. With no Children the footer says «Детей пока нет».
+A rejected new Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every
+rejected change).
 
 «Поля профиля» (`ChildFieldsPage`, `/settings/family/fields`, `CHILD_FIELDS_SETTINGS_PATH`, back to
 «Взрослые и дети», #227) is an untitled edit-mode list, its «Изменить» in the nav bar (`EditButton`,
@@ -1150,9 +1162,9 @@ saved as `null` — then the Avatar set, each drawn in the chosen colour), Де�
 `useAutoSaveText` with `''` for none). Each change saves only that field through
 `useChildren().save` (local store + Outbox), so it shows at once offline too; after a rejection («Не
 удалось сохранить» app-wide) the rows show the server's value again. Then a red «Удалить ребёнка»
-`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль и медкарта
-ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history entry). An
-unknown id shows «Такого ребёнка нет: возможно, его удалили.».
+`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль, медкарта
+и занятия ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history
+entry). An unknown id shows «Такого ребёнка нет: возможно, его удалили.».
 
 ## Home «Дети» and the Child page
 
@@ -1169,7 +1181,8 @@ who never chose, live, in order: «Списки» blue (`/lists`, see
 [Routing and the auth guard](#routing-and-the-auth-guard)), «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
-`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Trial: «Ссылки» indigo (`/links`, see
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)), «Занятия» pink (`/lessons`, see
+[Lessons](#lessons)). Trial: «Ссылки» indigo (`/links`, see
 [Links](#links)) and «Рецепты» green (`/recipes`, see [Recipes](#recipes)). Upcoming: «Поездки»
 teal, greyed and named «…, скоро» (no visible caption), a tap showing «Поездки появятся скоро»
 (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header opens the screen below.
@@ -1239,7 +1252,7 @@ on any day, for this device only, until the season next starts or ends (`localSt
 (`features/settings/newYear.ts`, over `useNow()`). Test: `home/newYear.test.tsx`.
 
 **«Сегодня»** (`TodaySection`, #209): what needs this Member's attention today, all from the local
-store. It puts together two hooks and renders nothing until both have read what they need, or with
+store. It puts together three hooks and renders nothing until all have read what they need, or with
 nothing to show. "Today" is `useNow()`'s day (`@/shared/clock`), so it moves on at midnight and on
 return to the foreground.
 
@@ -1254,13 +1267,18 @@ return to the foreground.
   screen closes or the day changes: a ticked one stays in its place, ticked, and can be unticked.
 - `DueItemRow` shows one: the toggle, the text, «Вчера · Дом» (red while overdue); a tap opens the
   Item screen with `OPENED_FROM_HOME`, so its List goes back to Home.
+- `useDueCourses()` (`features/lessons`, #338) → the Courses due a Payment today, `{child, course}`
+  each, in the order of «Занятия»; `undefined` only until the first local read. `DueCourseRow` shows
+  one, «Оплатить: Плавание», «Маша · осталось 0 уроков»; it opens the Course, whose back then goes
+  to Home (see [Lessons](#lessons)).
 - `useGoalsToday(now)` (`features/goals`) → `{activeGoalNames, habits: {done, all}, toRate}`, all
   empty while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in
   today or when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
 
-The rows: `due`, five at most, then «Ещё N», which opens the rest in place («Свернуть» closes them
-again); «Привычки: 1 из 3» to the hub, until all are done; «Оцените ноябрь» to that Monthly review;
-`nextStep`. Tests: `home/today.test.tsx`, `home/todayGoals.test.tsx`.
+The rows: the Courses due a Payment, all of them; `due`, five at most, then «Ещё N», which opens the
+rest in place («Свернуть» closes them again); «Привычки: 1 из 3» to the hub, until all are done;
+«Оцените ноябрь» to that Monthly review; `nextStep`. Tests: `home/today.test.tsx`,
+`home/todayGoals.test.tsx`, `home/todayLessons.test.tsx`.
 
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
@@ -1285,13 +1303,14 @@ leaving a row as it was saves nothing. A text over 1000 characters is refused wi
 in the footer about its row (`useRowFailures`). The rows appear once both the fields and the values
 are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках, в
 разделе «Взрослые и дети».». Values and Child fields changed on the other Member's device show live.
-Under the section, «Списки» has the Child lists (#90): the `lists` component the routes pass in
-(`ListsSection` from `features/lists`, given the Child's id; passed in because `lists` already
-imports `children` for a Child list's back link), described with `useLists()` above. It loads
-through `useChild(id)`, so a deep link works, it follows live updates (a rename, a new birthday),
-and it opens offline after a restart. An unknown id, or a Child deleted while the page is open,
-shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети», with the back link to
-Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
+Under the section come «Медкарта» ([Medical cards](#medical-cards)) and «Занятия», the Child's
+Courses ([Lessons](#lessons)), both passed in by the routes. «Списки» has the Child lists (#90): the
+`lists` component the routes pass in (`ListsSection` from `features/lists`, given the Child's id;
+passed in because `lists` already imports `children` for a Child list's back link), described with
+`useLists()` above. It loads through `useChild(id)`, so a deep link works, it follows live updates
+(a rename, a new birthday), and it opens offline after a restart. An unknown id, or a Child deleted
+while the page is open, shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети»,
+with the back link to Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
 `children/childLists.test.tsx` (Child lists on the page and off Home, «Новый список» there, a Child
 list's screen and settings, the delete warning, the store upgrade to version 6),
 `child-fields/childFieldValues.test.tsx` (the profile's values, and the store upgrade to version 7).
@@ -1387,7 +1406,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Количество» are required («Заполните это поле»).
 - **Medicines in Settings** (`MedicinesPage`, `/settings/medicines`, «Лекарства», built like «Поля
   профиля» without reordering, its «Изменить» in the nav bar): an edit-mode list of `EditableRow`s
-  by name (`Intl.Collator('ru')`), each renamed in place (auto-saved, «Название лекарства «…»»);
+  by name (`compareNames`), each renamed in place (auto-saved, «Название лекарства «…»»);
   every delete asks («Удалить лекарство „…“?»). «Добавить лекарство» opens `NewMedicineSheet`
   («Новое лекарство», «Название» with the placeholder «Ибупрофен 20 мг/мл»). A name the list already
   has, ignoring case, is refused before anything is written: «Такое лекарство уже есть» under the
@@ -1894,6 +1913,150 @@ the cards the Member may see (their own and the Children's); the client still fi
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
   and from Settings, neither offline).
 
+## Lessons
+
+«Занятия» (spec #330, tickets #332–#338 and #341, ADR-0017), `features/lessons`:
+
+- **Data**: `useCourses()` → `{load, finished, due, create(id, course), save(id, changes),
+  finish(course), resume(course), remove(id),
+  recordPayment(id, courseId, details), correctPayment(id, details), deletePayment(id),
+  changeLesson(course, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id),
+  saveBreak(id, courseId, days), deleteBreak(id)}`: `load`
+  has the current Courses by person, the Children in Home's order, those without a Course left out,
+  then the Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in
+  force today and its `standing` today (`courseLessons`, below; `useNow`, so it moves on at
+  midnight) and its `payments`. It stays `loading` while there are none and no pull has brought
+  them. `create` writes the Course from today and the first version of its schedule in one step
+  (`upsertRows`). `newCourseId()` makes the id once when the sheet opens, `newPaymentId()` a
+  Payment's. A Payment recorded here is the Member's own until the server says so (`local` fields).
+  `save` writes the changed `details` and what becomes of the schedule versions (`scheduleChange`),
+  in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
+  "Courses"). `finished` has the finished Courses
+  the same way, with the weekdays of their last day; they are never in `load`, so a screen that
+  shows current Courses needs no filter (#337). `due` has the Courses due a Payment today, for Home
+  (`useDueCourses`), and doesn't wait for a pull. `remove` deletes the Course; all that belongs to
+  it goes on the server, then here with the pull. `changeLesson` takes the
+  Lesson as `courseLessons` gave it and what the Member said of it: `held`, `moved` to a day or
+  `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
+  deleted: only what differs from the schedule is stored. One moved from a day that has no Lesson
+  any more (a Break, a new schedule; `hasScheduledLesson`) keeps its change when held: it takes
+  place on the day it was moved to, since without the change it would be gone. Moved again,
+  it stays a move where the rule counts it (`keepsMove`), so there is still one Lesson once the
+  Break is removed; on a day where the rule would drop it, its own one too, it becomes an added
+  Lesson in place of the change. Its own day is then checked as any other (`lessonDayError`).
+- **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
+  `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid plus the Lessons of
+  every Payment, minus the Lessons that use one up (`usesUpOne`: not cancelled, or still counting)
+  and whose day is before `today`, from the Course's first day on, below zero a debt; `next` the
+  nearest three from today on, and after them every cancelled, moved or added one; `past` those that
+  are over, newest first. A `Lesson` with only its `day` goes as scheduled; the others have
+  `movedFrom`, `addedId`, `cancelled` or `stillCounts`. Two may share a day, so what names a Lesson
+  is `lessonKey`, never its day. A change is applied to its scheduled day, however often the Lesson
+  was moved, and ignored when the schedule has no Lesson there, except one of a Lesson moved away
+  before that (#337): to a day before the schedule version, or the finishing, that took the
+  scheduled day away, or out of the Break the day is in; cancelled after such a move, it stays too.
+  A day of a Break has no Lesson from the schedule; an added Lesson, or one moved there from outside
+  the Break, counts. The walk over the days ends at a last version without weekdays, a Break
+  without an end or the day a Course was finished on. `scheduleOn(versions, day)` is the schedule
+  version in force on a day, the latest that applies by then. Nothing of it is stored or synced. Its
+  example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are run by
+  the server's copy of the rule too (backend.md "`lessons`"); a new kind of record or answer is a
+  new optional field there, as the file's `_about` says, and the older cases stay as they are.
+- **Due a Payment** (`isDue(records, lessons, today)` in `courseLessons.ts`, pure; #338): the latest
+  day up to today with a Lesson that isn't cancelled decides. The count on its morning is at most
+  `DUE_AT_LEFT` of the Course's `dueAt` (0, or 1 for `LAST_PAID`), no Payment is dated that day or
+  later, and the day is after the last ended Break and not before `resumedDay`; never during a Break
+  or once finished. So it stays due between Lessons until a Payment, and a later cancelled Lesson
+  doesn't end it. The same example cases answer it as `due`.
+- **Texts**: `courseRows.ts` has `scheduleText`, «пн, ср, пт» or «без расписания», and `courseIcon`,
+  which falls back to the default icon (`study`, blue) for a code this build doesn't know;
+  `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», orange at `DUE_AT_LEFT`
+  or fewer unless the Course is finished, «долг 1» in red), `dueLine`, the second line of its row in
+  «Сегодня», `countNumber`, the same beside «Осталось уроков» («6»), and a Lesson's day,
+  `nextLessonDay` («Пн, 28 декабря») and `pastDay`, any entry's of the history (with the year when
+  it isn't this one); `movedLine` («Перенесён со ср, 30 декабря»), `pastValue` («−1», «отменён»,
+  «отменён, −1»); `paymentLine` («Отметил Саша через Claude · 120 €», the name by `throughAssistant`
+  of `features/members`, as in Ideas) and `balanceLine` («Осталось 1, станет 9», «Долг 3, станет
+  долг 1»). `lessonLimits.ts` has the limits the sheets check, each function given today, and the
+  sum as typed (`parseSum`, `sumText`).
+- **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
+  under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
+  and `countValue`; on a day of its Break «перерыв до 10 января» (`courseLine`) stands for the
+  weekdays. The last row is «Завершённые» with their number, when there are any. «+» in the nav bar,
+  and the button under the text while there is no Course, open «Новое занятие».
+- **The form** `CourseFields`, shared by «Новое занятие» and «Изменить»: name, icon, weekdays,
+  Package, «Напоминать»; each sheet passes its own rows (`person`, `appliesFrom`, `alreadyPaid`).
+  `courseInput.ts` holds its values as typed (`CourseInput`), their check (`inputErrors`) and what
+  is saved of them (`detailsOf`).
+- **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
+  group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
+  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке». The screens open it
+  through `useNewCourseSheet(create, {childId})`; with `childId` that Child is already chosen.
+- **On the Child page** `ChildCoursesSection` (#341), «Занятия» between «Медкарта» and «Списки» (the
+  routes pass it into `ChildPage` as `lessons`): that Child's Courses from the same `load`, as
+  `CourseRow`s, then «Добавить занятие», the only row without Courses, which opens «Новое занятие»
+  with the Child chosen. A Course opened here goes back to the Child page (`openedFrom`).
+- **Finishing and resuming** (`finishing.ts`, pure; #337): `finishing(course, today)` sets
+  `finishedDay`, writes a version without weekdays from the day after (`scheduleChange`), and
+  removes the versions and the changes to Lessons after today. A Lesson of a past day moved past
+  today becomes a cancelled one on its own day, or without its change it would count there.
+  `resuming(course, finishedDay, today)` clears `finishedDay`, sets `resumedDay`, writes the last
+  weekdays from today, and ends a Break today is in the day before (one that begins today goes);
+  resumed on its last day, the Course keeps that Break. The other Member's device may write versions
+  and changes for later days before it knows of the finishing: `courseLessons` gives a finished
+  Course no Lesson after `finishedDay`, and `resuming` removes them as finishing does, the versions
+  with that day as `changedOn`, or the server would keep those that have applied.
+- **«Завершённые»** `FinishedCoursesPage` (`/lessons/finished`, back to «Занятия»): the finished
+  Courses by person (`CourseGroups`, as in the list), with their count or debt.
+- **«Перерыв»** `BreakSheet`, from its row on a Course: the first day, today at first, and the last
+  one, blank while not known; «Удалить перерыв» asks. The row has the Break that isn't over
+  (`currentBreak`); an ended one (`endedBreaks`, whose last day is before today) is a row of
+  «История» instead, never in both, and opens the same sheet to change its days or delete it. Given
+  days that aren't over yet, it moves to the row; beside another such Break the server refuses it
+  (`course_break.exists`). `breakText` writes the row: «2–10 января», «с 2
+  января», never with the year.
+- **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
+  saved, so the other Member's change made meanwhile to another stays. It shows the
+  schedule's last version, one still to come with its day «Действует с». Weekdays other than those
+  in force today show that day, today unless changed, up to a year ahead. `scheduleChange.ts` says
+  what is written: the version from that day, none staying after it (a shown one still to come
+  moves); the weekdays in force today chosen again only delete those still to come. A version that
+  already applied always stays. A finished Course's form has no schedule. «Завершить занятие», or
+  «Возобновить занятие», does so at once, without the other changes made in the form. «Удалить
+  занятие» asks, then goes where the back link does.
+- **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия», or to the Child page it was
+  opened from): the whole name, and under it whose it is and its weekdays; «Осталось уроков»; the
+  primary «Добавить оплату»; `NextLessonsSection` «Ближайшие уроки», which ends with «Добавить
+  урок», its only row without Lessons; «Перерыв»; `HistorySection` «История», the
+  last 10 entries and «Показать все», which opens the rest in place. An empty history is not on
+  the screen. A finished Course says «завершено» after its weekdays and has neither «Добавить урок»
+  nor «Перерыв». The entries are `courseHistory(past, payments, endedBreaks)`
+  (`courseHistory.ts`), a union by `kind`, newest day first, a Break by its last day: a past Lesson
+  with `pastValue`, a Payment with «+8», who recorded it and the sum, if any, an ended Break
+  «Перерыв, 2–10 января» (`endedBreakText`; a year that isn't this one is said, as in the other
+  rows, once for two days of it) without a value, as it changes no count. On one day a Break stands
+  above a Lesson and a Lesson above a Payment; two Breaks, or two Payments, go by id. A finished
+  Course has its ended Breaks there too; its sheet takes a first day only up to the Course's last
+  one, and any last day it takes otherwise. One given days that aren't over yet there is on no
+  screen until the Course is resumed. A new kind of entry is a new member of the union and its row.
+- **«Оплата»** `PaymentSheet` (#334): the number of Lessons and the sum from the Package, today;
+  from a Payment in the history, the Payment's own, with «Удалить оплату», which asks. «Сумма» only
+  when the Course has a usual one or the Payment has one; emptied, there is none. The day is from a
+  year ago to today, but a Payment keeps the one it has. The line under the rows follows the number.
+- **A Lesson** `LessonSheet` (#335), from a row of either section, titled with its day: «Состоится»
+  («Прошёл» once the day is over), «Перенести» with «Новая дата», or «Отменить» with «Списать урок»,
+  off at first. A Lesson cancelled on the day it was moved to stays there; «Перенести» with that day
+  brings it back there, «Состоится» to its scheduled day, or there too once that one has no Lesson
+  any more. An added one also has «Удалить урок»,
+  which asks. `AddLessonSheet` «Добавить урок» has the day only, today at first. Both take a day
+  from the Course's first to a year ahead, of a finished Course to its last (`isLessonDay`),
+  as does the first day of a Break; `lessonDayError` says which of the two is wrong, also when the
+  other Member finishes the Course while the sheet is open.
+- Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx`, `payments.test.tsx`,
+  `courseEditing.test.tsx`, `lessonChanges.test.tsx`, `breaks.test.tsx`, `finishing.test.tsx` and
+  `childCourses.test.tsx` (the Child page); the rows to seed and the readers of a Course's screen
+  come from `@/test/lessons`.
+
 ## Links
 
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
@@ -2247,6 +2410,9 @@ a Vite native-config-loader warning).
     the server send it (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163
     shows «Семья» opening `/` for it, so the release is not installed on a 1st (deployment.md
     "Adding an Announcement to a release").
+  - `courseReminder` (spec #330, #339): the worker writes the title from `day`, «Сегодня», or
+    «Вчера» and the date when it comes late, and the body from the Package, with the debt first when
+    `left` is below zero. `childName` is `null` for the recipient's own Course.
   - `idea` (spec #189): the server cuts `text` at 120 characters with «…».
   - `links` (ticket #264): Links added to a Shared Folder. `linkNames` are what the first three rows
     are called, cut the same way; the title counts them («Даша добавила 3 ссылки в «Кино»»,
@@ -2346,6 +2512,11 @@ helper a second test file needs moves here.
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |
 | `postPicturesServer()`, `picturesIn(element)`, `keptPostPictures()` (`@/test/postPictures`) | the pictures of Kept pages for one test, each answered with its id: `requests`, `failWith(status)`, `work()`, `hold()`; the ids of those on show in an element; the ids of those kept on the device |
 | `keepAway()` (`@/test/nearWindow`) | `IntersectionObserver` for jsdom, for which everything is near the window; what is watched from now on is far away, until the returned function is called |
+| `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)`, `breakRow(courseId, firstDay, lastDay?)` (`@/test/lessons`) | Courses, their schedule versions, Payments, changed Lessons and Breaks to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
+| `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
+| `loadingUnder(title)` (`@/test/lessons`) | «Загрузка…» under this title while the pull is held (`syncServer.holdPulls()`) |
+| `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
+| `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

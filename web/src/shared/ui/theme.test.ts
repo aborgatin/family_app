@@ -27,6 +27,8 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['destructive', 'background'],
   ['destructive', 'cell'],
   ['on-accent', 'destructive-fill'],
+  ['attention', 'background'],
+  ['attention', 'cell'],
   ['on-attention', 'attention-fill'],
   ['label', 'attention-tint'],
   ['secondary-label', 'attention-tint'],

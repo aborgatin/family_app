@@ -220,6 +220,8 @@ export interface RowDelete {
   table: SyncedTable;
   id: string;
   delete: true;
+  /** What the server asks to know about the delete; sent, never written to a row. */
+  fields?: Record<string, unknown>;
 }
 
 /**
@@ -263,7 +265,9 @@ export async function writeRows(
       }
       any =
         (await writeIn(table, id, (existing) =>
-          'delete' in row ? { table, id, op: 'delete' } : upsertOperation(row, existing),
+          'delete' in row
+            ? { table, id, op: 'delete', ...(row.fields !== undefined && { fields: row.fields }) }
+            : upsertOperation(row, existing),
         )) || any;
     }
     return any;

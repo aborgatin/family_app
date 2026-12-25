@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.medical;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -76,7 +77,7 @@ class IllnessEventService implements SyncableTable {
     Optional<IllnessEvent> existing = events.findById(operation.id());
     if (existing.isPresent()
         && illnessOn(existing.get().illnessId(), operation.memberId()).isEmpty()) {
-      throw Person.notFound("illnessEventId", operation.id());
+      throw MedicalNotFound.of("illnessEventId", operation.id());
     }
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
@@ -99,7 +100,7 @@ class IllnessEventService implements SyncableTable {
     errors.throwIfAny();
     Illness illness =
         illnessOn(illnessId, operation.memberId())
-            .orElseThrow(() -> Person.notFound("illnessId", illnessId));
+            .orElseThrow(() -> MedicalNotFound.of("illnessId", illnessId));
     if (illness.deleted()) {
       return Outcome.IGNORED;
     }
@@ -147,7 +148,7 @@ class IllnessEventService implements SyncableTable {
       Illness target =
           illnessOn(illnessId, operation.memberId())
               .filter(found -> found.person().equals(person))
-              .orElseThrow(() -> Person.notFound("illnessId", illnessId));
+              .orElseThrow(() -> MedicalNotFound.of("illnessId", illnessId));
       if (target.deleted()) {
         return Outcome.IGNORED;
       }

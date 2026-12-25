@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.medical;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -55,7 +56,7 @@ class IllnessService implements SyncableTable {
   public Outcome apply(Operation operation) {
     Optional<Illness> existing = illnesses.findById(operation.id());
     if (existing.isPresent() && !existing.get().person().visibleTo(operation.memberId())) {
-      throw Person.notFound("illnessId", operation.id());
+      throw MedicalNotFound.of("illnessId", operation.id());
     }
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
@@ -72,14 +73,9 @@ class IllnessService implements SyncableTable {
       errors.add("name", FieldErrors.REQUIRED);
     }
     errors.throwIfAny();
-    UUID memberId = person.memberId();
-    UUID childId = person.childId();
-    if (memberId != null && !memberId.equals(operation.memberId())) {
-      throw Person.notFound("illnessId", operation.id());
-    }
-    if (childId != null && !children.known(childId)) {
-      throw Children.notFound(childId);
-    }
+    boolean childDeleted =
+        children.deletedMeanwhile(
+            person, operation.memberId(), () -> MedicalNotFound.of("illnessId", operation.id()));
     Illness illness =
         new Illness(
             operation.id(),
@@ -89,10 +85,9 @@ class IllnessService implements SyncableTable {
             operation.trimmedText("description"),
             operation.number("position"),
             clock.instant());
-    if (childId != null && !children.present(childId)) {
-      // The Child was deleted meanwhile: delete wins. Kept as deleted, so the events logged with
-      // it offline (the same push) are ignored too, not medical.not_found (an upload for a
-      // deleted Child is medical.not_found instead: see Person.of).
+    if (childDeleted) {
+      // Kept as deleted, so the events logged with it offline (the same push) are ignored too, not
+      // medical.not_found (an upload for a deleted Child is medical.not_found: see Person.of).
       illness.markDeleted();
       illnesses.saveAndFlush(illness);
       return Outcome.IGNORED;

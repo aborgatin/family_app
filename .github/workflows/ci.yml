@@ -49,6 +49,8 @@ jobs:
               - web/src/shared/sync/saveRejection.ts
               # The Java ports of the Goals rules run the web's case files (spec #167).
               - web/src/features/goals/cases/**
+              # The server's copy of the Lessons rule runs the web's cases (spec #330, ADR-0017).
+              - web/src/features/lessons/cases/**
               # ItemNamesTest, UsuallyAtHomeSyncTest, McpRecipeToShoppingTest and McpRecipesToolsTest run
               # the web's cases of the Recipes rules (spec #218).
               - web/src/shared/cases/**

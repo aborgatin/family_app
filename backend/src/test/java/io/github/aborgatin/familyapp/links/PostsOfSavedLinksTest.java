@@ -28,7 +28,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class PostsOfSavedLinksTest {
 
-  final EarlierInstallation installation = new EarlierInstallation("61");
+  final EarlierInstallation installation = new EarlierInstallation("65");
 
   private int markers = 100;
 

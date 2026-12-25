@@ -219,6 +219,8 @@ tasks.processResources {
 // a backend test sends each one.
 tasks.processTestResources {
   from("../web/src/features/goals/cases") { into("goals/cases") }
+  // The Lessons of a Course, its count of paid ones and when it is due a Payment (ADR-0017).
+  from("../web/src/features/lessons/cases") { into("lessons/cases") }
   from("../web/src/serviceWorker/fixtures") { into("push/fixtures") }
   from("../web/src/shared/cases") { into("shared/cases") }
 }

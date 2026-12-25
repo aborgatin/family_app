@@ -9,6 +9,7 @@ import { confirmDelete, menuEntries } from '@/test/listMenu';
 import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { sheetClosed } from '@/test/sheet';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { layOutLines } from '@/test/textLines';
 
@@ -251,9 +252,7 @@ describe('«Удалить сохранённое»', () => {
     expect(asking).toHaveTextContent('Текст и фото удалятся у всех, ссылка останется.');
     await user.click(within(asking).getByRole('button', { name: 'Отменить' }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await sheetClosed();
     expect(screen.getByText('Пластыри')).toBeInTheDocument();
     expect(syncServer.row('kept_page', page.id)).toBeDefined();
   });

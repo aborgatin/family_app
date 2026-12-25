@@ -123,6 +123,7 @@ class McpServerTest {
             "Before writing more than a few Recipes, run create_recipe with dryRun",
             "Documents and Recipes' covers upload in two steps",
             "so they need a shell with network access to this app's domain")
+        .contains("«Занятия» (Courses)", "if two match, ask")
         .endsWith("Give the url of what you created.");
     assertThat(initialized.instructions().getBytes(StandardCharsets.UTF_8))
         .as("Claude Code cuts server instructions at 2 KB")
@@ -173,6 +174,11 @@ class McpServerTest {
             "update_recipe",
             "add_recipe_to_shopping",
             "start_cover_upload",
+            "list_courses",
+            "get_course",
+            "record_payment",
+            "change_lesson",
+            "add_lesson",
             "undo_import");
   }
 

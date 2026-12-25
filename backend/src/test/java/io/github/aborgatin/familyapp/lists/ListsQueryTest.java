@@ -76,6 +76,15 @@ class ListsQueryTest {
   }
 
   @Test
+  void aMembersListsAreByNameTheRussianWay() throws Exception {
+    SyncRequests.pushApplied(boris, list(UUID.randomUUID(), "Ёлка", "TODO", "SHARED"));
+
+    assertThat(lists.seenBy(annaId))
+        .extracting(SeenList::name)
+        .containsSubsequence("Дом", "Ёлка", "Моё");
+  }
+
+  @Test
   void aDeletedListIsNotFound() throws Exception {
     SyncRequests.pushApplied(anna, SyncRequests.delete("list", home));
 
