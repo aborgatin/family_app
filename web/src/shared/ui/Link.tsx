@@ -2,6 +2,9 @@ import { RouterLink } from './linkState';
 import { ControlInside, type ControlContent } from './Button';
 import { controlClasses, type ControlSize, type ControlVariant } from './controlStyles';
 
+/** Marks the back button of a nav bar in the page. */
+export const BACK_LINK_MARK = 'data-back-link';
+
 type LinkProps = ControlContent & {
   /** An in-app path. */
   to: string;
@@ -11,8 +14,8 @@ type LinkProps = ControlContent & {
   variant?: ControlVariant;
   /** `small`: footnote-sized, for a section footer. */
   size?: ControlSize;
-  /** Marks the back button of a nav bar: only `BackLink` sets it. */
-  'data-back-link'?: '';
+  /** The back button of a nav bar: only `BackLink` sets it. */
+  isBack?: boolean;
 };
 
 /** Goes to another screen of the app. Use `Button` for anything that does something. */
@@ -21,7 +24,7 @@ export function Link({
   state,
   variant = 'plain',
   size = 'regular',
-  'data-back-link': backMark,
+  isBack = false,
   ...content
 }: LinkProps) {
   return (
@@ -29,7 +32,7 @@ export function Link({
       to={to}
       state={state}
       aria-label={content.label}
-      data-back-link={backMark}
+      {...(isBack && { [BACK_LINK_MARK]: '' })}
       className={controlClasses(variant, size)}
     >
       <ControlInside {...content} />

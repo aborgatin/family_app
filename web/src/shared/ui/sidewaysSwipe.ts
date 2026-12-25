@@ -64,7 +64,7 @@ export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;
 }
 
-/** Whether lifting the finger now goes back, or to another tab. */
+/** Whether lifting the finger now goes back, or to another tab, or closes an open row. */
 export function isFarEnough(swipe: SidewaysSwipe): boolean {
   if (swipe.direction === undefined) return false;
   const gone = distance(swipe, swipe.direction);

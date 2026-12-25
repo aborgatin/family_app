@@ -859,8 +859,8 @@ keyboard (edit mode is). A closed row takes only a finger that sets out to the l
 touch: one to the right is the screen's, as anywhere else (`SwipeBack`: back, or the tab before). On
 a screen with tabs a swipe left on the row stays the row's (`OWN_LEFT_SWIPES`). While «Удалить» is
 revealed the row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or
-elsewhere, also a quick flick (what counts is the same as for `SwipeBack`); the next one is the
-screen's again. The row follows the first finger only.
+elsewhere, also a quick flick (what counts as one is the same as for `SwipeBack`); the next one is
+the screen's again. The row follows the first finger only.
 
 ### MenuChip
 

@@ -1,4 +1,4 @@
-import { Link } from './Link';
+import { BACK_LINK_MARK, Link } from './Link';
 import type { PageBack } from './Page';
 
 /**
@@ -7,7 +7,7 @@ import type { PageBack } from './Page';
  */
 export function BackLink({ back }: { back: PageBack }) {
   return (
-    <Link to={back.to} icon="back" data-back-link="">
+    <Link to={back.to} icon="back" isBack>
       {back.title}
     </Link>
   );
@@ -15,5 +15,5 @@ export function BackLink({ back }: { back: PageBack }) {
 
 /** The back button of the screen on show, if it has one: pressing it goes back. */
 export function shownBackLink(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-back-link]');
+  return document.querySelector<HTMLElement>(`[${BACK_LINK_MARK}]`);
 }

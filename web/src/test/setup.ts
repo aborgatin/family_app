@@ -10,7 +10,7 @@ import { localStore } from '@/shared/sync/localStore';
 import { fakeCaches, installCacheStorage } from './cacheStorage';
 import { FakeEventSource } from './eventSource';
 import { installNetwork, network } from './network';
-import { installPointerCapture } from './pointerCapture';
+import { installPointerCapture, resetPointerCapture } from './pointerCapture';
 import { server } from './server';
 import { syncServer } from './syncServer';
 
@@ -55,6 +55,7 @@ afterEach(async () => {
   network.goOnline();
   FakeEventSource.reset();
   fakeCaches.reset();
+  resetPointerCapture();
   // Reachability is module state: a test that ended offline must not leave the next one offline.
   reportServerReachable(true);
   // So is the rejection on show: a test whose push was rejected must not show it in the next one.
