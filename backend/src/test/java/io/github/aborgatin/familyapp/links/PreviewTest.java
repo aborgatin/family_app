@@ -12,6 +12,7 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
+import io.github.aborgatin.familyapp.recipes.Photos;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -123,6 +124,38 @@ abstract class PreviewTest {
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /** The address of a made-up picture, which the site answers with this file. */
+  String at(String name, byte[] file) {
+    String address = "http://pictures.example/" + name + ".jpg?e=1";
+    internet.answers(address, 200, "image/jpeg", file);
+    return address;
+  }
+
+  /** The address of a made-up picture of this size: the size tells which one it is. */
+  String pictureAt(int width, int height) {
+    return at(width + "x" + height, Photos.jpeg(width, height));
+  }
+
+  /** What each post of the Kept page of «film» shows, in order. */
+  @SuppressWarnings("unchecked")
+  List<List<Map<String, Object>>> media() {
+    return ((List<Map<String, Object>>) kept(boris, film).get("parts"))
+        .stream()
+            .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
+            .toList();
+  }
+
+  /** {@link #media}, each as «PICTURE 300×200». */
+  List<List<String>> sizes() {
+    return media().stream()
+        .map(
+            post ->
+                post.stream()
+                    .map(one -> one.get("kind") + " " + one.get("width") + "×" + one.get("height"))
+                    .toList())
+        .toList();
   }
 
   /** Waits until the devices get this title of the page of «film». */
