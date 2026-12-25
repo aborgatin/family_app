@@ -33,6 +33,7 @@ class LinkService implements SyncableTable {
   private final LinkPictures pictures;
   private final UnusedVideos unusedVideos;
   private final VideoDownloads downloads;
+  private final PostVideos postVideos;
   private final KeptPages keptPages;
   private final SyncLock lock;
   private final ApplicationEventPublisher events;
@@ -47,6 +48,7 @@ class LinkService implements SyncableTable {
       LinkPictures pictures,
       UnusedVideos unusedVideos,
       VideoDownloads downloads,
+      PostVideos postVideos,
       KeptPages keptPages,
       SyncLock lock,
       ApplicationEventPublisher events,
@@ -59,6 +61,7 @@ class LinkService implements SyncableTable {
     this.pictures = pictures;
     this.unusedVideos = unusedVideos;
     this.downloads = downloads;
+    this.postVideos = postVideos;
     this.keptPages = keptPages;
     this.lock = lock;
     this.events = events;
@@ -242,6 +245,7 @@ class LinkService implements SyncableTable {
           HttpStatus.CONFLICT, "link.video_only", Map.of("linkId", link.id().toString()));
     }
     unusedVideos.add(video.id());
+    postVideos.removed(link);
     link.changeVideo(null);
   }
 

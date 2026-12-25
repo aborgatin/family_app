@@ -15,6 +15,14 @@ interface SourceReader {
   boolean knows(URI address);
 
   /**
+   * Whether the address is of a site whose pages name the videos' own files, so that the app gets
+   * them itself and the Downloader is never asked (ticket #314). Asks nobody.
+   */
+  default boolean givesVideos(URI address) {
+    return false;
+  }
+
+  /**
    * What the page at the address, one it {@link #knows}, says; empty when there is nothing to keep
    * there. {@link NotReadException} from the fetch goes through, and is thrown for a page that
    * answers but doesn't give the post ({@code refused}). It needn't keep to the limits.

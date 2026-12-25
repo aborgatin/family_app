@@ -34,6 +34,7 @@ class KeptPages implements SyncableTable {
   private final PendingKeptPages pending;
   private final Sources sources;
   private final UnusedPostPictures unusedPictures;
+  private final PostVideos videos;
 
   KeptPages(
       KeptPageRepository pages,
@@ -42,7 +43,8 @@ class KeptPages implements SyncableTable {
       VisibleFolders visibleFolders,
       PendingKeptPages pending,
       Sources sources,
-      UnusedPostPictures unusedPictures) {
+      UnusedPostPictures unusedPictures,
+      PostVideos videos) {
     this.pages = pages;
     this.links = links;
     this.folders = folders;
@@ -50,6 +52,7 @@ class KeptPages implements SyncableTable {
     this.pending = pending;
     this.sources = sources;
     this.unusedPictures = unusedPictures;
+    this.videos = videos;
   }
 
   @Override
@@ -152,7 +155,8 @@ class KeptPages implements SyncableTable {
 
   /**
    * Keeps what was read of the Link's page; {@code false}: nobody waits for it any more, and its
-   * pictures are nobody's.
+   * pictures are nobody's. One of its videos is the Link's, and got next if need be ({@link
+   * PostVideos#found}).
    */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean keep(UUID linkId, KeptDraft draft) {
@@ -161,7 +165,8 @@ class KeptPages implements SyncableTable {
     }
     Link link = linkOf(linkId);
     draft.pictureIds().forEach(unusedPictures::used);
-    pages.saveAndFlush(new KeptPage(linkId, draft));
+    int video = videos.found(link, draft.videos());
+    pages.saveAndFlush(new KeptPage(linkId, draft.withLinkVideo(video)));
     link.changeKept(KeptSummary.of(draft));
     links.saveAndFlush(link);
     return true;

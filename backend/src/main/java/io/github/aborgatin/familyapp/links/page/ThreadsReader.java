@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -61,6 +62,12 @@ class ThreadsReader implements SourceReader {
     return isThreads(address)
         && (POST.matcher(address.getPath()).matches()
             || SHARED.matcher(address.getPath()).matches());
+  }
+
+  /** Of any address there: the Downloader doesn't know the site. */
+  @Override
+  public boolean givesVideos(URI address) {
+    return isThreads(address);
   }
 
   private static boolean isThreads(URI address) {
@@ -220,30 +227,38 @@ class ThreadsReader implements SourceReader {
     List<PageMedia> media = new ArrayList<>();
     JsonNode carousel = post.path("carousel_media");
     if (!carousel.isEmpty()) {
-      carousel.forEach(one -> media.add(media(one)));
+      carousel.forEach(one -> media.add(media(one, codeOf(post) + "/" + media.size())));
     } else if (!post.path("video_versions").isEmpty()
         || !post.path("image_versions2").path("candidates").isEmpty()) {
-      media.add(media(post));
+      media.add(media(post, codeOf(post) + "/0"));
     }
     return PagePart.post(text(post), media);
   }
 
   /**
-   * A picture, or a video by its cover, in full: the page gives it in several sizes, and cut to a
-   * square, which is never larger.
+   * A picture, or a video with its cover, in full: the page gives a picture in several sizes, and
+   * cut to a square, which is never larger. {@code place}: of it in the thread, always the same.
    */
-  private static PageMedia media(JsonNode one) {
+  private static PageMedia media(JsonNode one, String place) {
+    String picture = largest(one.path("image_versions2").path("candidates"));
+    JsonNode videos = one.path("video_versions");
+    return videos.isEmpty()
+        ? PageMedia.of(KeptMedia.Kind.PICTURE, picture)
+        : PageMedia.video(picture, place, largest(videos));
+  }
+
+  @Nullable
+  private static String largest(JsonNode versions) {
     long largest = 0;
     String address = null;
-    for (JsonNode candidate : one.path("image_versions2").path("candidates")) {
+    for (JsonNode candidate : versions) {
       long pixels = candidate.path("width").asLong() * candidate.path("height").asLong();
       if (address == null || pixels > largest) {
         largest = pixels;
         address = candidate.path("url").asText();
       }
     }
-    boolean video = !one.path("video_versions").isEmpty();
-    return PageMedia.of(video ? KeptMedia.Kind.VIDEO : KeptMedia.Kind.PICTURE, address);
+    return address;
   }
 
   private static String author(JsonNode post) {

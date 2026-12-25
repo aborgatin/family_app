@@ -1,0 +1,274 @@
+package io.github.aborgatin.familyapp.links;
+
+import io.github.aborgatin.familyapp.links.page.PageVideo;
+import io.github.aborgatin.familyapp.links.page.Sources;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The videos the app gets itself, of the sources that give them ({@link Sources#giveVideos}; {@code
+ * post_video}, spec #305, ticket #314): which of a thread's is the Link's, and whether it is still
+ * to be got ({@link PostVideoGetting}). What becomes of it shows as a Downloader's ({@link
+ * VideoState}). A Link's row stays when that is over: reading its page again gets no video twice,
+ * nor one a Member deleted. Each change of a Link is a quiet one, under the {@code SyncLock}.
+ */
+@Component
+class PostVideos {
+
+  /** A video is to be got, once the transaction that says so has committed. */
+  record VideoWanted() {}
+
+  /**
+   * The Link whose video to get now.
+   *
+   * @param video which one it is; {@code null}: the first its page has
+   * @param file its address, just read; {@code null}: to be read from the page
+   * @param last if it fails, there is no other try
+   * @param over not even this one, as the app was stopped in the middle of the last
+   */
+  record Pending(
+      UUID linkId,
+      String address,
+      @Nullable String video,
+      @Nullable String file,
+      boolean last,
+      boolean over) {}
+
+  /** A Link's row: {@code video} may be unknown. */
+  private record Known(@Nullable String video) {}
+
+  private record DueRow(
+      UUID linkId, String address, @Nullable String video, @Nullable String file, int attempts) {}
+
+  private final JdbcTemplate jdbc;
+  private final LinkRepository links;
+  private final Sources sources;
+  private final ApplicationEventPublisher events;
+  private final Clock clock;
+
+  PostVideos(
+      JdbcTemplate jdbc,
+      LinkRepository links,
+      Sources sources,
+      ApplicationEventPublisher events,
+      Clock clock) {
+    this.jdbc = jdbc;
+    this.links = links;
+    this.sources = sources;
+    this.events = events;
+    this.clock = clock;
+  }
+
+  /** Whether the Link's video is for the app to get, and not for the Downloader. */
+  boolean isOwn(Link link) {
+    return sources.giveVideos(link.address());
+  }
+
+  /**
+   * The Link's page was read and shows these videos: the place among them of the Link's one, or -1.
+   * That is the one it had before, else the first, which is then got unless the Link has a video.
+   * The Link is changed, not saved.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  int found(Link link, List<Optional<PageVideo>> videos) {
+    if (!isOwn(link)) {
+      return videos.isEmpty() ? -1 : 0; // The Downloader takes a post's first one too.
+    }
+    Optional<Known> known = known(link.id());
+    if (known.isPresent() && known.get().video() != null) {
+      return placeOf(known.get().video(), videos);
+    }
+    if (videos.isEmpty() || videos.get(0).isEmpty()) {
+      if (known.isEmpty() && link.video() == null) {
+        link.changeVideoState(VideoState.NOT_VIDEO);
+      }
+      return videos.isEmpty() ? -1 : 0;
+    }
+    PageVideo first = videos.get(0).get();
+    if (known.isPresent()) {
+      jdbc.update("UPDATE post_video SET video = ? WHERE link_id = ?", first.id(), link.id());
+      return 0;
+    }
+    boolean wanted = link.video() == null;
+    jdbc.update(
+        "INSERT INTO post_video (link_id, video, file, due_at) VALUES (?, ?, ?, ?)",
+        link.id(),
+        first.id(),
+        wanted ? first.file().toString() : null,
+        wanted ? Timestamp.from(clock.instant()) : null);
+    if (wanted) {
+      link.changeVideoState(VideoState.DOWNLOADING);
+      events.publishEvent(new VideoWanted());
+    }
+    return 0;
+  }
+
+  private static int placeOf(String video, List<Optional<PageVideo>> videos) {
+    return videos.stream().map(one -> one.map(PageVideo::id).orElse("")).toList().indexOf(video);
+  }
+
+  private Optional<Known> known(UUID linkId) {
+    return jdbc
+        .query(
+            "SELECT video FROM post_video WHERE link_id = ?",
+            (row, i) -> new Known(row.getString("video")),
+            linkId)
+        .stream()
+        .findFirst();
+  }
+
+  /**
+   * A Member asks for the video of a Link without one, under the lock: with all the tries again.
+   * One under way is left alone.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void ask(Link link) {
+    if (link.videoState() == VideoState.CHECKING || link.videoState() == VideoState.DOWNLOADING) {
+      return;
+    }
+    link.changeVideoState(VideoState.CHECKING);
+    links.saveAndFlush(link);
+    jdbc.update(
+        """
+        INSERT INTO post_video (link_id, due_at) VALUES (?, ?)
+        ON CONFLICT (link_id) DO UPDATE SET due_at = EXCLUDED.due_at, file = NULL, attempts = 0
+        """,
+        link.id(),
+        Timestamp.from(clock.instant()));
+    events.publishEvent(new VideoWanted());
+  }
+
+  /** A Member deleted the Link's video: it doesn't come back when the page is read later. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void removed(Link link) {
+    if (isOwn(link)) {
+      jdbc.update(
+          "INSERT INTO post_video (link_id) VALUES (?) ON CONFLICT (link_id) DO NOTHING",
+          link.id());
+    }
+  }
+
+  /** The Link was deleted: what is still got of it is dropped. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void forget(UUID linkId) {
+    jdbc.update("DELETE FROM post_video WHERE link_id = ?", linkId);
+  }
+
+  /** {@link #forget}, for every Link of the Folder. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void forgetFolder(UUID folderId) {
+    jdbc.update(
+        "DELETE FROM post_video WHERE link_id IN (SELECT id FROM link WHERE folder_id = ?)",
+        folderId);
+  }
+
+  /**
+   * The video longest due, or empty. The try counts from here, as {@link PendingKeptPages#takeDue}.
+   */
+  @Transactional
+  Optional<Pending> takeDue() {
+    Timestamp now = Timestamp.from(clock.instant());
+    Optional<DueRow> due =
+        jdbc
+            .query(
+                """
+                SELECT v.link_id, l.address, v.video, v.file, v.attempts
+                FROM post_video v JOIN link l ON l.id = v.link_id
+                WHERE v.due_at <= ? ORDER BY v.due_at, v.link_id LIMIT 1 FOR UPDATE OF v
+                """,
+                (row, i) ->
+                    new DueRow(
+                        row.getObject("link_id", UUID.class),
+                        row.getString("address"),
+                        row.getString("video"),
+                        row.getString("file"),
+                        row.getInt("attempts")),
+                now)
+            .stream()
+            .findFirst();
+    due.ifPresent(
+        row ->
+            jdbc.update(
+                """
+                UPDATE post_video SET attempts = attempts + 1, due_at = ?, file = NULL
+                WHERE link_id = ?
+                """,
+                Timestamp.from(now.toInstant().plus(PageTries.pauseAfter(row.attempts()))),
+                row.linkId()));
+    return due.map(
+        row ->
+            new Pending(
+                row.linkId(),
+                row.address(),
+                row.video(),
+                row.file(),
+                row.attempts() + 1 >= PageTries.MAX,
+                row.attempts() >= PageTries.MAX));
+  }
+
+  /** There is a video, and it begins to arrive; {@code false}: nobody waits for it any more. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean arriving(UUID linkId) {
+    if (!waits(linkId)) {
+      return false;
+    }
+    Link link = links.findById(linkId).orElseThrow();
+    if (link.videoState() != VideoState.DOWNLOADING) {
+      link.changeVideoState(VideoState.DOWNLOADING);
+      links.saveAndFlush(link);
+    }
+    return true;
+  }
+
+  /**
+   * Puts the video, {@code id} at its source, on the Link; {@code false}: nobody waits for it any
+   * more.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean arrived(UUID linkId, String id, KeptVideo video) {
+    boolean wanted =
+        jdbc.update(
+                """
+                UPDATE post_video SET video = ?, due_at = NULL
+                WHERE link_id = ? AND due_at IS NOT NULL AND coalesce(video = ?, TRUE)
+                """,
+                id,
+                linkId,
+                id)
+            == 1;
+    if (wanted) {
+      Link link = links.findById(linkId).orElseThrow();
+      link.changeVideo(video);
+      links.saveAndFlush(link);
+    }
+    return wanted;
+  }
+
+  /** Getting the video is over without one, unless nobody waits for it any more. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void end(UUID linkId, VideoState state) {
+    if (waits(linkId)) {
+      jdbc.update("UPDATE post_video SET due_at = NULL WHERE link_id = ?", linkId);
+      Link link = links.findById(linkId).orElseThrow();
+      link.changeVideoState(state);
+      links.saveAndFlush(link);
+    }
+  }
+
+  private boolean waits(UUID linkId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM post_video WHERE link_id = ? AND due_at IS NOT NULL)",
+            Boolean.class,
+            linkId));
+  }
+}

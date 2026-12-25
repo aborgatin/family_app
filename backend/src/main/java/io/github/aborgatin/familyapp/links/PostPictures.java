@@ -80,7 +80,7 @@ class PostPictures {
         parts.add(new KeptPart(part.kind(), part.text(), media));
       }
       whole = true;
-      return new KeptDraft(content.author(), parts, content.incomplete() || missing);
+      return new KeptDraft(content.author(), parts, content.incomplete() || missing, content.videos());
     } finally {
       if (!whole) {
         stored.forEach(unused::add);
@@ -93,13 +93,13 @@ class PostPictures {
     unused.uploading(pictureId, clock.instant().plus(GETTING));
     stored.add(pictureId);
     files.put(UnusedPostPictures.objectKey(pictureId), picture.jpeg());
-    return new KeptMedia(kind, pictureId, picture.width(), picture.height());
+    return new KeptMedia(kind, pictureId, picture.width(), picture.height(), false);
   }
 
   /** What stays without its picture: a video, which still plays at its source. */
   private static Optional<KeptMedia> placeOf(KeptMedia.Kind kind) {
     return kind == KeptMedia.Kind.VIDEO
-        ? Optional.of(new KeptMedia(kind, null, null, null))
+        ? Optional.of(new KeptMedia(kind, null, null, null, false))
         : Optional.empty();
   }
 

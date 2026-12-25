@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What a page says and shows, in the one form of every source (spec #305): who wrote it and its
@@ -51,6 +52,15 @@ public record KeptContent(String author, List<PagePart> parts, boolean incomplet
       fitted.add(new PagePart(part.kind(), text.stripTrailing(), List.copyOf(media)));
     }
     return new KeptContent(cleaned(author), List.copyOf(fitted), incomplete || cut);
+  }
+
+  /** The file of every video the parts show, in order; empty for one the page doesn't give. */
+  public List<Optional<PageVideo>> videos() {
+    return parts.stream()
+        .flatMap(part -> part.media().stream())
+        .filter(one -> one.kind() == KeptMedia.Kind.VIDEO)
+        .map(PageMedia::video)
+        .toList();
   }
 
   private static String cleaned(String text) {
