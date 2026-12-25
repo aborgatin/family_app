@@ -4,6 +4,7 @@ import static io.github.aborgatin.familyapp.LessonOperations.CHANGE;
 import static io.github.aborgatin.familyapp.LessonOperations.PAYMENT;
 import static io.github.aborgatin.familyapp.LessonOperations.addedLesson;
 import static io.github.aborgatin.familyapp.LessonOperations.cancelledLesson;
+import static io.github.aborgatin.familyapp.LessonOperations.courseBreak;
 import static io.github.aborgatin.familyapp.LessonOperations.courseWith;
 import static io.github.aborgatin.familyapp.LessonOperations.movedLesson;
 import static io.github.aborgatin.familyapp.LessonOperations.payment;
@@ -30,9 +31,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -289,6 +295,40 @@ class McpLessonsToolsTest {
   }
 
   @Test
+  void recordPaymentForAPastDayInACourseInDebtWithoutAUsualSum() throws Exception {
+    UUID ceramics = UUID.randomUUID();
+    course(anna, "memberId", annaId, ceramics, "Керамика", "");
+
+    String part =
+        call(
+            claude,
+            "record_payment",
+            Map.of("courseId", ceramics.toString(), "lessons", 1, "day", "2026-12-20"));
+
+    // Three Lessons are owed. Paid before today's Lesson, and still in debt: due today all the
+    // same.
+    assertThat(JsonPath.<Map<String, Object>>read(part, "$.payment"))
+        .containsEntry("day", "2026-12-20")
+        .containsEntry("lessons", 1)
+        .doesNotContainKeys("sum", "currency");
+    assertThat(JsonPath.<Integer>read(part, "$.course.left")).isEqualTo(-2);
+    assertThat(JsonPath.<Boolean>read(part, "$.course.paymentDue")).isTrue();
+
+    String usual =
+        call(
+            claude, "record_payment", Map.of("courseId", ceramics.toString(), "day", "2026-12-21"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(usual, "$.payment"))
+        .containsEntry("lessons", 8)
+        .doesNotContainKeys("sum", "currency");
+    assertThat(JsonPath.<Integer>read(usual, "$.course.left")).isEqualTo(6);
+    assertThat(JsonPath.<Boolean>read(usual, "$.course.paymentDue")).isFalse();
+    assertThat(summaries(anna))
+        .containsExactlyInAnyOrder(
+            "Записал оплату «Керамика»: 1 урок", "Записал оплату «Керамика»: 8 уроков");
+  }
+
+  @Test
   void aPaymentRecordedAgainAfterALostAnswerIsOne() throws Exception {
     String first = call(claude, "record_payment", paymentOf(Map.of()));
 
@@ -409,6 +449,56 @@ class McpLessonsToolsTest {
             "Вернул урок «Плавание» 25 декабря — Маша",
             "Отменил урок «Плавание» 29 декабря — Маша",
             "Перенёс урок «Плавание» с 25 декабря на 29 декабря — Маша");
+  }
+
+  /** What takes the Lesson of 8 January away from its day in the schedule. */
+  static Stream<Arguments> aMovedLessonWhoseDayHasNoneAnyMoreIsPutBackWhereItWasMoved() {
+    return Stream.of(
+        Arguments.of(
+            "a Break",
+            (Function<UUID, String>)
+                course -> courseBreak(UUID.randomUUID(), course, "2027-01-07", "2027-01-09")),
+        Arguments.of(
+            "a new schedule",
+            (Function<UUID, String>)
+                course -> schedule(NameBasedId.of(course, "2027-01-05"), course, "2027-01-05", 1)),
+        Arguments.of(
+            "finishing",
+            (Function<UUID, String>)
+                course ->
+                    SyncRequests.upsert("course", course, "{\"finishedDay\":\"2026-12-25\"}")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource
+  void aMovedLessonWhoseDayHasNoneAnyMoreIsPutBackWhereItWasMoved(
+      String name, Function<UUID, String> takesItsDayAway) throws Exception {
+    change("2027-01-08", Map.of("action", "move", "day", "2026-12-23"));
+    change("2027-01-08", Map.of("action", "cancel"));
+    pushApplied(anna, takesItsDayAway.apply(swimming));
+
+    String back = change("2027-01-08", Map.of("action", "restore"));
+
+    // The 4th, the 11th, the 18th and this one of the three paid for.
+    assertThat(JsonPath.<Integer>read(back, "$.course.left")).isEqualTo(-1);
+    assertThat(JsonPath.<Map<String, Object>>read(getCourse(swimming), "$.history[0]"))
+        .isEqualTo(
+            Map.of(
+                "kind",
+                "lesson",
+                "id",
+                lessonOf("2027-01-08"),
+                "day",
+                "2026-12-23",
+                "movedFrom",
+                "2027-01-08",
+                "cancelled",
+                false));
+    assertThat(summaries(anna)).contains("Вернул урок «Плавание» 23 декабря — Маша");
+
+    long version = SyncRequests.version(SyncRequests.pull(boris, 0));
+    change("2027-01-08", Map.of("action", "restore"));
+    assertThat(SyncRequests.version(SyncRequests.pull(boris, 0))).isEqualTo(version);
   }
 
   @Test

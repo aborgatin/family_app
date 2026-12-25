@@ -1234,11 +1234,12 @@ by the push; read by the pull (rules: sync.md "Courses") and, computed, through 
 
 - `Courses` (public, #339): `seenBy(memberId)`, the Courses a Member sees (a Child's and their own,
   finished ones included) as they stand today, by name; `toPayOn(day)`, every Member's Courses due a
-  Payment with an uncancelled Lesson on that day, for the Reminder. Each is a `CourseOverview`: its
-  person, name, Package, first and finished day, Payments (newest first) and `CourseStanding`, that
-  is the count, whether it is due, the next and the past `Lesson`s. One query per table, then the
-  rule in memory. For the Assistants' writes (#340) it also has the app's own day limits,
-  `takesLessonOn` and `takesPaymentOn`. Tested by `CoursesTest`, the limits by
+  Payment with an uncancelled Lesson on that day, for the Reminder.
+  Each is a `CourseOverview`: its person, name, Package, first and finished day, Payments (newest
+  first) and `CourseStanding`, that is the count, whether it is due, the next and the past
+  `Lesson`s. One query per table, then the rule in memory. For the Assistants' writes (#340) it also
+  has the app's own day limits, `takesLessonOn` and `takesPaymentOn`, and `Courses` has
+  `hasScheduledLesson(courseId, day)`, for undoing a move. Tested by `CoursesTest`, the limits by
   `mcp.McpLessonsToolsTest`.
 - `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
   (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs

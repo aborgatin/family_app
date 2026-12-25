@@ -1383,7 +1383,8 @@ class Tools {
                     + " children's and their own: id, name, person (kind child, or me for the"
                     + " Member's own), left (paid lessons left; below zero, lessons owed),"
                     + " paymentDue, package (how many lessons are usually paid for at once, and"
-                    + " the sum), nextLessons (as in get_course) and url. finishedCourses are"
+                    + " the usual sum; no sum: none is set, not free), nextLessons (as in"
+                    + " get_course) and url. finishedCourses are"
                     + " over, with their last day in finished: use one only when the Member means"
                     + " it. Find the course by whose it is and its subject; when several match (two"
                     + " children who swim), ask the Member which one before writing.",
@@ -1401,8 +1402,8 @@ class Tools {
                     + " (for change_lesson), day, cancelled, stillCounts (cancelled, but a paid"
                     + " lesson is used up all the same), movedFrom (its day in the schedule) and"
                     + " added (outside the schedule). history has past lessons and payments, newest"
-                    + " first, each with its kind; a payment has day, lessons, sum, currency,"
-                    + " recordedBy and via (the Assistant). moreHistory: older ones were left out.",
+                    + " first, each with its kind; a payment has day, lessons, sum and currency"
+                    + " (left out: what was paid isn't known), recordedBy and via (the Assistant). moreHistory: older ones were left out.",
                 schema(
                     Map.of(
                         "courseId",
@@ -1469,7 +1470,8 @@ class Tools {
                     + " (the teacher charges for it: ask if unclear). move: it takes place on"
                     + " another day, and is no longer cancelled. restore: undoes a cancellation and"
                     + " a move, so it is on its day in the schedule again; an added lesson stays on"
-                    + " its day. The id stays the same. What the lesson already is writes nothing."
+                    + " its day, and so does a moved one whose day in the schedule has no lesson any"
+                    + " more (a break, a new schedule). The id stays the same. What the lesson already is writes nothing."
                     + " An added lesson can be deleted only in the app: cancel it. For several"
                     + " weeks without lessons the app has a break «Перерыв». Answers the course.",
                 schema(

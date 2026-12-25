@@ -415,10 +415,12 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       a lost answer records it once. Answers `payment`, `existing` and `course`.
     - `change_lesson(courseId, lessonId, action, day?, stillCounts?)`: `cancel` (on the day it is
       on; `stillCounts` only here), `move` to `day`, `restore` to its day in the schedule, not
-      cancelled (an added one stays on its day). Only a Lesson of `nextLessons` or of the history,
-      as in the app; else `lessons.lesson_not_found`. Restoring is no delete, unlike the app's
-      (ADR-0012): an upsert of the scheduled day, which the rule reads as an ordinary Lesson. What
-      the Lesson already is writes and logs nothing. Answers `course`.
+      cancelled (an added one stays on its day, and so does one moved from a day that has no
+      Lesson any more, `Courses.hasScheduledLesson`: put back there it would be gone, #330). Only a
+      Lesson of `nextLessons` or of the history, as in the app; else `lessons.lesson_not_found`.
+      Restoring is no delete, unlike the app's (ADR-0012): an upsert of the scheduled day, which the
+      rule reads as an ordinary Lesson. What the Lesson already is writes and logs nothing. Answers
+      `course`.
     - `add_lesson(courseId, day)`: one added on that day already and not cancelled answers
       `existing: true`. Answers `lesson`, `existing` and `course`.
     - The push gives days a leeway for a device in another time zone; the tools have the app's own
@@ -584,9 +586,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
     `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
     `illness_event:<id>`, `document:<id>`, `idea:<id>`, `folder:<id>`, `link:<id>`, `recipe:<id>`,
-    `course:<id>`,
-    `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the
-    `Clock`.
+    `course:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than
+    180 days by the `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
     url}], more}`.

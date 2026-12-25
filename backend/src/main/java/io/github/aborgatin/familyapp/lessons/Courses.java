@@ -67,6 +67,28 @@ public class Courses {
         .toList();
   }
 
+  /**
+   * Whether this Course has a Lesson on {@code day} by its schedule, outside its Breaks. A Lesson
+   * moved from a day that has none any more exists only by its change: put back on that day it
+   * would be gone.
+   */
+  @Transactional(readOnly = true)
+  public boolean hasScheduledLesson(UUID courseId, LocalDate day) {
+    List<UUID> id = List.of(courseId);
+    return courses
+        .findById(courseId)
+        .map(
+            course ->
+                records(
+                    course,
+                    schedules.findByCourseIdInAndDeletedFalse(id),
+                    breaks.findByCourseIdInAndDeletedFalse(id),
+                    payments.findByCourseIdInAndDeletedFalse(id),
+                    changes.findByCourseIdInAndDeletedFalse(id)))
+        .filter(records -> LessonsRule.hasScheduledLesson(records, day))
+        .isPresent();
+  }
+
   private List<CourseOverview> overviews(List<Course> of, LocalDate day) {
     List<UUID> ids = of.stream().map(Course::id).toList();
     Map<UUID, List<CourseSchedule>> schedulesOf = byCourse(schedules, ids);

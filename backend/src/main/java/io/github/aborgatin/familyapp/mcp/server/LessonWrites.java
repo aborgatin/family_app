@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
+import io.github.aborgatin.familyapp.lessons.Courses;
 import io.github.aborgatin.familyapp.lessons.Lesson;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Write;
@@ -44,12 +45,15 @@ class LessonWrites {
 
   private final AssistantWrites writes;
   private final LessonReads reads;
+  private final Courses courses;
   private final AppUrls urls;
   private final Clock clock;
 
-  LessonWrites(AssistantWrites writes, LessonReads reads, AppUrls urls, Clock clock) {
+  LessonWrites(
+      AssistantWrites writes, LessonReads reads, Courses courses, AppUrls urls, Clock clock) {
     this.writes = writes;
     this.reads = reads;
+    this.courses = courses;
     this.urls = urls;
     this.clock = clock;
   }
@@ -124,10 +128,11 @@ class LessonWrites {
   /**
    * {@code change_lesson(courseId, lessonId, action, day?, stillCounts?)}: as the app's sheet of a
    * Lesson. {@code cancel} leaves it on the day it is on, {@code move} takes it to {@code day},
-   * {@code restore} puts it back on its scheduled day (an added one stays on its own). Restoring is
-   * an upsert that says what the schedule says, which the rule reads as no change: nothing is
-   * deleted through an Assistant (ADR-0012). What the Lesson already is writes and logs nothing, so
-   * a retry is safe.
+   * {@code restore} puts it back on its scheduled day (an added one stays on its own, and so does
+   * one moved from a day that has no Lesson any more: a Break, a new schedule). Restoring is an
+   * upsert that says what the schedule says, which the rule reads as no change: nothing is deleted
+   * through an Assistant (ADR-0012). What the Lesson already is writes and logs nothing, so a retry
+   * is safe.
    */
   @Transactional
   Map<String, Object> changeLesson(ToolArguments arguments) {
@@ -150,7 +155,7 @@ class LessonWrites {
         switch (action) {
           case CANCEL -> lesson.day();
           case MOVE -> newDay;
-          case RESTORE -> scheduledDay == null ? lesson.day() : scheduledDay;
+          case RESTORE -> restoredDay(courseId, lesson);
         };
     boolean isKnownDay = day.equals(lesson.day()) || day.equals(scheduledDay);
     if (!isKnownDay && !course.takesLessonOn(day, InstallationTime.today(clock))) {
@@ -178,6 +183,13 @@ class LessonWrites {
         },
         courseId);
     return Map.of("course", reads.course(reads.visible(courseId, memberId)));
+  }
+
+  private LocalDate restoredDay(UUID courseId, Lesson lesson) {
+    LocalDate movedFrom = lesson.movedFrom();
+    return movedFrom != null && courses.hasScheduledLesson(courseId, movedFrom)
+        ? movedFrom
+        : lesson.day();
   }
 
   private static Lesson lesson(CourseOverview course, UUID lessonId) {
