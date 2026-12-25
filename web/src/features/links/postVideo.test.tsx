@@ -4,10 +4,11 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
+import { folderRow, keptPicture, linkRow, seedKeptPage, type KeptPostSeed } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { pickFromMoreMenu } from '@/test/navBar';
 import { layOutStrips } from '@/test/pictureStrip';
+import { picturesIn, postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -25,22 +26,22 @@ const LINK = `/links/${post.id}`;
 const READING = `${LINK}/read`;
 const KEPT = { videoId: 'v1', videoSize: 3e6 };
 
+let pictures: ReturnType<typeof postPicturesServer>;
+
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
   syncServer.seed('folder', [cinema]);
   layOutLines(40);
   layOutStrips();
+  pictures = postPicturesServer();
 });
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', posts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-}
+const seedKept = (posts: KeptPostSeed[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', posts, fields);
 /** The video the Link has, or may have, by its cover; and another one. */
 const linkVideo = { ...keptPicture('cover', { kind: 'VIDEO' }), linkVideo: true };
 const otherVideo = keptPicture('other', { kind: 'VIDEO' });
@@ -56,10 +57,13 @@ function serverAlone(): string[] {
 
 const players = () => screen.queryAllByLabelText('Аптечка в поход', { selector: 'video' });
 const strips = () => screen.queryAllByRole('group', { name: 'Фотографии' });
-const covers = () =>
-  screen
-    .queryAllByRole('link', { name: /^Видео/ })
-    .map((cover) => cover.querySelector('img')?.getAttribute('src')?.replace(/^.*\//, ''));
+const covers = () => screen.queryAllByRole('link', { name: /^Видео/ });
+/** Waits until exactly these videos show, by the ids of their covers. */
+async function coversShown(...pictureIds: string[]) {
+  await waitFor(async () => {
+    expect(await Promise.all(covers().map(picturesIn))).toEqual(pictureIds.map((id) => [id]));
+  });
+}
 
 describe('The reading screen', () => {
   it('plays the Link’s video at its own post, in place of its cover', async () => {
@@ -82,7 +86,7 @@ describe('The reading screen', () => {
     expect(isAfter(player, screen.getByText('Пластыри'))).toBe(true);
     expect(isAfter(screen.getByText('Градусник'), player)).toBe(true);
     // The other one stays a cover that opens the source.
-    expect(covers()).toEqual(['other']);
+    await coversShown('other');
   });
 
   it('has the video in its place among the pictures of its post', async () => {
@@ -98,10 +102,19 @@ describe('The reading screen', () => {
     expect(strips()).toHaveLength(1);
     const [strip] = strips();
     if (strip === undefined) throw new Error('unreachable');
-    const shown = [...strip.querySelectorAll('img, video')].map((one) => one.tagName);
-    expect(shown).toEqual(['IMG', 'VIDEO', 'IMG']);
-    expect(within(strip).getByRole('img', { name: 'Фото 3 из 3' })).toBeInTheDocument();
+    const [first, last] = within(strip).getAllByRole('button', { name: /^Фото [13] из 3$/ });
+    const [player] = players();
+    if (first === undefined || last === undefined || player === undefined) {
+      throw new Error('unreachable');
+    }
+    expect(isAfter(player, first)).toBe(true);
+    expect(isAfter(last, player)).toBe(true);
     expect(covers()).toEqual([]);
+    await waitFor(async () => {
+      expect(await picturesIn(strip)).toEqual(['p1']);
+    });
+    // The player shows no cover, so none is read.
+    expect(pictures.requests).toEqual(['p1']);
   });
 
   it.each([
@@ -112,7 +125,7 @@ describe('The reading screen', () => {
     renderApp(READING);
 
     await screen.findByText('Пластыри');
-    expect(covers()).toEqual(['cover']);
+    await coversShown('cover');
     expect(players()).toEqual([]);
   });
 });
@@ -146,8 +159,8 @@ describe('The screen of a Link', () => {
     seedKept([{ text: 'Начало', media: [keptPicture('p1'), linkVideo, otherVideo] }], KEPT);
     renderApp(LINK);
 
-    expect(await screen.findByRole('img', { name: 'Фото 1 из 2' })).toBeInTheDocument();
-    expect(covers()).toEqual(['other']);
+    expect(await screen.findByRole('button', { name: 'Фото 1 из 2' })).toBeInTheDocument();
+    await coversShown('other');
   });
 
   it('shows the cover until the video is kept', async () => {
@@ -156,7 +169,7 @@ describe('The screen of a Link', () => {
     renderApp(LINK);
 
     await screen.findByText('Начало');
-    expect(covers()).toEqual(['cover']);
+    await coversShown('cover');
   });
 });
 
@@ -170,7 +183,7 @@ describe('Without a downloader', () => {
 
     expect(await screen.findByText('Не получилось скачать')).toBeInTheDocument();
     expect(await screen.findByText('Начало')).toBeInTheDocument();
-    expect(covers()).toEqual(['cover']);
+    await coversShown('cover');
     await user.click(screen.getByRole('button', { name: 'Попробовать ещё раз' }));
     await waitFor(() => {
       expect(asked).toEqual([post.id]);

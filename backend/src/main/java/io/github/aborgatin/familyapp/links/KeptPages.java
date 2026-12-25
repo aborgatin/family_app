@@ -122,22 +122,18 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
-   * the Kept page there is got again, with all its tries. One kept in part, still to be read for
-   * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
-   * for already is left alone, and so is one that waits for the home downloader. {@code
-   * link.source_unknown} when the app can't read such an address.
+   * A Member asks for the Link's page to be read, never tried or after its tries are over, or to
+   * have the Kept page there is got again: now, with all its tries, also when the rest of one kept
+   * in part was still to be read. While it is {@code SAVING} already, or waits for the home
+   * downloader, nothing changes. {@code link.source_unknown} when the app can't read such an
+   * address.
    */
   void ask(Link link) {
     if (!canRead(link)) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
-    if (pending.isForHome(link.id())) {
-      return;
-    }
-    boolean inPart = link.kept() != null && link.kept().incomplete();
-    if (link.pageState() == PageState.SAVING && !inPart) {
+    if (link.pageState() == PageState.SAVING || pending.isForHome(link.id())) {
       return;
     }
     link.changePageState(PageState.SAVING);
@@ -169,8 +165,8 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
-   * much already ({@link KeptSummary#improves}): {@code false} then, the draft's pictures are
+   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Kept page
+   * there is stays ({@link KeptSummary#replaces}): {@code false} then, the draft's pictures are
    * nobody's, and at most the Link says that getting it again failed. It takes the place of an
    * older one in the same row, whose pictures go. One of its videos is the Link's, and got next if
    * need be ({@link PostVideos#found}). {@code mayGoOn}: the page is still to be read again, for
@@ -184,7 +180,7 @@ class KeptPages implements SyncableTable {
     }
     Link link = linkOf(linkId);
     KeptSummary summary = KeptSummary.of(draft);
-    if (!summary.improves(link.kept())) {
+    if (!summary.replaces(link.kept(), isAwaited(link))) {
       if (!mayGoOn) {
         endWithoutNew(link, PageState.FAILED);
       }
@@ -206,17 +202,15 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * The server's tries of the Link's page are over: it waits for the home downloader, if one is set
-   * up, and else has failed. The Link says so only when it said that it is being kept: not of a
-   * rest that waits there, nor when it was saved before Kept pages.
+   * The Link's page, or the rest of it, waits for the home downloader from now on, unless nobody
+   * waits for it any more. The Link says so only when a Member waits for the page: not of a rest,
+   * nor when it was saved before Kept pages.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  void giveUpHere(UUID linkId) {
-    if (!mayComeFromHome()) {
-      end(linkId, PageState.FAILED);
-    } else if (pending.sendHome(linkId)) {
+  void waitForHome(UUID linkId) {
+    if (pending.sendHome(linkId)) {
       Link link = linkOf(linkId);
-      if (link.pageState() == PageState.SAVING) {
+      if (isAwaited(link)) {
         link.changePageState(PageState.WAITING_FOR_HOME);
         links.saveAndFlush(link);
       }
@@ -234,15 +228,38 @@ class KeptPages implements SyncableTable {
   }
 
   /**
+   * The server's last try failed: the page waits for the home downloader, if one is set up, and
+   * else has failed. Not when nobody waits for it any more, or a Member asked for it during that
+   * try: it has new ones then.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void endAfterLastTry(UUID linkId) {
+    if (!pending.isOver(linkId)) {
+      return;
+    }
+    if (mayComeFromHome()) {
+      waitForHome(linkId);
+    } else {
+      end(linkId, PageState.FAILED);
+    }
+  }
+
+  /**
+   * Whether a Member waits for the Link's page, as they saved the Link just now or asked for it.
+   * Not for the rest of one kept in part, nor for that of a Link saved before Kept pages.
+   */
+  private static boolean isAwaited(Link link) {
+    return link.pageState() == PageState.SAVING || link.pageState() == PageState.WAITING_FOR_HOME;
+  }
+
+  /**
    * A Link that has a Kept page keeps it, and says that getting it again failed, whatever the
-   * reason. A failure shows only when the Link said that its page is on the way: not of a rest that
-   * never came, nor of a Link saved before Kept pages.
+   * reason. A failure shows only when a Member waits for the page ({@link #isAwaited}).
    */
   private void endWithoutNew(Link link, PageState state) {
     if (link.kept() == null && state == PageState.NOTHING) {
       link.changePageState(PageState.NOTHING);
-    } else if (link.pageState() == PageState.SAVING
-        || link.pageState() == PageState.WAITING_FOR_HOME) {
+    } else if (isAwaited(link)) {
       link.changePageState(PageState.FAILED);
     } else {
       return;

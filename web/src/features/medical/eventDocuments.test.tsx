@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedDocuments } from '@/shared/files';
 import {
   anna,
   boris,
@@ -24,6 +25,7 @@ import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, syncServer } from '@/test/syncServer';
+import { documentFileUrl } from './documentsApi';
 
 // Documents on Illness events (spec #128, ticket #134): «Документ» in the dose, Temperature and
 // Note sheets, a paperclip on an event's row, «Документы (n)» of an Illness, the Illness's name on the
@@ -202,6 +204,7 @@ describe('«Документ» in the event sheets', () => {
     syncServer.seed('illness_event', [fever]);
     syncServer.seed('document', [old]);
     const documents = documentsServer();
+    await openedDocuments.keep(documentFileUrl(old.id), new Response(PDF_BYTES));
     const user = userEvent.setup();
     await openIllness(cold);
     await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
@@ -214,6 +217,7 @@ describe('«Документ» in the event sheets', () => {
     await closed();
     expect(documents.uploads[0]?.get('replaces')).toBe(old.id);
     expect(syncServer.row('document', old.id)).toBeUndefined();
+    expect(await openedDocuments.get(documentFileUrl(old.id))).toBeUndefined();
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Документы (1)' })).toBeInTheDocument();
     });

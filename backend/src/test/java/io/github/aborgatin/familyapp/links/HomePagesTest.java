@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static io.github.aborgatin.familyapp.links.KeptPageRows.posts;
 import static io.github.aborgatin.familyapp.links.KeptPagesTest.numbered;
@@ -14,6 +15,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -582,6 +585,50 @@ class HomePagesTest extends PreviewTest {
     assertKept(true, numbered(7, 25));
     assertThat(internet.requests(ThreadsPage.address("olga.hike", 22))).isEqualTo(asked);
     assertThat(home.downloader.takePage()).isNotNull();
+  }
+
+  /** A Member asked for it, wherever it then comes from: its text may be another. */
+  @Test
+  void anIncompleteOneAskedForReplacesOneWithAsMuchAlsoFromHome() throws Exception {
+    internet.page(POST, ThreadsPage.of("olga.hike", "Раз").more().html());
+    save(POST);
+    pagesRead();
+    assertKept(true, "Раз");
+    internet.answers(POST, 403, "text/html", new byte[0]);
+    ask(boris, film, 204);
+    everyTry("SAVING", WAITING);
+    home.gives(POST, ThreadsPage.of("olga.hike", "Иначе").more().html());
+
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertKept(true, "Иначе");
+  }
+
+  /** The Member's tries are new ones, here first. */
+  @Test
+  void askingWhileTheServersLastTryFailsHasItReadHereAgain() throws Exception {
+    String saved = ThreadsPage.address("olga.hike", 22);
+    internet.page(saved, ThreadsPage.within("olga.hike", 22, TEXTS).html());
+    internet.answers(ThreadsPage.address("olga.hike", 7), 403, "text/html", new byte[0]);
+    save(saved);
+    pagesRead();
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+    internet.answers(saved, 403, "text/html", new byte[0]);
+    CountDownLatch reading = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.held(saved, reading, answer);
+    clock.later(Duration.ofHours(1));
+    // A new Link has the pages due read at once.
+    pushApplied(anna, link(UUID.randomUUID(), cinema, POST));
+    assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
+
+    ask(boris, film, 204);
+    answer.countDown();
+    pagesRead();
+
+    assertThat(state()).isEqualTo("SAVING");
+    assertThat(home.downloader.takePage()).isNull();
   }
 
   @Test
