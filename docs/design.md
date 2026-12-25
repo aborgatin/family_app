@@ -846,11 +846,13 @@ shows the error in the footer.
 
 Inside `EditableRow`; use it directly only for a row that isn't one. Swipe a row left on a touch
 screen and a red «Удалить» slides in from the right (88px). A full swipe only reveals it:
-deleting is a separate tap, which then asks. Swiping right, tapping the row or tapping anywhere
-else closes it; edit mode closes it too. A vertical move scrolls the page as usual. Touch only
-(`pointerType === 'touch'`): mouse and pen never move the row. Not reachable by keyboard (edit
-mode is). The row handles its own sideways swipes (`OWN_SWIPES`): one that starts on it never goes
-back, unless it is `disabled`.
+deleting is a separate tap, which then asks. Swiping right anywhere on the screen, tapping the row
+or tapping anywhere else closes it; edit mode closes it too. A vertical move scrolls the page as
+usual. Touch only (`pointerType === 'touch'`): mouse and pen never move the row. Not reachable by
+keyboard (edit mode is). A closed row takes only a finger that sets out to the left, for the whole
+touch: one to the right goes back, as anywhere else (`SwipeBack`). While «Удалить» is revealed the
+row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or elsewhere; the next
+one goes back.
 
 ### MenuChip
 
@@ -938,8 +940,9 @@ swipe is swallowed, and no long-press menu opens.
 **Off** (`swipeAreas.ts`): while a sheet, menu, question or the message «Нет связи с сервером» is
 open; while a list is in edit mode (`GroupedSection` marks itself; not one that is `'always'` in it,
 «Главный экран»); while text is selected; while the page is zoomed in, when a finger moves it; for a
+touch that starts while a row's «Удалить» is revealed, which only closes it (`SwipeToDelete`); for a
 touch that starts on a video, in the field being edited, or in an area with sideways swipes of its
-own. Such an area spreads `OWN_SWIPES` on its element: a drag handle and a row with «Удалить» do.
+own. Such an area spreads `OWN_SWIPES` on its element: a drag handle does.
 
 ### Initials
 

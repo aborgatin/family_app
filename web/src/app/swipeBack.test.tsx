@@ -1,11 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
+import { anna, categoryRow, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
 import { bringToForeground } from '@/test/foreground';
 import { homeChoiceSwitch, pinnedSection } from '@/test/home';
 import { annasFolder, linkRow } from '@/test/links';
-import { documentRow, documentsServer } from '@/test/medical';
+import { documentRow, documentsServer, medicineRow } from '@/test/medical';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
@@ -125,6 +125,9 @@ describe('A swipe right', () => {
     expect(await screen.findByRole('radio', { name: 'Избранные' })).toBeChecked();
   });
 });
+
+/** «Удалить» of the row that is swiped open, if there is one. */
+const deleteButton = () => screen.queryByRole('button', { name: 'Удалить' });
 
 /** Settings, whose back button leads Home. */
 async function openSettings() {
@@ -356,21 +359,100 @@ describe('What is under the finger of a swipe', () => {
     expect(app.location()).toBe('/lists');
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
+});
 
-  it('is a row with «Удалить», which keeps its sideways swipes for itself', async () => {
-    syncServer.seed('item', [itemRow(1, groceries.id, 'Молоко')]);
-    const app = renderApp(`/lists/${groceries.id}`);
+describe('A row with «Удалить»', () => {
+  const LIST = `/lists/${groceries.id}`;
 
-    const finger = touch(
-      await screen.findByRole('textbox', { name: 'Товар «Молоко»' }),
-      [100, 300],
-    );
-    finger.move(250, 300);
+  beforeEach(() => {
+    syncServer.seed('list', [groceries]);
+    syncServer.seed('item', [itemRow(1, groceries.id, 'Молоко'), itemRow(2, groceries.id, 'Хлеб')]);
+  });
+  const findItem = (name: string) => screen.findByRole('textbox', { name: `Товар «${name}»` });
+
+  it('goes back on a swipe right, and is neither opened nor edited', async () => {
+    const app = renderApp(LIST);
+    const milk = await findItem('Молоко');
+
+    const finger = touch(milk, [100, 300]).move(160, 300).wait(1_000);
+    expect(backIndicator()).toBe('grey');
+    expect(deleteButton()).not.toBeInTheDocument();
+    finger.move(180, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.lift();
+    fireEvent.click(milk);
+
+    await findTitle('Списки');
+    expect(app.location()).toBe('/lists');
+  });
+
+  it.each<[string, () => Element | Promise<Element>]>([
+    ['on that row', () => findItem('Молоко')],
+    ['on another row', () => findItem('Хлеб')],
+    ['beside the rows', () => findTitle('Продукты')],
+  ])('while open is only closed by a swipe right %s; the next one goes back', async (_, start) => {
+    const app = renderApp(LIST);
+    swipe(await findItem('Молоко'), { by: [-150, 0] });
+    expect(deleteButton()).toBeInTheDocument();
+    const target = await start();
+
+    const finger = touch(target, [100, 300]).move(110, 300).move(250, 300);
+    expect(backIndicator()).toBe('none');
+    finger.lift();
+    expect(deleteButton()).not.toBeInTheDocument();
+    await pass(100);
+    expect(app.location()).toBe(LIST);
+
+    swipe(target);
+    await findTitle('Списки');
+  });
+
+  it('takes a touch that sets out to the left: turning right then never goes back', async () => {
+    const app = renderApp(LIST);
+
+    const finger = touch(await findItem('Молоко'), [200, 300]).move(190, 300);
+    expect(deleteButton()).toBeInTheDocument();
+    finger.move(390, 300);
     expect(backIndicator()).toBe('none');
     finger.lift();
 
     await pass(100);
-    expect(app.location()).toBe(`/lists/${groceries.id}`);
+    expect(app.location()).toBe(LIST);
+    expect(deleteButton()).not.toBeInTheDocument();
+  });
+
+  it('stays closed under a finger that only trembles left before it goes back', async () => {
+    renderApp(LIST);
+
+    const finger = touch(await findItem('Молоко'), [200, 300]).move(191, 300);
+    expect(deleteButton()).not.toBeInTheDocument();
+    finger.move(350, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.lift();
+
+    await findTitle('Списки');
+  });
+
+  it.each([
+    ['a Category', `${LIST}/categories`, 'Еда'],
+    ['a Medicine', '/settings/medicines', 'Нурофен'],
+  ])('is the same on the row of %s', async (_, path, name) => {
+    syncServer.seed('category', [categoryRow(1, groceries.id, 'Еда', 0)]);
+    syncServer.seed('medicine', [medicineRow('Нурофен')]);
+    const app = renderApp(path);
+    const row = await screen.findByDisplayValue(name);
+
+    swipe(row, { by: [-150, 0] });
+    expect(deleteButton()).toBeInTheDocument();
+    swipe(row);
+    expect(deleteButton()).not.toBeInTheDocument();
+    await pass(100);
+    expect(app.location()).toBe(path);
+
+    swipe(row);
+    await waitFor(() => {
+      expect(app.location()).not.toBe(path);
+    });
   });
 });
 

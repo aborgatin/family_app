@@ -36,8 +36,16 @@ export function swipeFrom(event: PointerEvent): SidewaysSwipe | undefined {
 export function swipeMoved(swipe: SidewaysSwipe, event: PointerEvent): SidewaysSwipe | undefined {
   const moved = { ...swipe, x: event.clientX, y: event.clientY };
   if (moved.recognised) return moved;
-  if (Math.hypot(moved.x - moved.startX, moved.y - moved.startY) < SWIPE.direction) return moved;
+  if (!hasSetOut(moved.x - moved.startX, moved.y - moved.startY)) return moved;
   return goesRight(moved) ? { ...moved, recognised: true } : undefined;
+}
+
+/**
+ * Whether a finger that moved this far (px) has set out, and its direction is decided. A row with
+ * «Удалить» asks too, so that it and `SwipeBack` never both take the same touch.
+ */
+export function hasSetOut(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) >= SWIPE.direction;
 }
 
 /** Whether lifting the finger now goes back. */

@@ -9,8 +9,8 @@ import { Page } from './Page';
 import { OWN_SWIPES } from './swipeAreas';
 import { SwipeToDelete } from './SwipeToDelete';
 
-// An area with sideways swipes of its own (`OWN_SWIPES`), which so far only rows and
-// drag handles have. Swiping back itself is tested on the app's screens (app/swipeBack.test.tsx).
+// An area with sideways swipes of its own (`OWN_SWIPES`), which so far only drag
+// handles have. Swiping back itself is tested on the app's screens (app/swipeBack.test.tsx).
 
 beforeEach(() => {
   fakeTime();

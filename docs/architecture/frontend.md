@@ -2382,8 +2382,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - A swipe's own rules (which touches go back, the circle, what is off) are tested in jsdom, with
   `swipe` and `touch` and a fake clock (`app/swipeBack.test.tsx`). What jsdom can't show, the
   browser taking the touch over to scroll or to zoom, needs a real finger in Chrome:
-  `holdSwipeBack`, `swipeBackTo`, `scrollWithFinger` and `rowActions` in the screenshots'
-  `helpers.mjs`, and an iPhone.
+  `holdSwipeBack`, `swipeBackTo`, `scrollWithFinger`, `closeRowWithFinger` and `rowActions` in the
+  screenshots' `helpers.mjs`, and an iPhone.
 
 ## Screenshots
 
