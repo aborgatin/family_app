@@ -1420,6 +1420,17 @@ export default {
         holdTabSwipe("TODO", "role=link[name=/Гипермаркет/]", 150),
       ],
     },
+    // Half the way: the circle is half full.
+    {
+      name: "lists-swipe-back-half",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 45, "waiting"),
+      ],
+    },
     // «Отладка свайпов» on: the panel with the numbers of a swipe back that is held.
     {
       name: "lists-swipe-debug",

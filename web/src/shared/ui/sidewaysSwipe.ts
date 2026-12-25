@@ -96,6 +96,15 @@ export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;
 }
 
+/**
+ * How full the circle is, 0 to 1: it fills on the way to `far`, and empties on the way back to being
+ * called off.
+ */
+export function fillOf(swipe: SidewaysSwipe): number {
+  const left = untilTurn(swipe) / SWIPE.far;
+  return swipe.far ? left : 1 - left;
+}
+
 /** Whether lifting the finger now goes back, or to another tab. */
 export function isFarEnough(swipe: SidewaysSwipe): boolean {
   return swipe.far || isFlick(swipe);

@@ -3,6 +3,7 @@ import { shownBackLink } from './BackLink';
 import { Icon } from './Icon';
 import { hasTabs, lightTab, tabBeside } from './SegmentedControl';
 import {
+  fillOf,
   flickTimeLeft,
   isFarEnough,
   isSteep,
@@ -19,6 +20,15 @@ import { returnTab, slideTab, turnTab } from './tabSlide';
 /** The click a browser may make of a swipe comes within this time (ms) of lifting the finger. */
 const CLICK_MS = 500;
 
+interface Circle {
+  /** The height of its middle (px). */
+  y: number;
+  /** How much of it is `accent`, 0 to 1. */
+  fill: number;
+  /** Letting go goes back. */
+  ready: boolean;
+}
+
 interface Swipe extends SidewaysSwipe {
   /** Whether it goes back, not to a tab: settled as it sets out, whatever changes later. */
   goesBack?: boolean;
@@ -27,13 +37,13 @@ interface Swipe extends SidewaysSwipe {
 /**
  * Swiping back (`AppShell` has it once, for every screen): on a touch screen a swipe to the right
  * that starts anywhere presses the back button of the screen on show (`BackLink`). Meanwhile a circle
- * with «‹» at the left edge, at the height where the finger went down, is grey, and `accent` once
- * letting go goes back. A screen without a back button has neither. On a screen with tabs (`SegmentedControl`
+ * with «‹» at the left edge, at the height where the finger went down, fills with
+ * `accent` as the finger goes, and is larger once letting go goes back. A screen without a back button has neither. On a screen with tabs (`SegmentedControl`
  * `tabs`) a swipe to either side moves one tab instead: the content follows the finger, and the tab
  * lights up once letting go turns to it; only a swipe to the right on the first one goes back.
  */
 export function SwipeBack() {
-  const [circle, setCircle] = useState<{ y: number; ready: boolean }>();
+  const [circle, setCircle] = useState<Circle>();
 
   useEffect(() => {
     let swipe: Swipe | undefined;
@@ -57,7 +67,7 @@ export function SwipeBack() {
       }
       swipe.goesBack ??= swipe.direction === 'right' && tabBeside('left') === undefined;
       const ready = isFarEnough(swipe);
-      setCircle(swipe.goesBack ? { y: swipe.startY, ready } : undefined);
+      setCircle(swipe.goesBack ? { y: swipe.startY, fill: fillOf(swipe), ready } : undefined);
       if (!swipe.goesBack) {
         const tab = tabTowards(swipe.direction);
         lightTab(ready ? tab : undefined);
@@ -210,20 +220,31 @@ function press(control: HTMLElement | null | undefined) {
 }
 
 /** The circle of a swipe back: over the screen, which doesn't move. */
-function BackIndicator({ y, ready }: { y: number; ready: boolean }) {
+function BackIndicator({ y, fill, ready }: Circle) {
+  const layer = 'flex size-11 items-center justify-center';
   return (
     <div
       aria-hidden="true"
       data-swipe-back={ready ? 'ready' : 'waiting'}
       className={
-        'pointer-events-none fixed left-[max(0.5rem,env(safe-area-inset-left))] z-30 flex size-11 ' +
-        '-translate-y-1/2 items-center justify-center rounded-full shadow-lg transition-colors ' +
-        'duration-150 ' +
-        (ready ? 'bg-accent text-on-accent' : 'bg-fill text-secondary-label')
+        'pointer-events-none fixed left-[max(0.5rem,env(safe-area-inset-left))] z-30 size-11 ' +
+        '-translate-y-1/2 overflow-hidden rounded-full bg-fill text-secondary-label shadow-lg ' +
+        `transition-transform duration-150 ${ready ? 'scale-125' : ''}`
       }
       style={{ top: y }}
     >
-      <Icon name="back" />
+      <div className={layer}>
+        <Icon name="back" />
+      </div>
+      <div
+        data-swipe-fill=""
+        className="absolute inset-y-0 left-0 overflow-hidden bg-accent text-on-accent"
+        style={{ width: `${String(fill * 100)}%` }}
+      >
+        <div className={layer}>
+          <Icon name="back" />
+        </div>
+      </div>
     </div>
   );
 }

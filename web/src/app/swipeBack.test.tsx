@@ -279,6 +279,27 @@ describe('The circle at the left edge', () => {
     finger.lift();
   });
 
+  it('fills as the finger goes, and empties as it comes back', async () => {
+    const { title } = await openSettings();
+    const fill = () => document.querySelector<HTMLElement>('[data-swipe-fill]')?.style.width;
+
+    const finger = touch(title, [100, 300]).move(120, 300).wait(1_000);
+    expect(fill()).toBe('25%');
+    finger.move(160, 300);
+    expect(fill()).toBe('75%');
+    finger.move(180, 300);
+    expect(fill()).toBe('100%');
+    finger.move(340, 300);
+    expect(fill()).toBe('100%');
+    finger.move(300, 300);
+    expect(fill()).toBe('50%');
+    finger.move(260, 300);
+    expect(fill()).toBe('0%');
+    finger.move(280, 300);
+    expect(fill()).toBe('25%');
+    finger.lift();
+  });
+
   it('stays at the height where the finger went down, and not read by screen readers', async () => {
     const { title } = await openSettings();
 

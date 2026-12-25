@@ -938,9 +938,11 @@ meanwhile. The rules below are the same for both.
 
 **The back indicator** is a 44px circle with the back chevron, 8px from the left edge, at the
 height where the finger went down (it doesn't move up or down with it), over the screen, with a
-shadow; it moves nothing. `fill` with a `secondary-label` chevron while letting go does nothing,
-`accent` with an `on-accent` one once it goes back, grey again when the finger comes back far
-enough. It is hidden from screen readers: for them, and for a keyboard, there is the button.
+shadow; it moves nothing. `fill` with a `secondary-label` chevron, it fills from the left with
+`accent` and an `on-accent` chevron as the finger goes: full at 80px, when it also grows by a
+quarter, the sign that letting go goes back. On the way back it empties; 80px from the furthest
+point it is empty and small again: called off. It is hidden from screen readers: for them, and for a
+keyboard, there is the button.
 
 **What counts as one** is decided as the finger is lifted; in the code these
 numbers are in `sidewaysSwipe.ts` only:
