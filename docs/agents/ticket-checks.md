@@ -9,6 +9,9 @@ How to run things, so the worktree guard lets every call through:
   22: `../scripts/with-toolchain.sh ./gradlew test --tests '*ItemSyncTest'` from `backend/`,
   `../scripts/with-toolchain.sh npx vitest run src/features/lists` from `web/`.
 - Create and edit files with Write/Edit.
+- Keep logs, screenshots and throwaway scripts in a folder of your own, `<scratchpad>/<your
+  branch>/`: all agents of a session share the scratchpad, and a `gate.log` or `shots/` at its top
+  is another's next.
 - Run each git command as its own call, with literal arguments (a message, a path, a SHA), from the
   worktree root.
 
@@ -18,14 +21,21 @@ How to run things, so the worktree guard lets every call through:
 - **Every new or changed web test file passes `scripts/repeat-test.sh <file>`** (10 runs): a race
   shows up here, not at the merger. It ends with the names of the failed tests and the file that
   keeps their output.
-- **`scripts/check.sh --changed` is green** on the branch after merging the integration branch tip
-  (it skips the web, backend or update-flow steps when the branch touches nothing they read, as CI
-  does). Its heavy steps wait while another worktree's check runs ("waiting for its turn"): it isn't
-  stuck.
+- **One full check per ticket, the last one.** A ticket that goes to an integration branch gets it
+  in the merge gate: its implementer, after merging the integration tip, has
+  `scripts/quick-check.sh` green and the tests of what the diff touches: the web feature folders and
+  shared pieces (`npx vitest run <folder> …`), the backend packages, and with backend code the rules
+  of the whole backend (`--tests` for `*ModularityTest`, `*ModulePublicApiTest`, `*ClockTest`,
+  `*ObjectMapperTest`, `*WebOnlyBeansTest`, `*GlossaryNamesTest`, `*RussianCopyTest`). Work with no
+  merge gate after it (`/implement`) ends with `scripts/check.sh --changed` green on the branch
+  after merging `origin/main` (it skips the web, backend or update-flow steps when the branch
+  touches nothing they read, as CI does). Heavy steps wait their turn in a line of this computer's
+  checks ("waiting for its turn", with how many are ahead): it isn't stuck.
 - **Long commands run in the background from the start**: `scripts/check.sh` and
   `scripts/merge-gate.sh`, with the Bash tool's `run_in_background` and the output sent to a file
-  outside the worktree (`scripts/check.sh --changed >"<file>" 2>&1`). Then end your turn: the
-  notification that the command ended resumes you, and you read the file. One run at a time.
+  outside the worktree, in your own folder (`scripts/check.sh --changed >"<file>" 2>&1`). Then end
+  your turn: the notification that the command ended resumes you, and you read the file. One run at
+  a time.
 - **Time limits.** Usual times, measured on this Mac: `scripts/quick-check.sh` 30 s,
   `scripts/update-flow-test.sh` 30 s, `scripts/backup-restore-test.sh` 1.5 min, `scripts/check.sh
   --stack` (everything) about 10 min after its turn, plus however long it waits in the queue (17.5
@@ -50,6 +60,7 @@ How to run things, so the worktree guard lets every call through:
   `--only` names those whose screen changed while their steps didn't. Add a route to
   `scripts/screenshot/screens.mjs` for each new screen or state. Shoot only those routes: a full run
   (every route) takes tens of minutes, while a few routes take a minute or two. Look at the phone
-  width yourself before reporting. Steps use real Playwright clicks, taps and keys
-  (`scripts/check-screens.sh`; its header lists the faked interactions it rejects): a step that
-  works only with a faked interaction is a bug in the screen, to fix in the ticket or report.
+  width yourself before reporting: `<dir>/sheets/` has up to 8 screens in one image. Steps use real
+  Playwright clicks, taps and keys (`scripts/check-screens.sh`; its header lists the faked
+  interactions it rejects): a step that works only with a faked interaction is a bug in the screen,
+  to fix in the ticket or report.

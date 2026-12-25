@@ -2,6 +2,7 @@
 // (dates.mjs), the gallery page (gallery.mjs), the layout check (layout.mjs), the routes `--changed`
 // picks (changed.mjs) and a container's published port (docker.mjs). Run by
 // scripts/screenshot-test.sh.
+import { planSheets, sheetHtml } from './sheets.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, zonedInstant } from './dates.mjs';
@@ -169,4 +170,24 @@ test('publishedPort asks again while Docker has no port yet', async () => {
   const answers = ['', '127.0.0.1:0\n', '127.0.0.1:60695\n[::1]:60696\n'];
   assert.equal(await publishedPort(async () => answers.shift(), { pauseMs: 1 }), 60695);
   await assert.rejects(publishedPort(async () => '127.0.0.1:0', { tries: 2, pauseMs: 1 }), /no published port/);
+});
+
+test('sheets: each variant by itself, 8 phone shots or 6 desktop ones on one', () => {
+  const shot = (variant) => (_, i) => ({ route: `r${i}`, variant, preview: `/p/r${i}--${variant}.png` });
+  const results = [
+    ...Array.from({ length: 9 }, shot('mobile-dark')),
+    ...Array.from({ length: 6 }, shot('desktop-light')),
+    { route: 'failed', variant: 'mobile-dark' },
+  ];
+  assert.deepEqual(
+    planSheets(results).map(({ name, shots }) => [name, shots.length]),
+    [['mobile-dark-1.png', 8], ['mobile-dark-2.png', 1], ['desktop-light-1.png', 6]],
+  );
+});
+
+test('sheets: a shot stands under its route, marked when a step failed', () => {
+  const [sheet] = planSheets([{ route: 'home', variant: 'mobile-light', preview: '/p/home.png', errors: ['step'] }]);
+  const html = sheetHtml(sheet, (file) => `src:${file}`);
+  assert.match(html, /<figcaption>home ⚠/);
+  assert.match(html, /src="src:\/p\/home\.png"/);
 });

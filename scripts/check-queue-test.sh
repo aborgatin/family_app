@@ -30,14 +30,14 @@ set -euo pipefail
 source "$1"
 trap leave_check_queue EXIT
 trap 'exit 130' INT TERM
-enter_check_queue "/worktrees/$2"
+enter_check_queue "/worktrees/$2" ${4:-}
 touch "$3/$2.in"
 until [[ -e "$3/$2.go" ]]; do sleep 0.1; done
 SH
 
-# start <name> <queue folder>: runs the stand-in in the background; its pid is in $pid.
+# start <name> <queue folder> [merge]: runs the stand-in in the background; its pid is in $pid.
 start() {
-  CHECK_QUEUE_DIR="$2" bash "$tmp/check.sh" "$lib" "$1" "$tmp" >"$tmp/$1.out" 2>&1 &
+  CHECK_QUEUE_DIR="$2" bash "$tmp/check.sh" "$lib" "$1" "$tmp" ${3:-} >"$tmp/$1.out" 2>&1 &
   pid=$!
   holders+=("$pid")
 }
@@ -115,6 +115,41 @@ within 10 grep -q "waiting for its turn" "$tmp/g.out" && [[ ! -e "$tmp/g.in" ]] 
   ok "and the third waits" || fail "and the third waits"
 touch "$tmp/e.go" "$tmp/f.go" "$tmp/g.go"
 within 10 test -e "$tmp/g.in" || fail "the third starts at last"
+
+unset CHECK_MAX_RUNS
+
+# The line: k runs; l, then m wait; n, a merge, comes last. (A place counts whole seconds.)
+start k "$tmp/q6"
+within 10 test -e "$tmp/k.in"
+for name in l m n; do
+  start "$name" "$tmp/q6" "$([[ "$name" != n ]] || echo merge)"
+  within 10 grep -q "waiting for its turn" "$tmp/$name.out"
+  sleep 1.1
+done
+grep -q "1 ahead in the line" "$tmp/m.out" && ok "a waiting check says how many are ahead" ||
+  fail "a waiting check says how many are ahead: $(cat "$tmp/m.out")"
+touch "$tmp/k.go"
+within 10 test -e "$tmp/n.in" && [[ ! -e "$tmp/l.in" && ! -e "$tmp/m.in" ]] &&
+  ok "a merge goes before the checks that wait" || fail "a merge goes before the checks that wait"
+touch "$tmp/n.go"
+within 10 test -e "$tmp/l.in" && [[ ! -e "$tmp/m.in" ]] &&
+  ok "then the check that came first" || fail "then the check that came first"
+# o and p wait behind m; o is killed in the line, m stopped by a signal it handles.
+start o "$tmp/q6"
+o=$pid
+within 10 grep -q "waiting for its turn" "$tmp/o.out"
+sleep 1.1
+start p "$tmp/q6"
+within 10 grep -q "2 ahead in the line" "$tmp/p.out" || fail "p waits behind two"
+kill -9 "$o"
+wait "$o" 2>/dev/null || true
+kill "$(readlink "$tmp"/q6/wait-1-* | sed -n 's/|.*\/m|.*//p')"
+touch "$tmp/l.go"
+within 10 test -e "$tmp/p.in" && [[ ! -e "$tmp/m.in" ]] && ok "those who left the line hold up nobody" ||
+  fail "those who left the line hold up nobody"
+touch "$tmp/p.go"
+[[ -z "$(ls "$tmp/q6" | grep wait- || true)" ]] && ok "and leave no place behind" ||
+  fail "and leave no place behind: $(ls "$tmp/q6")"
 
 if ((failures > 0)); then
   echo "check-queue-test: $failures failed" >&2

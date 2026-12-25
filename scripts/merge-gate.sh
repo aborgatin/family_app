@@ -4,8 +4,8 @@
 #   scripts/merge-gate.sh <integration branch>   # its name on origin, e.g. ab-links
 #
 # Run it in the merger's worktree with everything committed. It waits for its turn in the queue of
-# full checks (scripts/lib/check-queue.sh) and holds it to the end, so no other merge moves the
-# branch while this one is checked:
+# full checks (scripts/lib/check-queue.sh), ahead of the plain checks that wait, and holds it to the
+# end, so no other merge moves the branch while this one is checked:
 #   1. fetches, and merges the integration branch's tip into HEAD;
 #   2. scripts/check-migrations.sh against that tip (check.sh compares only with main);
 #   3. scripts/check.sh --changed, under this turn;
@@ -51,7 +51,7 @@ trap 'exit 130' INT TERM
 # check.sh in the same worktree would wait for each other.
 enter_worktree_lock "$root" scripts/merge-gate.sh
 # Always the first turn, however many checks may run together: two gates never do.
-CHECK_MAX_RUNS=1 enter_check_queue "$root"
+CHECK_MAX_RUNS=1 enter_check_queue "$root" merge
 require_clean # the wait may have been long
 
 echo "=== merge origin/$branch"

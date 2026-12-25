@@ -120,7 +120,7 @@ class McpServerTest {
             "To move links out of a todo list, show the Member the plan first, then add_links, and"
                 + " mark the items done only if the Member asks.")
         .contains(
-            "Before writing more than a few Recipes, run create_recipe with dryRun",
+            "Before writing more than a few medical records or Recipes, run each with dryRun",
             "Documents and Recipes' covers upload in two steps",
             "so they need a shell with network access to this app's domain")
         .contains("«Занятия» (Courses)", "if two match, ask")

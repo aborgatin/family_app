@@ -18,9 +18,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The server's copy of the counting rule and of «Due a Payment» (spec #330, ADR-0017) against the
- * web's own case file, so both sides give the same count, Lessons and due answer. What a case
- * leaves out is said in the file's {@code _about}. A field of a Course that the server doesn't know
- * fails the case instead of being passed over.
+ * web's own case files, the examples and the random Courses, so both sides give the same count,
+ * Lessons and due answer. What a case leaves out is said in the file's {@code _about}. A field of a
+ * Course that the server doesn't know fails the case instead of being passed over.
  */
 class LessonsRuleCasesTest {
 
@@ -35,7 +35,8 @@ class LessonsRuleCasesTest {
       json.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_DEFAULT);
 
   static Stream<Arguments> cases() {
-    return RuleCases.of("lessons/cases/courseLessons.json", "cases");
+    return Stream.of("courseLessons.json", "courseLessonsRandom.json")
+        .flatMap(file -> RuleCases.of("lessons/cases/" + file, "cases"));
   }
 
   @ParameterizedTest(name = "{0}")

@@ -37,8 +37,8 @@
 # test` there fails at once, naming it.
 #
 # One check's heavy steps at a time on this computer: from the web steps on, check.sh waits for its
-# turn (scripts/lib/check-queue.sh), saying every minute which worktree it waits for; the guards run
-# at once. CHECK_MAX_RUNS=2 lets two run together. Only full checks queue, not a `gradlew test`.
+# turn (scripts/lib/check-queue.sh: first come first served, merges before checks), saying every
+# minute which worktree it waits for; the guards run at once. CHECK_MAX_RUNS=2 lets two run together. Only full checks queue, not a `gradlew test`.
 # Started by scripts/merge-gate.sh, it runs under the lock and the turn the gate holds.
 #
 # A time limit: CHECK_TIME_LIMIT minutes (default 20) from its turn in the queue (from its start for
