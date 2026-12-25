@@ -1,3 +1,4 @@
+import type { ParseKeys, TFunction } from 'i18next';
 import { isLink } from '@/shared/links';
 import { isTooLong } from '@/shared/text';
 import type { LinkSourceKind } from '@/shared/ui';
@@ -27,7 +28,10 @@ export function addressProblem(
   return isTooLong(address, MAX_ADDRESS) ? 'too_long' : undefined;
 }
 
-/** The sites with an icon of their own, by the end of their host. */
+/**
+ * The sites with an icon of their own, by the end of their host (`sourceName`). None of them is
+ * offered «Сохранить текст» (`mayHaveArticle`).
+ */
 const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'instagram.com', kind: 'instagram' },
   { host: 'instagr.am', kind: 'instagram' },
@@ -35,16 +39,17 @@ const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'youtu.be', kind: 'youtube' },
   { host: 't.me', kind: 'telegram' },
   { host: 'telegram.me', kind: 'telegram' },
-  { host: 'telegram.org', kind: 'telegram' },
+  { host: 'threads.com', kind: 'threads' },
+  { host: 'threads.net', kind: 'threads' },
 ];
 
 /**
- * Where a Link leads: which icon it has, and the site's name, its host without «www.»; no name for
+ * Where a Link leads: which icon it has, and the site's host, without «www.»; no host for
  * a video saved from the phone, which has no address.
  */
 export interface LinkSource {
   kind: LinkSourceKind;
-  name: string | null;
+  host: string | null;
 }
 
 /**
@@ -52,13 +57,35 @@ export interface LinkSource {
  * «пример.рф» into «xn--…».
  */
 export function linkSource(address: string | null): LinkSource {
-  if (address === null) return { kind: 'phone', name: null };
+  if (address === null) return { kind: 'phone', host: null };
   const authority = /^https?:\/\/([^/?#]*)/i.exec(address)?.[1] ?? '';
-  const name = authority
+  const host = authority
     .replace(/^.*@/, '')
     .replace(/:\d*$/, '')
     .toLowerCase()
     .replace(/^www\./, '');
-  const site = SITES.find(({ host }) => name === host || name.endsWith(`.${host}`));
-  return { kind: site?.kind ?? 'web', name };
+  const site = SITES.find((known) => host === known.host || host.endsWith(`.${known.host}`));
+  return { kind: site?.kind ?? 'web', host };
+}
+
+/** The sources of Kept pages, which are called by their names. */
+const NAMES: Partial<Record<LinkSourceKind, ParseKeys>> = {
+  instagram: 'links.instagram',
+  telegram: 'links.telegram',
+  threads: 'links.threads',
+};
+
+/**
+ * Whether the page at the address may have an article (#319), as the server tells it: not on the
+ * site of a source, whose posts it keeps, nor on YouTube, whose pages hold videos.
+ */
+export function mayHaveArticle(address: string | null): boolean {
+  return linkSource(address).kind === 'web';
+}
+
+/** What a Link's source is called: its name, else its host. */
+export function sourceName(address: string | null, t: TFunction): string {
+  const { kind, host } = linkSource(address);
+  const name = NAMES[kind];
+  return name ? t(name) : (host ?? t('links.fromPhone'));
 }

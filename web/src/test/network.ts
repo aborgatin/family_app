@@ -6,13 +6,17 @@
  *
  *   network.goOffline();   // no signal: every request fails
  *   network.goOnline();    // the server answers again (the app notices on its next request)
+ *   await network.answered();   // all that was asked has its answer: none comes after goOffline()
  *
  * To fail only the sync API while the rest answers, say so: `syncServer.failSyncOnly()`.
  */
 
+import { waitFor } from '@testing-library/react';
 import { encodeMultipart } from './multipart';
 
 let offline = false;
+/** The requests on their way. */
+let asked = 0;
 
 export const network = {
   get offline(): boolean {
@@ -24,6 +28,15 @@ export const network = {
   goOnline() {
     offline = false;
   },
+  /**
+   * Waits until no request is on its way. An answer says that the server is there, so one to a
+   * question from before `goOffline()` would undo what the screen says without a connection.
+   */
+  async answered() {
+    await waitFor(() => {
+      if (asked > 0) throw new Error(`${String(asked)} requests without an answer`);
+    });
+  },
 };
 
 /**
@@ -32,12 +45,20 @@ export const network = {
  */
 export function installNetwork() {
   const answering = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    if (offline) throw new TypeError('Failed to fetch');
+  const answer: typeof fetch = async (input, init) => {
     if (!(init?.body instanceof FormData)) return answering(input, init);
     const { body, contentType } = await encodeMultipart(init.body);
     const headers = new Headers(init.headers);
     headers.set('Content-Type', contentType);
     return answering(input, { ...init, headers, body });
+  };
+  globalThis.fetch = async (input, init) => {
+    if (offline) throw new TypeError('Failed to fetch');
+    asked++;
+    try {
+      return await answer(input, init);
+    } finally {
+      asked--;
+    }
   };
 }

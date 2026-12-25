@@ -2,7 +2,6 @@ package io.github.aborgatin.familyapp.links;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,13 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class PendingPreviews {
 
-  /** How long after each attempt but the last one that failed the next one is due. */
-  private static final List<Duration> PAUSES = List.of(Duration.ofMinutes(1), Duration.ofHours(1));
-
-  private static final int MAX_ATTEMPTS = PAUSES.size() + 1;
-
   /** For a Link to redo: once its page's tries are over, as many to use what is stored. */
-  private static final int MAX_REDO_ATTEMPTS = 2 * MAX_ATTEMPTS;
+  private static final int MAX_REDO_ATTEMPTS = 2 * PageTries.MAX;
 
   /** A Link's page is to be read, once the transaction that says so has committed. */
   record PreviewWanted() {}
@@ -93,17 +87,16 @@ class PendingPreviews {
         return Optional.empty();
       }
       DueRow row = due.get(0);
-      if (row.deleted() || row.attempts() >= (row.redo() ? MAX_REDO_ATTEMPTS : MAX_ATTEMPTS)) {
+      boolean pageOver = PageTries.isOver(row.attempts());
+      if (row.deleted() || (row.redo() ? row.attempts() >= MAX_REDO_ATTEMPTS : pageOver)) {
         done(row.linkId());
         continue;
       }
-      Duration pause = PAUSES.get(Math.min(row.attempts(), PAUSES.size() - 1));
       jdbc.update(
           "UPDATE pending_link_preview SET attempts = attempts + 1, due_at = ? WHERE link_id = ?",
-          Timestamp.from(now.toInstant().plus(pause)),
+          Timestamp.from(now.toInstant().plus(PageTries.pauseAfter(row.attempts()))),
           row.linkId());
-      return Optional.of(
-          new Pending(row.linkId(), row.address(), row.redo(), row.attempts() >= MAX_ATTEMPTS));
+      return Optional.of(new Pending(row.linkId(), row.address(), row.redo(), pageOver));
     }
   }
 

@@ -76,14 +76,7 @@ class LinkVideosOverHttpTest {
     FreshInstallation.reset(jdbc);
     files.reset();
     anna = new HttpDevice().at(app);
-    anna.send("GET", "/api/auth/session", null);
-    anna.send(
-        "POST",
-        "/api/auth/bootstrap",
-        """
-        {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-         "grammaticalGender":"FEMININE"}
-        """);
+    anna.bootstrapAnna();
     anna.send("GET", "/api/auth/session", null);
     anna.send(
         "POST",
@@ -264,7 +257,7 @@ class LinkVideosOverHttpTest {
   }
 
   private Map<String, String> fields(UUID linkId) {
-    return Map.of("linkId", linkId.toString(), "folderId", folder.toString());
+    return VideoFiles.newLink(linkId, folder);
   }
 
   private HttpDevice boris() throws Exception {

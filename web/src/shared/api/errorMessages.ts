@@ -34,6 +34,7 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'link.picture_not_found': 'errors.linkPictureNotFound',
   'folder.not_found': 'errors.folderNotFound',
   'link.not_found': 'errors.linkNotFound',
+  'link.source_unknown': 'errors.linkSourceUnknown',
   'link.video_not_found': 'errors.linkVideoNotFound',
   'link.video_too_large': 'errors.linkVideoTooLarge',
   'link.video_unsupported': 'errors.linkVideoUnsupported',

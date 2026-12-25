@@ -118,7 +118,7 @@ web/src/
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              files kept on the device (Cache Storage): opened Documents, covers,
+    files/              files kept on the device (Cache Storage): opened Documents, covers, posts' pictures,
                         videos in pieces; the largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
@@ -210,6 +210,7 @@ frame around every screen.
 | `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
 | `/links/folders/:folderId/settings` | `FolderSettingsPage` «Настройки папки» | logged in |
 | `/links/:linkId`         | `LinkPage` (an unknown Link says so) | logged in |
+| `/links/:linkId/read`    | `LinkReadingPage` (an unknown Link, or one without a Kept page, says so) | logged in |
 | `/recipes`               | `RecipesPage` «Рецепты» | logged in |
 | `/recipes/:recipeId`     | `RecipePage` (an unknown Recipe says «Такого рецепта нет») | logged in |
 | `/recipes/:recipeId/edit` | `RecipeEditPage` (as `RecipePage`) | logged in |
@@ -383,21 +384,23 @@ code that touches IndexedDB or the sync API:
   `folderId`, a dependent table of its Folder, #264; version 26 adds `course`, indexed by `childId`,
   a dependent table of its Child, and `course_schedule`, indexed by `courseId`, one of its Course,
   #332; version 27 adds `course_payment`, indexed by `courseId`, one of its Course too, #334;
-  version 28 adds `lesson_change`, the same, #335; version 29 adds `course_break`, the same, #337).
-  A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
-  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
-  it was pulled with (none on a row created here until the pull brings it back). Also there:
-  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
-  the owner copy the app starts from offline). Internal to the folder, except
-  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
-  start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
-  added later is wiped without changes there.
+  version 28 adds `lesson_change`, the same, #335; version 29 adds `course_break`, the same, #337;
+  version 30 adds `kept_page`, indexed by `linkId`, a dependent table of its Link, #308). A row of
+  `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
+  (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
+  with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
+  and `meta` (the stored Version, the owner: the Member whose data it holds, and the owner copy the
+  app starts from offline). Internal to the folder, except `claimLocalStore(memberId)` (below) and
+  `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold start" above). `wipeLocalStore()` clears
+  every table Dexie knows (`localStore.tables`), so a table added later is wiped without changes
+  there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
   `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
 - `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`,
-  `onPulled(listener)` (after each pull; internal to the folder).
+  `onPulled(listener)` (after each pull; internal to the folder). `onServer(request)` is for what
+  only the server can do, a file or an errand: the Outbox first, the request, then a sync.
   `AuthGuard` first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or
   nobody's, wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts
   the engine while the Member is logged in and the server has confirmed the session (keyed on the
@@ -415,8 +418,8 @@ code that touches IndexedDB or the sync API:
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
   the engine and wipes the store: an explicit logout always wipes, owner copy included; then
-  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files, the covers and the Device
-  copies; `onKeptFilesCleared` tells who is still fetching some.
+  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files, the covers, the pictures
+  of Kept pages and the Device copies; `onKeptFilesCleared` tells who is still fetching some.
 - `liveUpdates.ts`: `openLiveUpdates(onNewerVersion)`, opened by `startSync` and closed by
   `stopSync`. One `EventSource` on `/api/sync/events`; a `changed` event whose Version is above
   the stored one calls `requestSync()`, any other causes no pull. When the browser gives up on the
@@ -441,8 +444,12 @@ code that touches IndexedDB or the sync API:
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
   - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
     adds it, until the full pull (the screen «Главный экран», #234);
-  - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
-    unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+  - `useRows(table, ifUnreadable?)`: every local row, live (Dexie `liveQuery`), `undefined` until
+    the first read; unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+    `ifUnreadable` is given when the first read fails, for a screen that can do without these rows
+    (else they stay `undefined`);
+  - `useRowsWith(table, key, value)`: the same, only the rows whose `key`, an index of the table, is
+    `value`: for rows too large to read them all for one (a Link's Kept page, #308);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
@@ -461,8 +468,9 @@ code that touches IndexedDB or the sync API:
     `{table, id, delete: true}`, with `fields` the server asks about it (a schedule version's
     `changedOn`): a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
-    is sent, as the server does the same or sends it again); `deleteRow(table, id)`. Both write the
-    row and the Outbox in one transaction and resolve at once, online or not;
+    is sent, as the server does the same or sends it again); `deleteRow(table, id, {records?})`,
+    whose `records` name another row by its `id` (a Kept page's delete clears its Link's summary,
+    #315). Both write the row and the Outbox in one transaction and resolve at once, online or not;
   - `setMarked(table, marks, fields, value)`: a Member's mark of something (a Pin, a Mute) on or
     off: adds a row unless `marks` has one, or deletes them all;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
@@ -1479,9 +1487,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   opens it (`EventEditing.openDocument`: the Document's screen under the Illness, back to the
   Illness, as its row's 📎 does; the sheet goes with the Illness screen), and its 📎, «Заменить файл»,
   picks a file to replace it. «Готово» saves the event through the Outbox as before, then, with a
-  file, attaches it (`useEventDocuments(person).attach`): `flushOutbox()` first, so the event is on
-  the server, then the upload with `illnessEventId`, taking the event's date and the file's name
-  (`titleOf`) as its title, which the Documents screen edits later like any Document's, and
+  file, attaches it (`useEventDocuments(person).attach`): `onServer`, the Outbox first, so the event
+  is on the server, then the upload with `illnessEventId`, taking the event's date and the file's
+  name (`titleOf`) as its title, which the Documents screen edits later like any Document's, and
   `replaces` the Document the event carried, which the server deletes in the same request. Offline
   (or any failure) the event stays saved and the sheet stays open with «Нужен интернет, чтобы
   прикрепить файл» (or the error); «Готово» again changes the same event (its id is made once when
@@ -2054,15 +2062,15 @@ the cards the Member may see (their own and the Children's); the client still fi
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
 ([Trial Modules](#home-дети-and-the-child-page)).
 
-- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove, addVideo,
-  addWithVideo, askForVideo, downloads, removeVideo}` on the local store and the Outbox, offline too
-  (but the uploads and `askForVideo`); `folders` is `useFolders()` → `{load, create, change, remove,
-  setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own `folder_pin` and
-  `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
-  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
-  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
-  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy replaces
-  them; until then (a row without a `version`) the Link is above the others.
+- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove,
+  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox,
+  offline too (but `addWithVideo`, `askForVideo` and `askForPage`); `folders` is `useFolders()` →
+  `{load, create, change, remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the
+  Member's own `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought
+  the Folders (`useTablePulled`), so a device just updated doesn't say there are none. Folders come
+  pinned first, then by name; Links newest first, each with its `folder`; one whose Folder isn't
+  here is left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
+  replaces them; until then (a row without a `version`) the Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -2070,16 +2078,21 @@ the cards the Member may see (their own and the Children's); the client still fi
   same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
-  Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
+  Telegram, Threads or any site by its host; `sourceName`, the host, but «Instagram», «Telegram» and
+  «Threads» for every host of theirs), `foldersFor` (where a Link may go: the other Member's never
   from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
-  address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
-  without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title
-  or description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
+  address, and the Kept page's author and texts, ignoring case and ё/е; both sides run
+  `shared/cases/linkSearch.json`), `shownTitle` (the Members', else the page's, else «Видео» without
+  an address), `shownDescription` (the Members', else the page's, #281), `change` (a title or
+  description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
   `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
-  text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
-  `EmptyState` offers to make one.
+  text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are
+  read and made keys (`useKeptPageKeys`) once, when a search begins, not at every letter; «Ничего не
+  нашлось» waits for them; if this device can't read them, the search goes by the Links alone. The
+  results follow the field by `useDeferredValue`, so a letter that finds hundreds never holds up the
+  next. With no Folder, an `EmptyState` offers to make one.
 - **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin, on a Shared one
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
@@ -2112,14 +2125,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   When the player fails, `api.checkFile` asks for one byte to tell «нужен интернет» (the player is
   back with the connection) from «Видео недоступно» and from a video this browser can't show (HEVC
   outside Apple's). A row says «· видео».
-  - Uploading (`videosApi.uploadVideo`, `useVideoUpload`): online only, by `api.upload`, the one
-    `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The size and the first
-    bytes are checked before sending. The Outbox goes first (`flushOutbox`), the Link comes with the
-    next pull. «Отменить загрузку», leaving the screen and closing the sheet stop it.
-  - `VideoFields`: «Добавить видео» on a Link without one; with one its size and «Удалить видео», a
-    push of `videoId: null`. A Link without an address (`address: null`, a video from the phone) has
-    «Источник: С телефона» instead of «Открыть», is called «Видео» without a title, and
-    only the Link itself is deleted.
+  - Uploading, only as a new Link (`videosApi.uploadVideo`, `useVideoUpload`): online only, by
+    `api.upload`, the one `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The
+    size and the first bytes are checked before sending. The Outbox goes first (`onServer`), the
+    Link comes with the next pull. Closing the sheet stops it.
+  - `VideoFields`, only on a Link with a video: its size and «Удалить видео», a push of `videoId:
+    null`. A Link without an address (`address: null`, a video from the phone) has «Источник: С
+    телефона» instead of «Открыть», is called «Видео» without a title, and only the Link itself is
+    deleted.
   - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
     real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either
     doesn't work).
@@ -2129,13 +2142,86 @@ the cards the Member may see (their own and the Children's); the client still fi
   the computer at home is next), «Не получилось скачать» with «Попробовать ещё раз», longer than 10
   minutes with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest**
   (still looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
-  «Скачать» is in «⋯» of a Link the server never tried (`canAskForVideo`: saved before, or its video
-  deleted).
+  «Скачать» is in «⋯» (`LinkMenu`, below) of a Link the server never tried (`canAskForVideo`: saved
+  before, or its video deleted).
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
     needs a connection, and the last known state stays.
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
-    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
+    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads; but
+    a Threads Link's stays, as the server gets those videos itself (`canGetVideo`, #314). Its
+    video comes with the post, so «Скачать» asks for it alone only once there is a Kept page
+    whose video was deleted.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
+- **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
+  Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
+  «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост», «пост позже»
+  (it waits for the home downloader, #317) or «пост не скачался», before a video's mark. The text is
+  a row of its own, read only where it is shown or searched: `useKeptPage(linkId)`, over
+  `useRowsWith`, which reads by an index.
+  - `KeptPageSection`, on the Link's screen under the video: the first post's pictures, the author
+    and the first post, by the kit's `CutText` whole up to 8 lines; a longer one, and any thread,
+    with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
+    «Сохраняем пост…», «Пост сохранится позже», or «Не получилось скачать» with «Попробовать ещё
+    раз» (`askForPage`, online only); nothing for a state it doesn't know.
+  - **«⋯»** (#315) is `LinkMenu`, the one place for a Link's entries. «Скачать» gets the video, the
+    post (`canAskForPage`: the server says `pageReadable`, and it was never tried or was deleted),
+    or both; for a Threads Link without a Kept page only the post, which brings its video. With a
+    Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
+    пост…», «Пост сохранится позже» or «Не получилось скачать. Осталась прежняя копия.»
+    (`gettingAgainMessage`); and «Удалить сохранённое», which asks. `removePage` deletes it through
+    the Outbox, so also offline, and clears the Link's summary here at once (the delete's
+    `records`). Getting is online only (`useAskForPage`).
+  - **An article** (#319, `isArticle`) is what a Link has or may have when its site is no source's
+    nor YouTube's (`mayHaveArticle`); a kept one has no posts. «Сохранить текст» in «⋯»
+    (`canAskForArticle`) is there only while the server has the trial on: `articles` of
+    `useAskForPage`, from `GET /api/links/kept-pages`, kept on the device for offline as
+    `useHasDownloader` is (`useServerOffer`). Without it «Скачать заново» and «Попробовать ещё раз»
+    of an article aren't there either; reading, searching and deleting stay. The states have words
+    of their own («Сохраняем текст…»), and a row says «статья», never its pictures.
+    - «Не нашли здесь статью» (`noArticle` of `useAskForPage`) shows only for an answer that came
+      while the Link's screen was open, so it is gone with the next visit.
+    - The Link's screen has the start of its text, without the title and pictures, and always
+      «Читать полностью»; the reading screen has it whole in the kit's `ArticleRow`, without lines
+      between its parts.
+    - Tested by `keptArticles.test.tsx` (`keptArticle`, `keepsArticles` in `@/test/links`) and
+      `shared/ui/ArticleRow.test.tsx`.
+  - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
+    Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
+  - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's
+    `PictureStrip`: over the author on the Link's screen, the first post's only; under each post's
+    text on the reading screen (`TextRow`'s `below`). A video shows its cover and opens the source.
+    A picture opens full screen (#311), in the kit's `PictureViewer`, among the post's pictures
+    without its videos. Which one is open is in the history's state (`useOpenPicture`), a step of
+    its own at the same address, so the browser's back leaves only the picture. When it goes while
+    open, as the post is got again or deleted, `useLeaveGonePicture` (once a screen) steps back.
+    The Link's own video (`linkVideo`, #314), once kept, plays in place of its cover on the reading
+    screen (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here
+    too.
+  - **Pictures on the device** (#311, `postPictures.ts`): `usePostPictures()` → `{pictures, want}`
+    reads a picture from this device, else from the server (`postPictureUrl`), and then keeps it, in
+    a `KeptFiles` of its own, `postPictures` (`family-app-post-pictures`). `want` is called for the
+    picture that shows and those beside it, in a strip near the window (`onNear`), so nothing is
+    fetched ahead for later. Without Cache Storage it shows all the same.
+    - Without a connection or a session, or while the server is being updated (502 to 504), one not
+      here yet says «Фото появится, когда будет интернет». It is tried again when the server is
+      reachable, and after 5 seconds doubling to 5 minutes. Any other failure: «Фото недоступно».
+      Which failures only wait is in `connection.ts`, for Device copies too.
+    - `PostPictureKeeper`, mounted beside every screen in `app/routes.tsx`, drops those no Kept page
+      of the Member names, from `usePulledRows('kept_page')`, so none before a pull has brought
+      them. A Link takes its Kept page along, here too. All go on logout and as another Member logs
+      in, with every other kept file. The pictures of previews are never kept.
+  - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
+    it.
+  - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
+  - Tested by `keptPages.test.tsx`, `keptPageMenu.test.tsx`, `postPictures.test.tsx` and
+    `postVideo.test.tsx` (`keptPage`,
+    `keptPicture`, `asksForPages` in `@/test/links`, `layOutLines` in `@/test/textLines`, and
+    `layOutStrips` in `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx`
+    and `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
+    `link-post-video-cover`. Full screen: `pictureViewer.test.tsx`,
+    `shared/ui/PictureViewer.test.tsx` and, swiped and zoomed in Chrome, the screenshot
+    `link-picture-viewer`. On the device: `devicePictures.test.tsx` (`@/test/postPictures`,
+    `@/test/nearWindow`).
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
   screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.
@@ -2169,7 +2255,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkAddress.test.ts` and
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkSearch.test.tsx`,
+  `links/linkAddress.test.ts` and
   `links/descriptionLine.test.ts`.
 
 ## Recipes
@@ -2254,7 +2341,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `useCoverPicture(coverId)` (`coverPictures.ts`) reads the kept picture into one object URL,
     shared by all screens until no Recipe names the cover. It never asks the network.
   - `CoverSection`, first on the form: «Фото» uploads the chosen photo at once (`setCover`:
-    `flushOutbox()`, the upload, `requestSync()`; online only, S4), «Убрать фото» asks and clears
+    `onServer`, online only, S4), «Убрать фото» asks and clears
     `coverId` through the Outbox, offline too. `COVER_TYPES` names JPEG and PNG only, so an iPhone
     turns a HEIC photo into a JPEG as it is chosen.
 - Tested by `covers.test.tsx` (all of covers), `recipes.test.tsx` (the Module, the tabs, adding,
@@ -2395,7 +2482,7 @@ helper a second test file needs moves here.
 | `renderApp(path, { offline })` (`@/test/renderApp`) | any screen test: mounts the whole app at `path`; render twice for an app restart |
 | `syncServer` (`@/test/syncServer`) | any synced data: `seed` rows, `change` as the other Member, read `row`/`pushes`, `goOffline`, `holdPulls` |
 | `server` (`@/test/server`) | a non-sync endpoint: `server.use(http.get(…))` for that test |
-| `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
+| `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer; `answered()` first, when a late answer would undo what the test shows |
 | `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
 | `reconnect()` (`@/test/syncServer`) | the connection is back after `goOffline()`: the app notices (`online` event) and sends what is waiting |
 | `announceChanges()` (`@/test/syncServer`) | the server announces its latest Version on that connection, as after the other Member's commit: the app pulls |
@@ -2403,6 +2490,7 @@ helper a second test file needs moves here.
 | `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
+| `makeUnreadable(table)` (`@/test/unreadableTable`) | a screen on a device whose store can't read a table: every read of the whole table fails, until `vi.restoreAllMocks()` |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
@@ -2412,11 +2500,18 @@ helper a second test file needs moves here.
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
-| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
+| `menuEntries()`, `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open menu; those of the List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
+| `keptPage(link, author, posts)`, `seedKeptPage(link, author, posts, fields)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); both seeded, with more `fields` of the Link's row; a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
+| `keptArticle(link, author, parts)`, `keepsArticles(articles)` (`@/test/links`) | `keptPage` of an article, each part a `kind`, its text and maybe `media`; the server has the trial of articles on (off in every test without it) |
+| `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
+| `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
+| `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |
+| `postPicturesServer()`, `picturesIn(element)`, `keptPostPictures()` (`@/test/postPictures`) | the pictures of Kept pages for one test, each answered with its id: `requests`, `failWith(status)`, `work()`, `hold()`; the ids of those on show in an element; the ids of those kept on the device |
+| `keepAway()` (`@/test/nearWindow`) | `IntersectionObserver` for jsdom, for which everything is near the window; what is watched from now on is far away, until the returned function is called |
 | `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)`, `breakRow(courseId, firstDay, lastDay?)` (`@/test/lessons`) | Courses, their schedule versions, Payments, changed Lessons and Breaks to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
 | `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
 | `loadingUnder(title)` (`@/test/lessons`) | «Загрузка…» under this title while the pull is held (`syncServer.holdPulls()`) |

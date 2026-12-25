@@ -8,7 +8,10 @@ package io.github.aborgatin.familyapp.links;
 enum VideoState {
   /** A Member asked for it; whether it is a video isn't known yet. */
   CHECKING,
-  /** It is a video, and the downloader is at it, or will be again. */
+  /**
+   * It is a video, and the downloader is at it, or will be again; or the app itself, of a source
+   * whose videos it gets ({@link PostVideos}).
+   */
   DOWNLOADING,
   /** The server's downloader failed, and the one at home hasn't got to it yet (ticket #269). */
   WAITING_FOR_HOME,

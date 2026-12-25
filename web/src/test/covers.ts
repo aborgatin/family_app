@@ -1,7 +1,7 @@
-import { resolveObjectURL } from 'node:buffer';
 import { http, HttpResponse } from 'msw';
 import { fixtureId } from './fixtures';
 import { readMultipart } from './multipart';
+import { holdable, shownPicture } from './pictures';
 import { server } from './server';
 import { syncServer } from './syncServer';
 
@@ -27,7 +27,7 @@ export function coverAddress(id: string): string {
 export function coversServer() {
   const pictures = new Map<string, string>();
   let uploadFailure: { status: number; code: string } | undefined;
-  let held: Promise<void> | undefined;
+  const reads = holdable();
   const record = {
     uploads: [] as { recipeId: string; picture: string }[],
     requests: [] as string[],
@@ -42,16 +42,7 @@ export function coversServer() {
       uploadFailure = { status, code };
     },
     /** Reads wait until the returned function is called. */
-    holdReads(): () => void {
-      let release = () => {};
-      held = new Promise((resolve) => {
-        release = resolve;
-      });
-      return () => {
-        held = undefined;
-        release();
-      };
-    },
+    holdReads: reads.hold,
   };
   server.use(
     http.post('/api/recipes/:recipeId/cover', async ({ request, params }) => {
@@ -79,7 +70,7 @@ export function coversServer() {
     http.get('/api/recipes/covers/:coverId', async ({ params }) => {
       const coverId = String(params.coverId);
       record.requests.push(coverId);
-      await held;
+      await reads.released();
       const picture = pictures.get(coverId);
       return picture === undefined
         ? HttpResponse.json(
@@ -94,7 +85,7 @@ export function coversServer() {
 
 /** The picture on show inside `element`: the cover's, `'default'`, or `'none'` while it is read. */
 export async function pictureIn(element: HTMLElement): Promise<string> {
-  const src = element.querySelector('img')?.src;
-  if (src !== undefined) return (await resolveObjectURL(src)?.text()) ?? 'gone';
+  const picture = element.querySelector('img');
+  if (picture !== null) return shownPicture(picture);
   return element.querySelector('svg[viewBox="0 0 200 200"]') === null ? 'none' : 'default';
 }

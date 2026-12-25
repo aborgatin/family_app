@@ -284,13 +284,16 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return printable(FieldErrors.start(pageTitle, MAX_READ));
   }
 
-  private static String printable(String text) {
+  /**
+   * The text without what one can't have: control characters, and those that turn its direction.
+   */
+  public static String printable(String text) {
     return UNPRINTABLE.matcher(text).replaceAll("");
   }
 
   /** The text cleaned and on one line, whole; {@code null} when nothing of it is left. */
   @Nullable
-  static String line(@Nullable String text) {
+  public static String line(@Nullable String text) {
     String line = text == null ? "" : oneLine(printable(text));
     return line.isEmpty() ? null : line;
   }

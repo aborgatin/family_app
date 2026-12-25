@@ -107,7 +107,7 @@ class HomeDownloaderTest {
     assertThat(home.take()).isNull();
     assertThat(server.take()).isNull();
 
-    ask();
+    TestDownloader.askFor(anna, film);
     assertThat(state()).isEqualTo("CHECKING");
     assertThat(home.take()).isNull();
     server.result(server.takeId(), "FAILED");
@@ -126,7 +126,7 @@ class HomeDownloaderTest {
   @Test
   void aLongOneGoesHomeOnlyOnceAskedFor() throws Exception {
     server.result(server.takeId(), "LONG");
-    ask();
+    TestDownloader.askFor(anna, film);
     server.result(server.takeId(), "FAILED");
 
     assertThat(home.take()).containsEntry("maxSeconds", null);
@@ -139,7 +139,7 @@ class HomeDownloaderTest {
     home.result(home.takeId(), "LONG");
 
     assertThat(state()).isEqualTo("LONG");
-    ask();
+    TestDownloader.askFor(anna, film);
     assertThat(home.take()).isNull();
     assertThat(server.take()).containsEntry("maxSeconds", null);
   }
@@ -148,7 +148,7 @@ class HomeDownloaderTest {
   void askingWhileItWaitsForHomeChangesNothing() throws Exception {
     server.result(server.takeId(), "FAILED");
 
-    ask();
+    TestDownloader.askFor(anna, film);
 
     assertThat(state()).isEqualTo(WAITING);
     assertThat(server.take()).isNull();
@@ -183,7 +183,7 @@ class HomeDownloaderTest {
     assertThat(home.take()).isNull();
     clock.later(Duration.ofSeconds(1));
     assertThat(server.take()).isNull();
-    home.upload(home.takeId(), VideoFiles.H264).andExpect(status().isNoContent());
+    home.bringNext(VideoFiles.H264);
     assertThat(fields().get("videoId")).isNotNull();
   }
 
@@ -247,7 +247,7 @@ class HomeDownloaderTest {
     }
     assertThat(server.take()).isNull();
 
-    home.upload(home.takeId(), VideoFiles.H264).andExpect(status().isNoContent());
+    home.bringNext(VideoFiles.H264);
     assertThat(fields().get("videoId")).isNotNull();
   }
 
@@ -352,11 +352,6 @@ class HomeDownloaderTest {
     home.upload(homes, VideoFiles.H264).andExpect(status().isNoContent());
 
     assertThat(uploaded).isTrue();
-  }
-
-  private void ask() throws Exception {
-    anna.postJson("/api/links/videos/downloads", "{\"linkId\":\"%s\"}".formatted(film))
-        .andExpect(status().isNoContent());
   }
 
   private Map<String, Object> fields() throws Exception {

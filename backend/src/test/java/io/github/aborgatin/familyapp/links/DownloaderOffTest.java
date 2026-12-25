@@ -80,14 +80,7 @@ class DownloaderOffTest {
     UUID cinema = UUID.randomUUID();
     try (var app = HttpDevice.startApp(postgres)) {
       anna.at(app);
-      anna.send("GET", "/api/auth/session", null);
-      anna.send(
-          "POST",
-          "/api/auth/bootstrap",
-          """
-          {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-           "grammaticalGender":"FEMININE"}
-          """);
+      anna.bootstrapAnna();
       push(anna, folder(cinema, "Кино", "SHARED"), saved(cinema, "https://youtu.be/old"));
     }
     try (var app = HttpDevice.startApp(postgres, List.of(key))) {

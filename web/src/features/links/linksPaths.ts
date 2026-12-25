@@ -12,6 +12,9 @@ export const FOLDER_SETTINGS_PATH = '/links/folders/:folderId/settings';
 /** The route of a Link's own screen. */
 export const LINK_PATH = '/links/:linkId';
 
+/** The route of a Link's reading screen: its Kept page whole. */
+export const LINK_READING_PATH = '/links/:linkId/read';
+
 /** The query parameter of `LINKS_PATH` with the search's text. */
 export const SEARCH_PARAM = 'q';
 
@@ -25,6 +28,10 @@ export function folderSettingsPath(folderId: string): string {
 
 export function linkPath(linkId: string): string {
   return generatePath(LINK_PATH, { linkId });
+}
+
+export function linkReadingPath(linkId: string): string {
+  return generatePath(LINK_READING_PATH, { linkId });
 }
 
 /** «Ссылки» showing what `text` finds. */

@@ -10,6 +10,7 @@ import {
   sessionHandler,
   type InviteFixture,
 } from '@/test/fixtures';
+import { menuEntries } from '@/test/listMenu';
 import { openNavMenu, pickFromNavMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -140,10 +141,8 @@ describe('Inviting a new Member from «+»', () => {
     renderApp('/settings/family');
     await openNavMenu(user, 'Добавить');
 
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
-      'Добавить ребёнка',
-      'Пригласить взрослого',
-    ]);
+    await screen.findByRole('menu');
+    expect(menuEntries()).toEqual(['Добавить ребёнка', 'Пригласить взрослого']);
   });
 
   beforeEach(() => {

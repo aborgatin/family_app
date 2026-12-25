@@ -53,6 +53,24 @@ describe('network', () => {
     expect(response.status).toBe(204);
   });
 
+  it('answered() waits for every request on its way', async () => {
+    const release = syncServer.holdPulls();
+    const order: string[] = [];
+    const pull = fetch(new URL('/api/sync/pull?since=0', window.location.origin)).then(() => {
+      order.push('pulled');
+    });
+    const answered = network.answered().then(() => {
+      order.push('answered');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(order).toEqual([]);
+
+    release();
+    await Promise.all([pull, answered]);
+
+    expect(order).toEqual(['pulled', 'answered']);
+  });
+
   it('starts every test online', async () => {
     const response = await fetch(new URL('/api/sync/pull?since=0', window.location.origin));
     expect(response.ok).toBe(true);

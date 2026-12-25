@@ -31,6 +31,7 @@ class JobsCase(unittest.TestCase):
         self.data = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.data)
         self.stop = threading.Event()
+        self.addCleanup(self.stop.set)  # Else a test that failed would never end.
         self.lines: list[str] = []
         handler = logging.Handler()
         handler.emit = lambda record: self.lines.append(record.getMessage())

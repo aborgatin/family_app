@@ -20,11 +20,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * All a downloader can do (spec #235, ticket #268), with its key and nothing else ({@code
- * links.downloader.DownloaderSecurityConfig}): take a job and say what became of it, under the id
- * the job was taken with. {@code 410} says that the job is no longer its: nothing it does counts,
- * so it stops. The program is {@code downloader/} at the repo root; backend.md "links" has the
- * contract.
+ * All a downloader can do about videos (spec #235, ticket #268), and with {@link
+ * DownloaderPagesController} all its key opens ({@code links.downloader.DownloaderSecurityConfig}):
+ * take a job and say what became of it, under the id the job was taken with. {@code 410} says that
+ * the job is no longer its: nothing it does counts, so it stops. The program is {@code downloader/}
+ * at the repo root; backend.md "links" has the contract.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -100,7 +100,7 @@ class DownloaderController {
       @PathVariable UUID jobId,
       @RequestBody Ended ended) {
     if (ended.result() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      throw invalid();
     }
     VideoState state = ended.result().state;
     if (state == null) {
@@ -142,11 +142,15 @@ class DownloaderController {
       }
       throw refused;
     } catch (IOException e) { // The upload broke off: the job goes on.
-      throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      throw invalid();
     }
   }
 
-  private static ApiException gone() {
+  static ApiException gone() {
     return new ApiException(HttpStatus.GONE, "downloader_job.gone");
+  }
+
+  static ApiException invalid() {
+    return new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
   }
 }

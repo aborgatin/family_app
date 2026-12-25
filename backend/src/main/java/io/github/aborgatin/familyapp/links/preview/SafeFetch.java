@@ -1,7 +1,9 @@
 package io.github.aborgatin.familyapp.links.preview;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.IDN;
 import java.net.InetAddress;
 import java.net.Socket;
@@ -12,6 +14,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -47,6 +50,8 @@ import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http.config.RegistryBuilder;
 import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.util.Timeout;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.Nullable;
@@ -67,7 +72,11 @@ class SafeFetch {
 
   private static final int MAX_REDIRECTS = 5;
   private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
-  private static final String AGENT = "Mozilla/5.0 (compatible; FamilyAppLinkPreview/1.0)";
+
+  /** The name the app goes by where only its own will do. */
+  static final String APP = "FamilyAppLinkPreview/1.0";
+
+  private static final String AGENT = "Mozilla/5.0 (compatible; " + APP + ")";
 
   private static final Pattern CHARSET =
       Pattern.compile("(?i);\\s*charset\\s*=\\s*\"?([^\\s;\"]+)");
@@ -126,15 +135,46 @@ class SafeFetch {
    * only its start when not {@code whole}.
    */
   @SuppressWarnings("ArrayRecordComponent") // Handed over once, never compared.
-  record Fetched(URI address, @Nullable String contentType, byte[] body, boolean whole) {}
+  record Fetched(URI address, @Nullable String contentType, byte[] body, boolean whole) {
+
+    /** The body as a page; without a charset in the header jsoup finds the page's own. */
+    Document html() {
+      try {
+        return Jsoup.parse(
+            new ByteArrayInputStream(body), charset(contentType), address.toString());
+      } catch (IOException e) { // From memory.
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
+
+  /**
+   * Asks an address: this server does, or the computer at home in its place ({@link
+   * BroughtAnswers}).
+   */
+  @FunctionalInterface
+  interface Fetcher {
+    /** As {@link SafeFetch#get(URI, String, int, String)}. */
+    Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException;
+  }
 
   /** Not worth asking again: a refused address, or an answer that isn't one. */
-  static final class RefusedException extends IOException {
+  static class RefusedException extends IOException {
 
     private static final long serialVersionUID = 1L;
 
     RefusedException(String message) {
       super(message);
+    }
+  }
+
+  /** The site says that there is nothing at the address. */
+  static final class GoneException extends RefusedException {
+
+    private static final long serialVersionUID = 1L;
+
+    private GoneException(int status) {
+      super("answered " + status);
     }
   }
 
@@ -204,6 +244,7 @@ class SafeFetch {
       }
     }
 
+    /** Its time ends no more. */
     @Override
     public void close() {
       deadline.cancel(false);
@@ -216,19 +257,54 @@ class SafeFetch {
    * it might (no answer in time, a server's failure).
    */
   Fetched get(URI address, String accept, int maxBytes) throws IOException {
+    return get(address, accept, maxBytes, AGENT);
+  }
+
+  /** {@link #get(URI, String, int)}, the app naming itself {@code agent}. */
+  Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException {
+    return answered(address, accept, agent, (attempt, at, entity) -> read(at, entity, maxBytes));
+  }
+
+  /**
+   * Has {@code use} read what the address answers while it arrives, however much and however long
+   * it is; else as {@link #get}. The time limit is for the answer to begin, and then for each wait
+   * for more of it. What {@code use} throws goes through.
+   */
+  void stream(URI address, String accept, String agent, VideoFetch.Use use) throws IOException {
+    answered(
+        address,
+        accept,
+        agent,
+        (attempt, at, entity) -> {
+          attempt.close();
+          if (entity == null) {
+            throw new RefusedException("answered nothing");
+          }
+          use.of(entity.getContent(), entity.getContentLength());
+          return at;
+        });
+  }
+
+  /** What is made of a 200; {@code at}: where the redirects led. */
+  @FunctionalInterface
+  private interface Answered<T> {
+    T of(Attempt attempt, URI at, @Nullable HttpEntity entity) throws IOException;
+  }
+
+  private <T> T answered(URI address, String accept, String agent, Answered<T> use)
+      throws IOException {
     try (Attempt attempt = new Attempt();
         CloseableHttpClient client = client(attempt)) {
       URI next = address;
       for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
         HttpGet request = new HttpGet(next);
-        request.setHeader("Accept", accept);
-        request.setHeader("Accept-Language", "ru,en;q=0.7");
+        headers(accept, agent).forEach(request::setHeader);
         ClassicHttpResponse response = null;
         try {
           response = client.executeOpen(null, request, null);
           Optional<URI> redirect = redirect(next, response);
           if (redirect.isEmpty()) {
-            return read(next, response.getEntity(), maxBytes);
+            return use.of(attempt, next, response.getEntity());
           }
           next = redirect.get();
         } catch (NotPublicException e) {
@@ -243,6 +319,11 @@ class SafeFetch {
       }
       throw new RefusedException("too many redirects");
     }
+  }
+
+  /** All that a site is told of who asks and for what. */
+  static Map<String, String> headers(String accept, String agent) {
+    return Map.of("User-Agent", agent, "Accept", accept, "Accept-Language", "ru,en;q=0.7");
   }
 
   /** Where the answer leads, or empty for a 200; anything else is thrown. */
@@ -260,10 +341,18 @@ class SafeFetch {
       }
       throw new RefusedException("a redirect to nowhere that may be asked");
     }
+    throw failure(status);
+  }
+
+  /** What an answer with this status, neither a 200 nor a redirect, is. */
+  static IOException failure(int status) {
     if (status == 408 || status == 429 || status >= 500) {
-      throw new IOException("answered " + status);
+      return new IOException("answered " + status);
     }
-    throw new RefusedException("answered " + status);
+    if (status == 404 || status == 410) {
+      return new GoneException(status);
+    }
+    return new RefusedException("answered " + status);
   }
 
   private static Fetched read(URI address, @Nullable HttpEntity entity, int maxBytes)
@@ -296,7 +385,6 @@ class SafeFetch {
         .setConnectionManager(connections)
         .setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(limit).build())
         .setConnectionReuseStrategy((request, response, context) -> false)
-        .setUserAgent(AGENT)
         .disableRedirectHandling()
         .disableAutomaticRetries()
         .disableContentCompression()

@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { GroupedSection, ListRow } from '@/shared/ui';
-import { downloadState, type useAskForVideo } from './useDownloads';
+import { failureMessage } from './useAsking';
+import { downloadState, type AskingForVideo } from './useDownloads';
 import type { Link } from './useLinks';
 
 interface VideoDownloadProps {
   link: Link;
-  asking: ReturnType<typeof useAskForVideo>;
+  asking: AskingForVideo;
 }
 
 /**
@@ -21,9 +22,7 @@ export function VideoDownload({ link, asking }: VideoDownloadProps) {
   if (shown === undefined && !looking && failure === undefined) return null;
 
   return (
-    <GroupedSection
-      messages={[failure !== undefined && { text: t(failure.key, failure.values), tone: 'error' }]}
-    >
+    <GroupedSection messages={[failureMessage(failure, t)]}>
       {looking && <ListRow title={t('links.video.looking')} />}
       {shown !== undefined && <ListRow title={t(shown.title)} />}
       {shown !== undefined && 'action' in shown && (

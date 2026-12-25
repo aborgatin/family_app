@@ -1,7 +1,8 @@
-"""Runs yt-dlp and ffprobe, and stops them when the job is over, too large or too slow."""
+"""Runs yt-dlp, ffprobe and `fetching`, and stops them when the job is over, too large or too slow."""
 
 import os
 import re
+import shutil
 import signal
 import subprocess
 import time
@@ -76,6 +77,27 @@ def run(
     if process.returncode != 0:
         raise Failed(said)
     return Said(output.read_bytes(), said)
+
+
+def fresh(folder: Path) -> None:
+    """The folder a program is to run in, empty and for this user only."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, mode=0o700)
+
+
+def environment(folder: Path, *modules: Path) -> dict[str, str]:
+    """For a program run in the folder: nothing of this process's own, which has the key.
+
+    `modules`: where it looks for Python's modules before this program's own.
+    """
+    paths = [*modules, Path(__file__).parent.parent]
+    return {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "PYTHONPATH": os.pathsep.join(map(str, paths)),
+        "HOME": str(folder),
+        "TMPDIR": str(folder),
+        "LANG": "C.UTF-8",
+    }
 
 
 # The site gave no answer, or not all of it. In the words of Python on Linux and macOS.
