@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type HTMLAttributes,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type Ref,
@@ -53,7 +54,7 @@ export function SwipeToDelete({
   const [dragging, setDragging] = useState(false);
   const drag = useRef<Drag | null>(null);
   /** What the last swipe started on, the row's content or «Удалить»: a click there may be its end. */
-  const swiped = useRef<EventTarget | null>(null);
+  const swipeStartedOn = useRef<EventTarget | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   // Turning it off (edit mode) closes it.
   const [wasDisabled, setWasDisabled] = useState(disabled);
@@ -87,7 +88,7 @@ export function SwipeToDelete({
       from: offset,
       taken: false,
     };
-    swiped.current = null;
+    swipeStartedOn.current = null;
   }
 
   function move(event: PointerEvent<HTMLElement>) {
@@ -106,7 +107,7 @@ export function SwipeToDelete({
       event.currentTarget.setPointerCapture(event.pointerId);
       setDragging(true);
     }
-    swiped.current = event.currentTarget;
+    swipeStartedOn.current = event.currentTarget;
     setOffset(Math.min(0, Math.max(-REVEAL, current.from + dx)));
   }
 
@@ -117,8 +118,15 @@ export function SwipeToDelete({
     setOffset((now) => (now < -REVEAL / 2 ? -REVEAL : 0));
   }
 
+  /** Whether this click is the end of the last swipe, not a tap; only the first one is. */
+  function endsSwipe(event: MouseEvent<HTMLElement>): boolean {
+    if (swipeStartedOn.current !== event.currentTarget) return false;
+    swipeStartedOn.current = null;
+    return true;
+  }
+
   /** On the row's content and on «Удалить»: a swipe may start on either. */
-  const finger = {
+  const swipeHandlers = {
     onPointerDown: down,
     onPointerMove: move,
     onPointerUp: up,
@@ -140,12 +148,10 @@ export function SwipeToDelete({
       {(open || dragging) && (
         <button
           type="button"
-          {...finger}
+          {...swipeHandlers}
           onClick={(event) => {
-            if (swiped.current === event.currentTarget) {
-              swiped.current = null;
-              return;
-            }
+            // The click that ends a swipe deletes nothing.
+            if (endsSwipe(event)) return;
             setOffset(0);
             onDelete();
           }}
@@ -160,13 +166,12 @@ export function SwipeToDelete({
         </button>
       )}
       <div
-        {...finger}
+        {...swipeHandlers}
         onClickCapture={(event) => {
           // The click that ends a swipe, or a tap while open, only closes the row.
-          if (swiped.current === event.currentTarget || (open && !dragging)) {
+          if (endsSwipe(event) || (open && !dragging)) {
             event.preventDefault();
             event.stopPropagation();
-            swiped.current = null;
             setOffset(0);
           }
         }}

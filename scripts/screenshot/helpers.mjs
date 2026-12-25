@@ -387,37 +387,47 @@ export const holdSwipeBack = (selector, by) => async (page, ctx) => {
 };
 
 /**
+ * A finger moved from the point `start` by `by` and lifted, which must neither show the circle of a swipe
+ * back nor leave the screen; `doing` names it in the error.
+ */
+async function dragWithoutGoingBack(page, start, by, doing) {
+  const address = page.url();
+  const finger = await drag(page, start, by);
+  if (await page.locator('[data-swipe-back]').count()) throw new Error(`${doing} shows the circle of a swipe back`);
+  await finger.lift();
+  await page.waitForTimeout(600);
+  if (page.url() !== address) throw new Error(`${doing} left the screen for ${page.url()}`);
+}
+
+/**
  * Checks that a finger going up from `selector`, a little sideways too, scrolls the page and doesn't
  * go back. Mouse: nothing.
  */
 export const scrollWithFinger = (selector) => async (page, ctx) => {
   if (!ctx.hasTouch) return;
-  const address = page.url();
-  const finger = await drag(page, await startOn(page, selector), [100, -250]);
-  if (await page.locator('[data-swipe-back]').count()) throw new Error('scrolling shows the circle of a swipe back');
-  await finger.lift();
-  await page.waitForTimeout(600);
+  await dragWithoutGoingBack(page, await startOn(page, selector), [100, -250], 'scrolling');
   const scrolled = await page.evaluate(() => window.scrollY);
   if (scrolled < 100) throw new Error(`the finger scrolled the page by ${scrolled}px only`);
-  if (page.url() !== address) throw new Error(`scrolling left the screen for ${page.url()}`);
 };
 
 /**
- * Swipes the first row of a section open, then checks that a swipe right from `selector` only closes
- * it. Mouse: nothing.
+ * Swipes the first row of a section open, then checks that a swipe right only closes it: one from
+ * `selector`, then, with the row open again, one from «Удалить» itself. Mouse: nothing.
  */
 export const closeRowWithFinger = (sectionName, selector) => async (page, ctx) => {
   if (!ctx.hasTouch) return;
-  const address = page.url();
-  await rowActions(sectionName)(page, ctx);
   const revealed = page.locator('role=button[name="Удалить"]');
-  await revealed.waitFor();
-  const finger = await drag(page, await startOn(page, selector), [150, 0]);
-  if (await page.locator('[data-swipe-back]').count()) throw new Error('closing a row shows the circle of a swipe back');
-  await finger.lift();
-  await revealed.waitFor({ state: 'detached', timeout: 2000 });
-  await page.waitForTimeout(400);
-  if (page.url() !== address) throw new Error(`closing a row left the screen for ${page.url()}`);
+  const onDelete = async () => {
+    const box = await revealed.boundingBox();
+    return { x: box.x + 10, y: box.y + box.height / 2 };
+  };
+  for (const start of [() => startOn(page, selector), onDelete]) {
+    await rowActions(sectionName)(page, ctx);
+    await revealed.waitFor();
+    await dragWithoutGoingBack(page, await start(), [70, 0], 'closing a row');
+    await revealed.waitFor({ state: 'detached', timeout: 2000 });
+  }
+  if (await page.locator('role=dialog').count()) throw new Error('a swipe from «Удалить» asks to delete');
 };
 
 /** A swipe back from `selector`, lifted: the screen titled `title` must open. Mouse: its back link. */

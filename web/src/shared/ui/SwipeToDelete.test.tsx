@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTime } from '@/test/fakeTime';
-import { swipe, touch } from '@/test/swipe';
+import { revealedDelete, swipe, touch } from '@/test/swipe';
 import { SwipeToDelete } from './SwipeToDelete';
 
 // The row alone. With swiping back on the app's screens: app/swipeBack.test.tsx.
@@ -30,7 +30,6 @@ function row(disabled = false) {
 }
 
 const milk = () => screen.getByRole('button', { name: 'Молоко' });
-const deleteButton = () => screen.queryByRole('button', { name: 'Удалить' });
 
 describe('SwipeToDelete', () => {
   beforeEach(() => {
@@ -41,7 +40,7 @@ describe('SwipeToDelete', () => {
   function renderOpen() {
     const { rerender } = render(row());
     swipe(milk(), { by: [-150, 0] });
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
     return rerender;
   }
 
@@ -52,7 +51,7 @@ describe('SwipeToDelete', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
 
     expect(onDelete).toHaveBeenCalledOnce();
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('closes on a tap on the row, which does nothing else; the next tap is the row’s', () => {
@@ -60,7 +59,7 @@ describe('SwipeToDelete', () => {
 
     touch(milk(), [100, 300]).lift();
     fireEvent.click(milk());
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     expect(onTap).not.toHaveBeenCalled();
 
     touch(milk(), [100, 300]).lift();
@@ -73,7 +72,7 @@ describe('SwipeToDelete', () => {
 
     touch(screen.getByText('Рядом'), [100, 600]).lift();
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('closes on a swipe right', () => {
@@ -81,7 +80,7 @@ describe('SwipeToDelete', () => {
 
     swipe(milk());
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('closes on a swipe right that starts on «Удалить», and deletes nothing', () => {
@@ -93,7 +92,7 @@ describe('SwipeToDelete', () => {
     finger.lift();
     fireEvent.click(button);
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     expect(onDelete).not.toHaveBeenCalled();
   });
 
@@ -116,29 +115,29 @@ describe('SwipeToDelete', () => {
     const finger = touch(milk(), [200, 300]).move(150, 300);
     touch(milk(), [250, 300], { second: true }).move(250, 350).lift();
     finger.move(50, 300).lift();
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
 
     touch(screen.getByText('Рядом'), [100, 600]).lift();
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('settles where it is nearest when the browser takes the touch over', () => {
     render(row());
 
     touch(milk(), [200, 300]).move(180, 300).cancel();
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     touch(milk(), [200, 300]).move(120, 300).cancel();
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
   });
 
   it('closes when it is turned off (edit mode), and stays closed', () => {
     const rerender = renderOpen();
 
     rerender(row(true));
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     swipe(milk(), { by: [-150, 0] });
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it.each<[string, readonly [number, number]]>([
@@ -150,10 +149,10 @@ describe('SwipeToDelete', () => {
 
     const finger = touch(milk(), [200, 300]).move(200 + dx, 300 + dy);
     finger.move(50, 300 + dy);
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     finger.lift();
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('takes a finger only: a mouse does not move it', () => {
@@ -161,6 +160,6 @@ describe('SwipeToDelete', () => {
 
     touch(milk(), [200, 300], { pointerType: 'mouse' }).move(50, 300).lift();
 
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 });

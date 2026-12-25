@@ -1,4 +1,4 @@
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 
 /** A place on the screen, in px from its top left corner. */
@@ -68,6 +68,11 @@ export function swipe(
   const finger = touch(target, from);
   finger.move(x + dx / 2, y + dy / 2).wait(ms);
   finger.move(x + dx, y + dy).lift();
+}
+
+/** «Удалить» of the row that is swiped open, if there is one. */
+export function revealedDelete(): HTMLElement | null {
+  return screen.queryByRole('button', { name: 'Удалить' });
 }
 
 /** The circle at the left edge while a finger swipes back, and whether letting go goes back. */

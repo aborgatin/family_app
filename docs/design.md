@@ -852,7 +852,7 @@ usual. Touch only (`pointerType === 'touch'`): mouse and pen never move the row.
 keyboard (edit mode is). A closed row takes only a finger that sets out to the left, for the whole
 touch: one to the right goes back, as anywhere else (`SwipeBack`). While «Удалить» is revealed the
 row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or elsewhere; the next
-one goes back.
+one goes back. The row follows the first finger only.
 
 ### MenuChip
 
@@ -940,9 +940,9 @@ swipe is swallowed, and no long-press menu opens.
 **Off** (`swipeAreas.ts`): while a sheet, menu, question or the message «Нет связи с сервером» is
 open; while a list is in edit mode (`GroupedSection` marks itself; not one that is `'always'` in it,
 «Главный экран»); while text is selected; while the page is zoomed in, when a finger moves it; for a
-touch that starts while a row's «Удалить» is revealed, which only closes it (`SwipeToDelete`); for a
-touch that starts on a video, in the field being edited, or in an area with sideways swipes of its
-own. Such an area spreads `OWN_SWIPES` on its element: a drag handle does.
+touch that starts while a row's «Удалить» is revealed: a swipe right then only closes it
+(`SwipeToDelete`); for a touch that starts on a video, in the field being edited, or in an area with
+sideways swipes of its own. Such an area spreads `OWN_SWIPES` on its element: a drag handle does.
 
 ### Initials
 

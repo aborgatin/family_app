@@ -16,7 +16,7 @@ export const OWN_SWIPES = { [OWN_SWIPES_MARK]: '' };
 /** Spread onto a list while its edit mode is on: swiping back is off on the whole screen. */
 export const IN_EDIT_MODE = { [EDIT_MODE_MARK]: '' };
 
-/** Spread onto a row while its «Удалить» is revealed: a touch anywhere on the screen only closes it. */
+/** Spread onto a row while its «Удалить» is revealed: a swipe right anywhere only closes it. */
 export const ROW_OPEN = { [ROW_OPEN_MARK]: '' };
 
 /** Whether a touch that starts on `target` belongs to what is there: its own swipes, a video, text. */

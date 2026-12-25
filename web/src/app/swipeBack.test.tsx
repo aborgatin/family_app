@@ -10,7 +10,7 @@ import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { backIndicator, swipe, touch, type Point } from '@/test/swipe';
+import { backIndicator, revealedDelete, swipe, touch, type Point } from '@/test/swipe';
 import { reconnect, syncServer } from '@/test/syncServer';
 
 // Swiping back (spec #321, ticket #322): on a touch screen a swipe to the right anywhere does what
@@ -125,9 +125,6 @@ describe('A swipe right', () => {
     expect(await screen.findByRole('radio', { name: 'Избранные' })).toBeChecked();
   });
 });
-
-/** «Удалить» of the row that is swiped open, if there is one. */
-const deleteButton = () => screen.queryByRole('button', { name: 'Удалить' });
 
 /** Settings, whose back button leads Home. */
 async function openSettings() {
@@ -370,13 +367,13 @@ describe('A row with «Удалить»', () => {
   });
   const findItem = (name: string) => screen.findByRole('textbox', { name: `Товар «${name}»` });
 
-  it('goes back on a swipe right, and is neither opened nor edited', async () => {
+  it('goes back on a swipe right, and does not open', async () => {
     const app = renderApp(LIST);
     const milk = await findItem('Молоко');
 
     const finger = touch(milk, [100, 300]).move(160, 300).wait(1_000);
     expect(backIndicator()).toBe('grey');
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     finger.move(180, 300);
     expect(backIndicator()).toBe('blue');
     finger.lift();
@@ -393,13 +390,13 @@ describe('A row with «Удалить»', () => {
   ])('while open is only closed by a swipe right %s; the next one goes back', async (_, start) => {
     const app = renderApp(LIST);
     swipe(await findItem('Молоко'), { by: [-150, 0] });
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
     const target = await start();
 
     const finger = touch(target, [100, 300]).move(110, 300).move(250, 300);
     expect(backIndicator()).toBe('none');
     finger.lift();
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     await pass(100);
     expect(app.location()).toBe(LIST);
 
@@ -411,21 +408,21 @@ describe('A row with «Удалить»', () => {
     const app = renderApp(LIST);
 
     const finger = touch(await findItem('Молоко'), [200, 300]).move(190, 300);
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
     finger.move(390, 300);
     expect(backIndicator()).toBe('none');
     finger.lift();
 
     await pass(100);
     expect(app.location()).toBe(LIST);
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
   });
 
   it('stays closed under a finger that only trembles left before it goes back', async () => {
     renderApp(LIST);
 
     const finger = touch(await findItem('Молоко'), [200, 300]).move(191, 300);
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     finger.move(350, 300);
     expect(backIndicator()).toBe('blue');
     finger.lift();
@@ -443,9 +440,9 @@ describe('A row with «Удалить»', () => {
     const row = await screen.findByDisplayValue(name);
 
     swipe(row, { by: [-150, 0] });
-    expect(deleteButton()).toBeInTheDocument();
+    expect(revealedDelete()).toBeInTheDocument();
     swipe(row);
-    expect(deleteButton()).not.toBeInTheDocument();
+    expect(revealedDelete()).not.toBeInTheDocument();
     await pass(100);
     expect(app.location()).toBe(path);
 
