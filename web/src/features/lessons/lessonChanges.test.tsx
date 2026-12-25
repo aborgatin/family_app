@@ -643,10 +643,10 @@ describe('Offline', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('4');
     syncServer.goOffline();
-    const sheet = await openLesson(user, PAST, 'Чт, 24 декабря');
+    const sheet = await openLesson(user, HISTORY, 'Чт, 24 декабря');
     await choose(user, sheet, 'Отменить');
     await press(user, sheet, 'Готово');
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Чт, 24 декабря | отменён',
       'Вт, 22 декабря | −1',
       'Вт, 15 декабря | −1',
@@ -656,7 +656,7 @@ describe('Offline', () => {
     syncServer.change('lesson_change', lesson.id, 'deleted');
     reconnect();
 
-    await expectRows(PAST, ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectRows(HISTORY, ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
     expect(syncServer.operations('lesson_change')).toHaveLength(1);
     expect(syncServer.row('lesson_change', lesson.id)).toBeUndefined();
   });
