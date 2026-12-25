@@ -7,6 +7,7 @@ import type { Direction } from './sidewaysSwipe';
  */
 
 const CONTENT_MARK = 'data-tab-content';
+/** Marks the element that slides: `TabContent` spreads it. */
 export const TAB_CONTENT = { [CONTENT_MARK]: '' };
 
 const TIMING = { duration: 250, easing: 'ease-out' } as const;
