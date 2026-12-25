@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, weekdayOf } from '.';
+import { addDays, addYears, weekdayOf } from '.';
 
 describe('addDays', () => {
   it.each([
@@ -11,6 +11,18 @@ describe('addDays', () => {
     ['2026-12-25', 365, '2027-12-25'],
   ])('%s and %i days is %s', (day, days, expected) => {
     expect(addDays(day, days)).toBe(expected);
+  });
+});
+
+describe('addYears', () => {
+  it.each([
+    ['2026-12-25', -1, '2025-12-25'],
+    ['2026-12-25', 1, '2027-12-25'],
+    // A year without 29 February has the 28th instead, as on the server.
+    ['2028-02-29', -1, '2027-02-28'],
+    ['2028-02-29', 4, '2032-02-29'],
+  ])('%s and %i years is %s', (day, years, expected) => {
+    expect(addYears(day, years)).toBe(expected);
   });
 });
 

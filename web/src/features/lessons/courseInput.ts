@@ -1,5 +1,5 @@
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
-import { formatNumber, parseDecimal, type Currency } from '@/shared/numbers';
+import { formatNumber, type Currency } from '@/shared/numbers';
 import type { IconPicture, IconValue, Weekday } from '@/shared/ui';
 import {
   courseIcon,
@@ -8,8 +8,7 @@ import {
   type CourseDetails,
   type DueAt,
 } from './courseRows';
-
-const HIGHEST_SUM = 1_000_000;
+import { parseSum } from './lessonLimits';
 
 /** What `CourseFields` holds: the fields «Новое занятие» and «Изменить» share, as typed. */
 export interface CourseInput {
@@ -53,10 +52,10 @@ export function courseInput(course: Course & { weekdays: readonly Weekday[] }): 
 }
 
 /** An error key per field that isn't right; empty when all are. */
-export function inputErrors({ name, sum }: CourseInput): FieldMessages<SharedField> {
+export function inputErrors(input: CourseInput): FieldMessages<SharedField> {
   return {
-    ...(name.trim() === '' && { name: fieldMessageKey('required') }),
-    ...(parseSum(sum) === undefined && { packageSum: 'lessons.sumInvalid' }),
+    ...(input.name.trim() === '' && { name: fieldMessageKey('required') }),
+    ...(packageSum(input) === undefined && { packageSum: 'lessons.sumInvalid' }),
   };
 }
 
@@ -67,19 +66,13 @@ export function detailsOf(input: CourseInput): SharedDetails {
     icon: input.icon.icon,
     iconColor: input.icon.color,
     packageLessons: input.packageLessons,
-    packageSum: parseSum(input.sum) ?? null,
+    packageSum: packageSum(input) ?? null,
     packageCurrency: input.currency,
     dueAt: input.dueAt,
   };
 }
 
-/**
- * The sum as typed, above 0 and up to 1 000 000 with two decimals; `null` when blank, `undefined`
- * for any other.
- */
-function parseSum(text: string): number | null | undefined {
-  if (text.trim() === '') return null;
-  const sum = parseDecimal(text);
-  if (sum === undefined || sum <= 0 || sum > HIGHEST_SUM) return undefined;
-  return Number(sum.toFixed(2)) === sum ? sum : undefined;
+/** The Package's sum: `null` when left blank, `undefined` when it is none (`parseSum`). */
+function packageSum({ sum }: CourseInput): number | null | undefined {
+  return sum.trim() === '' ? null : parseSum(sum);
 }

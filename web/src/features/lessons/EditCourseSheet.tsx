@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import { useNow } from '@/shared/clock';
-import { dayOf, dayParts } from '@/shared/dates';
+import { dayOf } from '@/shared/dates';
 import { ConfirmRow, DateRow, GroupedSection, Sections, Sheet } from '@/shared/ui';
 import { CourseFields, type CourseField } from './CourseFields';
 import { courseInput, detailsOf, inputErrors, type SharedDetails } from './courseInput';
+import { latestScheduleDay } from './lessonLimits';
 import { lastSchedule, sameWeekdays, scheduleChange } from './scheduleChange';
 import type { CourseChanges, ShownCourse } from './useCourses';
 
@@ -57,7 +58,7 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
     const errors: FieldMessages<CourseField> = inputErrors(input);
     if (newSchedule && withDay) {
       if (appliesFrom === '') errors.appliesFrom = fieldMessageKey('required');
-      else if (appliesFrom < earliest(now) || appliesFrom > yearAfter(now)) {
+      else if (appliesFrom < earliest(now) || appliesFrom > latestScheduleDay(now)) {
         errors.appliesFrom = 'lessons.appliesFromInvalid';
       }
     }
@@ -126,9 +127,4 @@ function changedDetails(before: SharedDetails, after: SharedDetails): Partial<Sh
       ([field, value]) => before[field as keyof SharedDetails] !== value,
     ),
   );
-}
-
-/** The same day a year later. After 29 February it is one that doesn't exist: 28 is the last. */
-function yearAfter(day: string): string {
-  return `${String(dayParts(day).year + 1)}${day.slice(4)}`;
 }

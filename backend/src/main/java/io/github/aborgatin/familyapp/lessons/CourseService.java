@@ -26,9 +26,6 @@ import org.springframework.stereotype.Service;
 @Service
 class CourseService implements SyncableTable {
 
-  private static final int MOST_LESSONS = 100;
-  private static final BigDecimal HIGHEST_SUM = BigDecimal.valueOf(1_000_000);
-
   private final CourseRepository courses;
   private final VisibleCourses visible;
   private final List<CourseTable<?>> tables;
@@ -154,10 +151,12 @@ class CourseService implements SyncableTable {
             : kept.iconColor();
     Integer packageLessons =
         isNew || operation.has("packageLessons")
-            ? wholeNumber("packageLessons", operation, 1, errors)
+            ? LessonFields.wholeNumber("packageLessons", operation, 1, errors)
             : Integer.valueOf(kept.packageLessons());
     BigDecimal packageSum =
-        operation.has("packageSum") ? sum("packageSum", operation, errors) : keptSum(kept);
+        operation.has("packageSum")
+            ? LessonFields.sum("packageSum", operation, errors)
+            : keptSum(kept);
     Course.Currency currency =
         operation.has("packageCurrency")
             ? errors.requiredChoice(
@@ -165,7 +164,7 @@ class CourseService implements SyncableTable {
             : orDefault(kept, Course.Details::packageCurrency, () -> Course.Currency.EUR);
     Integer alreadyPaid =
         operation.has("alreadyPaid")
-            ? wholeNumber("alreadyPaid", operation, -MOST_LESSONS, errors)
+            ? LessonFields.wholeNumber("alreadyPaid", operation, -LessonFields.MOST_LESSONS, errors)
             : orDefault(kept, Course.Details::alreadyPaid, () -> 0);
     Course.DueAt dueAt =
         operation.has("dueAt")
@@ -194,37 +193,6 @@ class CourseService implements SyncableTable {
       errors.add(field, FieldErrors.REQUIRED);
     }
     return value;
-  }
-
-  /** A whole number of Lessons, {@code least} to 100. */
-  @Nullable
-  private static Integer wholeNumber(
-      String field, Operation operation, int least, FieldErrors errors) {
-    Double number = operation.number(field);
-    if (number == null) {
-      errors.add(field, FieldErrors.REQUIRED);
-      return null;
-    }
-    if (!FieldErrors.isWhole(number) || number < least || number > MOST_LESSONS) {
-      errors.add(field, FieldErrors.VALUE_INVALID);
-      return null;
-    }
-    return number.intValue();
-  }
-
-  /** An optional sum of money: above 0, up to 1 000 000, with two decimals. */
-  @Nullable
-  private static BigDecimal sum(String field, Operation operation, FieldErrors errors) {
-    Double number = operation.number(field);
-    if (number == null) {
-      return null;
-    }
-    BigDecimal sum = BigDecimal.valueOf(number).stripTrailingZeros();
-    if (sum.signum() <= 0 || sum.compareTo(HIGHEST_SUM) > 0 || sum.scale() > 2) {
-      errors.add(field, FieldErrors.VALUE_INVALID);
-      return null;
-    }
-    return sum;
   }
 
   private Outcome delete(Course course) {

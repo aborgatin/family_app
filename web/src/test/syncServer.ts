@@ -73,7 +73,7 @@ type Rejecter = (
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
  * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
  * #262), and its Mutes (`links.FolderUnshared`, #264); a deleted Child takes their Courses, and a
- * deleted Course its schedule (`lessons.CourseService`, #332).
+ * deleted Course its schedule (`lessons.CourseService`, #332) and its Payments (#334).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -98,6 +98,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'folder', table: 'folder_mute', key: 'folderId' },
   { parent: 'child', table: 'course', key: 'childId' },
   { parent: 'course', table: 'course_schedule', key: 'courseId' },
+  { parent: 'course', table: 'course_payment', key: 'courseId' },
 ];
 
 /**
@@ -398,6 +399,14 @@ class FakeSyncServer {
       );
       const last = this.rows('last_folder')[0]?.id ?? FIRST_LAST_FOLDER_ID;
       this.write('last_folder', last, { folderId }, false);
+    } else if (operation.table === 'course_payment' && current === undefined) {
+      // A new Payment (#334): the pushing Member (Anna) recorded it.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...operation.fields, recordedById: anna.id, via: null },
+        false,
+      );
     } else if (operation.table === 'recipe' && current === undefined) {
       // A new Recipe (#252): the server stamps when it was made; what it doesn't carry is none.
       this.write(

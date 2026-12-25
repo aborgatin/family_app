@@ -1,5 +1,5 @@
 import { addDays, weekdayOf } from '@/shared/dates';
-import type { Course, CourseSchedule } from './courseRows';
+import type { Course, CoursePayment, CourseSchedule } from './courseRows';
 
 /*
  * The Lessons of a Course and its count of paid ones left (GLOSSARY "Lessons"), computed from its
@@ -14,6 +14,8 @@ type ScheduleVersion = Pick<CourseSchedule, 'appliesFrom' | 'weekdays'>;
 export interface CourseRecords extends Pick<Course, 'firstDay' | 'alreadyPaid'> {
   /** The versions of its schedule, in any order. */
   schedules: readonly ScheduleVersion[];
+  /** Its Payments, in any order. */
+  payments: readonly Pick<CoursePayment, 'lessons'>[];
 }
 
 /** One Lesson of a Course. */
@@ -44,7 +46,8 @@ export function courseLessons(course: CourseRecords, today: string): CourseLesso
     else next.push({ day });
     if (next.length === NEXT_LESSONS) break;
   }
-  return { left: course.alreadyPaid - past.length, next, past };
+  const paid = course.payments.reduce((sum, { lessons }) => sum + lessons, course.alreadyPaid);
+  return { left: paid - past.length, next, past };
 }
 
 /**

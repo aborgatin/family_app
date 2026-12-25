@@ -6,7 +6,7 @@ import type { FieldMessages } from '@/shared/api';
 import { Sections, SelectRow, Sheet, StepperRow } from '@/shared/ui';
 import { CourseFields, type CourseField } from './CourseFields';
 import { detailsOf, inputErrors, NEW_COURSE_INPUT } from './courseInput';
-import { MOST_LESSONS } from './courseRows';
+import { MOST_LESSONS } from './lessonLimits';
 import type { NewCourse } from './useCourses';
 
 /** «Кто занимается» until someone is chosen. */

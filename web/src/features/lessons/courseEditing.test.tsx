@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
 import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
-import { courseRow, scheduleRow } from '@/test/lessons';
+import { courseRow, paymentRow, scheduleRow } from '@/test/lessons';
 import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -511,6 +511,10 @@ describe('«Удалить занятие»', () => {
     const chess = courseRow('Шахматы');
     syncServer.seed('course', [chess]);
     syncServer.seed('course_schedule', [scheduleRow(chess.id, [6])]);
+    syncServer.seed('course_payment', [
+      paymentRow(course.id, 8, TODAY),
+      paymentRow(chess.id, 8, TODAY),
+    ]);
     const app = renderApp(`/lessons/${course.id}`);
 
     const asked = await question(user);
@@ -527,6 +531,7 @@ describe('«Удалить занятие»', () => {
       expect(syncServer.rows('course')).toMatchObject([{ id: chess.id }]);
     });
     expect(syncServer.rows('course_schedule')).toMatchObject([{ courseId: chess.id }]);
+    expect(syncServer.rows('course_payment')).toMatchObject([{ courseId: chess.id }]);
   });
 
   it('keeps the Course when not confirmed', async () => {

@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `MedicalNotFound` (the `medical.not_found` rejection), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `lessons`       | `Course`, `CourseRepository`, `CourseService` (`course`), `VisibleCourses`, `CourseTable`, `CourseRow`, `CourseRowRepository` (what belongs to a Course), `CourseSchedule`, `CourseScheduleRepository`, `CourseScheduleService` (`course_schedule`) |
+| `lessons`       | `Course`, `CourseRepository`, `CourseService` (`course`), `VisibleCourses`, `CourseTable`, `CourseRow`, `CourseRowRepository` (what belongs to a Course), `CourseSchedule`, `CourseScheduleRepository`, `CourseScheduleService` (`course_schedule`), `CoursePayment`, `CoursePaymentRepository`, `CoursePaymentService` (`course_payment`), `LessonFields` |
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
@@ -1212,9 +1212,9 @@ read only by the pull, no REST endpoints.
 
 ### `lessons`
 
-«Занятия» (spec #330, #332, ADR-0017): the Courses of a Child or of a Member. Only what a Member
-says is stored; the Lessons and the count of paid ones left are computed. Written only by the push
-and read only by the pull (rules: sync.md "Courses"). No public API yet.
+«Занятия» (spec #330, #332, #334, ADR-0017): the Courses of a Child or of a Member. Only what a
+Member says is stored; the Lessons and the count of paid ones left are computed. Written only by the
+push and read only by the pull (rules: sync.md "Courses"). No public API yet.
 
 - `CourseService` (the `course` `SyncableTable`): a Course's person (`family.Person`) and first day
   are fixed when it is created. Deleting one, or its Child (`onChildDeleted`), deletes what belongs
@@ -1228,6 +1228,9 @@ and read only by the pull (rules: sync.md "Courses"). No public API yet.
   `CourseSchedule.idOf(courseId, appliesFrom)`, the UUID v5 the app computes too. It
   refuses a version from a day before the change was made, and deleting one that already applied
   (`changedOn`; sync.md "Courses", #336).
+- `CoursePaymentService` (`course_payment`, a `CourseTable`, #334): Payments, with the pushing
+  Member as `recordedById` and `Operation.via()` as `via`, set once.
+- `LessonFields`: the checks a Package and a Payment share (a number of Lessons, a sum).
 - `VisibleCourses`: the lookup both use, repository-backed, so no service depends on another.
 
 ### `links`
@@ -1986,6 +1989,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
 | `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
 | `V62__course.sql`               | `course` (syncable; `member_id` → `member` or `child_id` → `child`, exactly one) and `course_schedule` (syncable; `course_id` → `course`, one per day): Courses and the versions of their schedule (#332) |
+| `V63__course_payment.sql`       | `course_payment` (syncable; `course_id` → `course`, `recorded_by_id` → `member`): the Payments of Courses (#334) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2097,7 +2101,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
-  | `LessonOperations` | a test that pushes Courses or their schedules |
+  | `LessonOperations` | a test that pushes Courses, their schedules or Payments |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |

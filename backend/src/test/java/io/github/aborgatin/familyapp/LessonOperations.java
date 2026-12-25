@@ -9,6 +9,7 @@ public final class LessonOperations {
 
   public static final String COURSE = "course";
   public static final String SCHEDULE = "course_schedule";
+  public static final String PAYMENT = "course_payment";
 
   private LessonOperations() {}
 
@@ -57,5 +58,19 @@ public final class LessonOperations {
   public static String deleteScheduleOn(String changedOn, UUID id) {
     return "{\"table\":\"%s\",\"id\":\"%s\",\"op\":\"delete\",\"fields\":{\"changedOn\":\"%s\"}}"
         .formatted(SCHEDULE, id, changedOn);
+  }
+
+  /** A Payment of the Course for {@code lessons} Lessons, without a sum. */
+  public static String payment(UUID id, UUID course, int lessons, String paidDay) {
+    return paymentWith(id, course, lessons, paidDay, "");
+  }
+
+  /** {@link #payment} with more fields: {@code more} starts with a comma ({@code ,"sum":…}). */
+  public static String paymentWith(UUID id, UUID course, int lessons, String paidDay, String more) {
+    return SyncRequests.upsert(
+        PAYMENT,
+        id,
+        "{\"courseId\":\"%s\",\"lessons\":%d,\"paidDay\":\"%s\"%s}"
+            .formatted(course, lessons, paidDay, more));
   }
 }

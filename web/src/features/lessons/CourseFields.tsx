@@ -14,7 +14,8 @@ import {
   WeekdayRow,
 } from '@/shared/ui';
 import type { CourseInput, SharedField } from './courseInput';
-import { DUE_AT, MOST_LESSONS } from './courseRows';
+import { DUE_AT } from './courseRows';
+import { MOST_LESSONS } from './lessonLimits';
 
 /** The fields with messages: the shared ones and those of the rows each form adds. */
 export type CourseField = SharedField | 'person' | 'appliesFrom';

@@ -11,27 +11,32 @@ import {
   Page,
   Sections,
 } from '@/shared/ui';
-import { scheduleText } from './courseRows';
+import { courseHistory } from './courseHistory';
+import { scheduleText, type CoursePayment } from './courseRows';
 import { EditCourseSheet } from './EditCourseSheet';
 import { HistorySection } from './HistorySection';
 import { LESSONS_PATH } from './lessonsPaths';
 import { countNumber } from './lessonTexts';
 import { NextLessonsSection } from './NextLessonsSection';
-import { useCourses } from './useCourses';
+import { PaymentSheet } from './PaymentSheet';
+import { newPaymentId, useCourses } from './useCourses';
 
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses, or to the Child page it was opened
  * from: its name as the large title, and under it whose it is and its weekdays («Маша · пн, ср,
- * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left, the
- * next Lessons and the history. «Изменить» opens its form, which also deletes it. An unknown Course,
- * or one deleted while the screen is open, says so.
+ * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left,
+ * «Отметить оплату», the next Lessons and the history, whose Payments open in the same sheet as a
+ * new one. «Изменить» opens its form, which also deletes it. An unknown Course, or one deleted while
+ * the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
   const { courseId } = useParams();
   const navigate = useNavigate();
-  const { load, save, remove } = useCourses();
+  const { load, save, remove, recordPayment, correctPayment, deletePayment } = useCourses();
   const [editing, setEditing] = useState(false);
+  // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
+  const [paying, setPaying] = useState<{ id: string; payment?: CoursePayment }>();
   const back = openedFromBack(useLocation().state) ?? {
     to: LESSONS_PATH,
     title: t('lessons.title'),
@@ -74,8 +79,21 @@ export function CoursePage() {
         <GroupedSection>
           <ListRow title={t('lessons.leftLabel')} {...countNumber(t, course.lessons.left)} />
         </GroupedSection>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setPaying({ id: newPaymentId() });
+          }}
+        >
+          {t('lessons.recordPayment')}
+        </Button>
         <NextLessonsSection lessons={course.lessons.next} />
-        <HistorySection lessons={course.lessons.past} />
+        <HistorySection
+          entries={courseHistory(course.lessons.past, course.payments)}
+          onOpenPayment={(payment) => {
+            setPaying({ id: payment.id, payment });
+          }}
+        />
       </Sections>
       {editing && (
         <EditCourseSheet
@@ -88,6 +106,21 @@ export function CoursePage() {
           }}
           onClose={() => {
             setEditing(false);
+          }}
+        />
+      )}
+      {paying !== undefined && (
+        <PaymentSheet
+          course={course}
+          payment={paying.payment}
+          save={(details) =>
+            paying.payment === undefined
+              ? recordPayment(paying.id, course.id, details)
+              : correctPayment(paying.id, details)
+          }
+          remove={deletePayment}
+          onClose={() => {
+            setPaying(undefined);
           }}
         />
       )}

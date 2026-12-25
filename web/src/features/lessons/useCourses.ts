@@ -6,6 +6,7 @@ import { dayOf } from '@/shared/dates';
 import {
   byId,
   deleteRow,
+  upsertRow,
   upsertRows,
   useRows,
   useTablePulled,
@@ -15,7 +16,14 @@ import {
   type RowWrite,
 } from '@/shared/sync';
 import type { Weekday } from '@/shared/ui';
-import { scheduleId, type Course, type CourseDetails, type CourseSchedule } from './courseRows';
+import {
+  scheduleId,
+  type Course,
+  type CourseDetails,
+  type CoursePayment,
+  type CourseSchedule,
+  type PaymentDetails,
+} from './courseRows';
 import { courseLessons, scheduleOn, type CourseLessons } from './courseLessons';
 import type { ScheduleChange, ScheduleFrom } from './scheduleChange';
 
@@ -42,6 +50,8 @@ export interface ShownCourse extends Course {
   schedules: readonly CourseSchedule[];
   /** Its count of paid Lessons left, its next and past Lessons, as they stand today. */
   lessons: CourseLessons;
+  /** Its Payments, in no particular order. */
+  payments: readonly CoursePayment[];
 }
 
 /** The Courses of one person; `child` is `undefined` for the Member's own. */
@@ -59,6 +69,11 @@ export function newCourseId(): string {
   return crypto.randomUUID();
 }
 
+/** A new Payment's id, made on the device (S3) once when its sheet opens. */
+export function newPaymentId(): string {
+  return crypto.randomUUID();
+}
+
 /**
  * The Courses the Member sees (the pull never brings the other Member's own): the only data access
  * of this feature. It reads the local store and writes through the Outbox (S4), so it works the
@@ -71,17 +86,25 @@ export function newCourseId(): string {
  * - `save(id, changes)`: changes a Course and the versions of its schedule (`scheduleChange`), in
  *   one step;
  * - `remove(id)`: deletes it with all that belongs to it (`DEPENDENT_TABLES`; the server too).
+ * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
+ *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes.
  */
 export function useCourses() {
   const memberId = useSession().session.member?.id;
   const children = useChildren().load;
   const courses = useRows('course') as Course[] | undefined;
   const schedules = useRows('course_schedule') as CourseSchedule[] | undefined;
+  const payments = useRows('course_payment') as CoursePayment[] | undefined;
   const pulled = useTablePulled('course');
   const today = dayOf(useNow());
 
   const load = useMemo<LocalLoad<CourseGroup>>(() => {
-    if (courses === undefined || schedules === undefined || children.status === 'loading') {
+    if (
+      courses === undefined ||
+      schedules === undefined ||
+      payments === undefined ||
+      children.status === 'loading'
+    ) {
       return { status: 'loading' };
     }
     const shown = (belongs: (course: Course) => boolean): ShownCourse[] =>
@@ -89,11 +112,13 @@ export function useCourses() {
         .filter(belongs)
         .map((course) => {
           const versions = schedules.filter(({ courseId }) => courseId === course.id);
+          const paid = payments.filter(({ courseId }) => courseId === course.id);
           return {
             ...course,
             schedules: versions,
             weekdays: scheduleOn(versions, today)?.weekdays ?? [],
-            lessons: courseLessons({ ...course, schedules: versions }, today),
+            lessons: courseLessons({ ...course, schedules: versions, payments: paid }, today),
+            payments: paid,
           };
         })
         .sort((a, b) => byName.compare(a.name, b.name) || byId(a, b));
@@ -107,7 +132,7 @@ export function useCourses() {
     return groups.length === 0 && pulled !== true
       ? { status: 'loading' }
       : { status: 'ready', value: groups };
-  }, [courses, schedules, children, pulled, today, memberId]);
+  }, [courses, schedules, payments, children, pulled, today, memberId]);
 
   const create = useCallback((id: string, { person, weekdays, ...details }: NewCourse) => {
     const firstDay = dayOf(new Date());
@@ -133,7 +158,23 @@ export function useCourses() {
 
   const remove = useCallback((id: string) => deleteRow('course', id), []);
 
-  return { load, create, save, remove };
+  const recordPayment = useCallback(
+    (id: string, courseId: string, details: PaymentDetails) =>
+      upsertRow(
+        'course_payment',
+        id,
+        { courseId, ...details },
+        { recordedById: memberId, via: null },
+      ),
+    [memberId],
+  );
+  const correctPayment = useCallback(
+    (id: string, details: PaymentDetails) => upsertRow('course_payment', id, { ...details }),
+    [],
+  );
+  const deletePayment = useCallback((id: string) => deleteRow('course_payment', id), []);
+
+  return { load, create, save, remove, recordPayment, correctPayment, deletePayment };
 }
 
 /**

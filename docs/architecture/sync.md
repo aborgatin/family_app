@@ -68,6 +68,7 @@ table adds it here.
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 | `course`      | `V62__course.sql`               | client (`newCourseId()`); a Child's or a Member's, seen as a Medical card is; deleted with its Child; deleting it deletes what belongs to it (#332) | #330  |
 | `course_schedule` | `V62__course.sql`           | client: UUID v5 of the day it applies from in the Course's id (`scheduleId`), so one version per Course and day on every device; seen and deleted with its Course (#332) | #330  |
+| `course_payment` | `V63__course_payment.sql`   | client (`newPaymentId()`), random, so Payments recorded on two devices are both kept; `recordedById` and `via` by the server; seen and deleted with its Course (#334) | #330  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -475,7 +476,16 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   and not stored, so a change made offline is taken however late it arrives; without it, today with
   a day's leeway. By the same day a delete takes only a version still to come (its delete carries
   `changedOn` too); one that already applied is refused. Deleting a Course, or its Child, deletes
-  its versions; anything for a deleted Course is `ignored`.
+  its versions and Payments; anything for a deleted Course is `ignored`.
+- **Payments** (`course_payment`, ticket #334; owned by `lessons`): an upsert of an unknown id
+  carries `courseId`, `lessons` (1–100) and `paidDay` (`YYYY-MM-DD`, from a year ago to today, with
+  a day's leeway for another time zone); `sum` is optional (above 0, up to 1 000 000, two decimals)
+  and `currency` the Package's unless said (`EUR` or `RUB`; kept without a sum). Both are the
+  Payment's own: a changed Package leaves them. `recordedById`, the pushing Member, and `via`, the
+  Assistant they wrote through, are the server's, set once: what a push says of them is ignored. An
+  upsert of a known one changes the fields it carries, never the Course; the day it already has is
+  accepted however old, so a repeated push and a late correction work. Past a limit is
+  `validation.failed`. Delete wins.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
