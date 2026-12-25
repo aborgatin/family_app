@@ -102,6 +102,12 @@ public final class ToolErrors {
   /** A cover over the app's 20 MB: the app's own code. */
   static final String COVER_TOO_LARGE = "recipe.cover_too_large";
 
+  /** A Course that is not there, or the other Member's own (ticket #340): the app's own code. */
+  static final String COURSE_NOT_FOUND = "lessons.not_found";
+
+  /** {@code change_lesson} of a Lesson the Course doesn't have ({@code params.lessonId}). */
+  static final String LESSON_NOT_FOUND = "lessons.lesson_not_found";
+
   /** A used, expired or unknown upload URL ({@code 410}): the PUT's answer, not a tool's. */
   static final String UPLOAD_GONE = "assistant_upload.gone";
 
@@ -164,6 +170,13 @@ public final class ToolErrors {
           Map.entry(
               RECIPE_NOT_FOUND,
               "Такого рецепта нет: возможно, его удалили. Возьмите id из list_recipes."),
+          Map.entry(
+              COURSE_NOT_FOUND,
+              "Такого занятия нет или оно вам не видно. Возьмите id из list_courses."),
+          Map.entry(
+              LESSON_NOT_FOUND,
+              "Такого урока у занятия нет. Возьмите id урока из nextLessons или history в"
+                  + " get_course: изменить можно ближайшие уроки и прошедшие."),
           Map.entry(
               IDEA_QUESTION_FROM_AUTHOR,
               "Это ваша идея: вопрос к автору задать себе нельзя. Напишите обычный комментарий,"

@@ -25,6 +25,23 @@ public record Lesson(
     return !cancelled || stillCounts;
   }
 
+  /** The day of the schedule it is of, wherever it was moved; {@code null} for an added one. */
+  @Nullable
+  public LocalDate scheduledDay() {
+    if (addedId != null) {
+      return null;
+    }
+    return movedFrom == null ? day : movedFrom;
+  }
+
+  /**
+   * The id of its {@code lesson_change}, stored or not: the same wherever it is moved, one per
+   * Lesson of the Course.
+   */
+  public UUID changeId(UUID courseId) {
+    return addedId == null ? LessonChange.idOf(courseId, scheduledDay()) : addedId;
+  }
+
   /** Whether it differs from the schedule: cancelled, moved or added. */
   boolean changed() {
     return movedFrom != null || addedId != null || cancelled;

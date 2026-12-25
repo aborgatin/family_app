@@ -143,6 +143,7 @@ public class Courses {
         details.packageLessons(),
         details.packageSum(),
         details.packageCurrency().name(),
+        course.firstDay(),
         course.finishedDay(),
         standing,
         payments.stream()

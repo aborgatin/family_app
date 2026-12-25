@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaStatus;
+import io.github.aborgatin.familyapp.lessons.CourseOverview;
 import io.github.aborgatin.familyapp.links.SavedLink;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
@@ -1360,6 +1361,158 @@ class Tools {
                         UUID_TEXT),
                     List.of("linkId"))),
             writes::updateLink));
+  }
+
+  /**
+   * The Lessons tools (spec #330, ticket #340), on every connection: the Assistant reads «Занятия»
+   * as its Member and records what happened. A Course itself, its schedule and its Breaks are
+   * changed, and Payments corrected or deleted, only in the app.
+   */
+  @Bean
+  List<SyncToolSpecification> lessonTools(LessonReads reads, LessonWrites writes) {
+    Map<String, Object> courseId = described(UUID_TEXT, "The course's id from list_courses.");
+    Map<String, Object> day = Map.of("type", "string", "format", "date");
+    return List.of(
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "list_courses",
+                "Courses",
+                "The courses of «Занятия» (swimming, English, music…) the Member sees, the"
+                    + " children's and their own: id, name, person (kind child, or me for the"
+                    + " Member's own), left (paid lessons left; below zero, lessons owed),"
+                    + " paymentDue, package (how many lessons are usually paid for at once, and"
+                    + " the sum), nextLessons (as in get_course) and url. finishedCourses are"
+                    + " over, with their last day in finished: use one only when the Member means"
+                    + " it. Find the course by whose it is and its subject; when several match (two"
+                    + " children who swim), ask the Member which one before writing.",
+                NO_ARGUMENTS),
+            arguments -> reads.listCourses()),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "get_course",
+                "Course",
+                "One course as list_courses gives it, with its history. nextLessons are the"
+                    + " nearest three from today on, and every later one cancelled, moved or added;"
+                    + " none during a break without an end or without a schedule. A lesson has id"
+                    + " (for change_lesson), day, cancelled, stillCounts (cancelled, but a paid"
+                    + " lesson is used up all the same), movedFrom (its day in the schedule) and"
+                    + " added (outside the schedule). history has past lessons and payments, newest"
+                    + " first, each with its kind; a payment has day, lessons, sum, currency,"
+                    + " recordedBy and via (the Assistant). moreHistory: older ones were left out.",
+                schema(
+                    Map.of(
+                        "courseId",
+                        courseId,
+                        "historyLimit",
+                        Map.of("type", "integer", "minimum", 1, "maximum", 500, "default", 30)),
+                    List.of("courseId"))),
+            reads::getCourse),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "record_payment",
+                "Record payment",
+                "Records that lessons of a course were paid for, only when the Member says so."
+                    + " Without lessons it is the usual package with its usual sum; give the"
+                    + " number and the sum when the Member names others. The same payment (day,"
+                    + " number and sum) already there, from the app too, is returned with"
+                    + " existing: true and nothing is written, so a retry is safe. Answers the"
+                    + " payment and the course with its new count. A payment can be corrected or"
+                    + " deleted only in the app.",
+                schema(
+                    Map.of(
+                        "courseId",
+                        courseId,
+                        "lessons",
+                        Map.of(
+                            "type",
+                            "integer",
+                            "minimum",
+                            1,
+                            "maximum",
+                            CourseOverview.MOST_LESSONS,
+                            "description",
+                            "How many lessons were paid for; left out, the usual package."),
+                        "sum",
+                        Map.of(
+                            "type",
+                            List.of("number", "null"),
+                            "description",
+                            "What was paid, up to 1000000 with two decimals; null: not known. Left"
+                                + " out, the usual sum for the usual number of lessons, none for"
+                                + " another number."),
+                        "currency",
+                        Map.of(
+                            "type",
+                            "string",
+                            "enum",
+                            List.of("EUR", "RUB"),
+                            "description",
+                            "Of the sum, given with it; left out, the package's."),
+                        "day",
+                        described(day, "The day it was paid, up to a year ago; today by default.")),
+                    List.of("courseId"))),
+            writes::recordPayment),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "change_lesson",
+                "Change lesson",
+                "Changes one lesson, a next or a past one, by its id from get_course. cancel: it"
+                    + " doesn't take place, and the paid lesson is kept, unless stillCounts is true"
+                    + " (the teacher charges for it: ask if unclear). move: it takes place on"
+                    + " another day, and is no longer cancelled. restore: undoes a cancellation and"
+                    + " a move, so it is on its day in the schedule again; an added lesson stays on"
+                    + " its day. The id stays the same. What the lesson already is writes nothing."
+                    + " An added lesson can be deleted only in the app: cancel it. For several"
+                    + " weeks without lessons the app has a break «Перерыв». Answers the course.",
+                schema(
+                    Map.of(
+                        "courseId",
+                        courseId,
+                        "lessonId",
+                        described(UUID_TEXT, "The lesson's id from nextLessons or history."),
+                        "action",
+                        Map.of("type", "string", "enum", List.of("cancel", "move", "restore")),
+                        "day",
+                        described(
+                            day,
+                            "Only with move: the new day, from the course's first day to a year"
+                                + " ahead."),
+                        "stillCounts",
+                        Map.of(
+                            "type",
+                            "boolean",
+                            "default",
+                            false,
+                            "description",
+                            "Only with cancel: the paid lesson is used up all the same.")),
+                    List.of("courseId", "lessonId", "action"))),
+            writes::changeLesson),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "add_lesson",
+                "Add lesson",
+                "Adds one lesson outside the course's schedule, past or to come; it uses up a paid"
+                    + " one. To put a lesson on another day, use change_lesson with move instead."
+                    + " One already added on that day is returned with existing: true and nothing is"
+                    + " written. Answers the lesson and the course.",
+                schema(
+                    Map.of(
+                        "courseId",
+                        courseId,
+                        "day",
+                        described(day, "From the course's first day to a year ahead.")),
+                    List.of("courseId", "day"))),
+            writes::addLesson));
   }
 
   /** An object schema with these optional properties. */
