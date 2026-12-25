@@ -17,12 +17,13 @@ const NO_GOALS: ReadonlyMap<string, string> = new Map();
 
 /**
  * «Сегодня» on Home (#209): what needs this Member's attention today; nothing at all without any,
- * or while the local store is being read. Top to bottom: every Course due a
- * Payment (`useDueCourses`), opening its screen; the todo items due today or overdue
- * (`useDueItems`), at most `MOST_ITEMS`, then «Ещё N», which opens the rest in place until
- * «Свернуть» or until the Member leaves Home; and while the Goals switch is on (`useGoalsToday`) «Привычки: 1 из 3» until
- * all are done, opening the hub, «Оцените ноябрь», opening that Monthly review, and the nearest
- * Goal step that isn't due yet.
+ * or while the local store is being read. Top to bottom:
+ * - every Course due a Payment (`useDueCourses`), opening its screen;
+ * - the todo items due today or overdue (`useDueItems`), at most `MOST_ITEMS`, then «Ещё N», which
+ *   opens the rest in place until «Свернуть» or until the Member leaves Home;
+ * - while the Goals switch is on (`useGoalsToday`), «Привычки: 1 из 3» until all are done, opening
+ *   the hub, «Оцените ноябрь», opening that Monthly review, and the nearest Goal step that isn't
+ *   due yet.
  */
 export function TodaySection() {
   const { t } = useTranslation();
