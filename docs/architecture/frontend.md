@@ -123,8 +123,8 @@ web/src/
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
                         (`isTooLong`), a large first letter (`capitalized`)
-    dates/              days written YYYY-MM-DD: parsing, comparing, counting from one (`addDays`, `addYears`),
-                        their weekday (`weekdayOf`), showing them
+    dates/              days written YYYY-MM-DD: parsing, comparing, counting from one (`addDays`,
+                        `addYears`), their weekday (`weekdayOf`), showing them
     numbers/            numbers with a decimal comma: parsing, showing them; sums of money
     retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed

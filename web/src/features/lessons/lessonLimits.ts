@@ -1,3 +1,4 @@
+import { addYears, dayOf } from '@/shared/dates';
 import { parseDecimal } from '@/shared/numbers';
 
 /*
@@ -13,4 +14,10 @@ export function parseSum(text: string): number | undefined {
   const sum = parseDecimal(text);
   if (sum === undefined || sum <= 0 || sum > HIGHEST_SUM) return undefined;
   return Number(sum.toFixed(2)) === sum ? sum : undefined;
+}
+
+/** Whether a Payment may be recorded for `day` (`YYYY-MM-DD`): from a year ago to today. */
+export function isPayable(day: string): boolean {
+  const today = dayOf(new Date());
+  return day <= today && day >= addYears(today, -1);
 }

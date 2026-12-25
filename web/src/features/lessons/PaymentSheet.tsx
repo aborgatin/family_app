@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
-import { addYears, dayOf } from '@/shared/dates';
+import { dayOf } from '@/shared/dates';
 import { formatNumber, type Currency } from '@/shared/numbers';
 import {
   ConfirmRow,
@@ -14,7 +14,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import type { CoursePayment, PaymentDetails } from './courseRows';
-import { MOST_LESSONS, parseSum } from './lessonLimits';
+import { isPayable, MOST_LESSONS, parseSum } from './lessonLimits';
 import { balanceLine } from './lessonTexts';
 import type { ShownCourse } from './useCourses';
 
@@ -131,10 +131,4 @@ export function PaymentSheet({ course, payment, save, remove, onClose }: Payment
       </Sections>
     </Sheet>
   );
-}
-
-/** Whether a Payment may be recorded for `day`: from a year ago to today. */
-function isPayable(day: string): boolean {
-  const today = dayOf(new Date());
-  return day <= today && day >= addYears(today, -1);
 }
