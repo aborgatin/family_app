@@ -41,42 +41,15 @@ class PostPicturesTest extends PreviewTest {
 
   static final String POST = ThreadsPage.address("olga.hike", 1);
 
-  /** The address of a made-up picture, which the site answers with this file. */
-  String at(String name, byte[] file) {
-    String address = "http://pictures.example/" + name + ".jpg?e=1";
-    internet.answers(address, 200, "image/jpeg", file);
-    return address;
-  }
-
   /** A picture of this size: the size tells which one it is. */
   String sized(int width, int height) {
-    return picture(at(width + "x" + height, Photos.jpeg(width, height)));
+    return picture(pictureAt(width, height));
   }
 
   void saved(ThreadsPage page) throws Exception {
     internet.page(POST, page.html());
     save(POST);
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
-  }
-
-  /** What each post of «film» shows, in order. */
-  @SuppressWarnings("unchecked")
-  List<List<Map<String, Object>>> media() {
-    return ((List<Map<String, Object>>) kept(boris, film).get("parts"))
-        .stream()
-            .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
-            .toList();
-  }
-
-  /** {@link #media}, each as «PICTURE 300×200». */
-  List<List<String>> sizes() {
-    return media().stream()
-        .map(
-            post ->
-                post.stream()
-                    .map(one -> one.get("kind") + " " + one.get("width") + "×" + one.get("height"))
-                    .toList())
-        .toList();
+    awaitKept();
   }
 
   List<String> pictureIds() {
@@ -137,7 +110,7 @@ class PostPicturesTest extends PreviewTest {
     internet.page(middle, ThreadsPage.within("olga.hike", 2, texts).html());
 
     save(middle);
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    awaitKept();
 
     assertThat(sizes())
         .containsExactly(
@@ -419,7 +392,7 @@ class PostPicturesTest extends PreviewTest {
     String address = ThreadsPage.address("olga.hike", 18);
     internet.page(address, last.html());
     save(address);
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    awaitKept();
     assertThat(media()).hasSize(16);
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
   }

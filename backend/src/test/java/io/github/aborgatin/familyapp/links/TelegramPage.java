@@ -46,18 +46,18 @@ final class TelegramPage {
 
   static String picture(String address) {
     return """
-        <a class="tgme_widget_message_photo_wrap 51 11_46" href="https://t.me/marina_pechet/7"
+        <a class="tgme_widget_message_photo_wrap 51 11_46" href="#"
           style="width:800px;background-image:url('%s')">
           <div class="tgme_widget_message_photo" style="padding-top:100%%"></div></a>
         """
-        .formatted(address.replace("&", "&amp;"));
+        .formatted(address);
   }
 
   /** A video, with a cover at this address. */
   static String video(String cover) {
     return videoOf(
         "<i class=\"tgme_widget_message_video_thumb\" style=\"background-image:url('%s')\"></i>"
-            .formatted(cover.replace("&", "&amp;")));
+            .formatted(cover));
   }
 
   /** A video without a cover. */
@@ -72,11 +72,11 @@ final class TelegramPage {
           <i class="tgme_widget_message_roundvideo_thumb" style="background-image:url('%s')"></i>
           <div class="tgme_widget_message_roundvideo_wrap"></div></div>
         """
-        .formatted(cover.replace("&", "&amp;"));
+        .formatted(cover);
   }
 
   /** Something else, by the end of its class: a {@code poll}, say. */
-  static String something(String kind) {
+  static String attachment(String kind) {
     return "<div class=\"tgme_widget_message_" + kind + "\">Что-то</div>";
   }
 
@@ -91,7 +91,7 @@ final class TelegramPage {
   private static String videoOf(String cover) {
     return """
         <a class="tgme_widget_message_video_player not_supported js-message_video_player"
-          href="https://t.me/marina_pechet/7">%s
+          href="#">%s
           <div class="tgme_widget_message_video_wrap" style="width:1920px;padding-top:56%%"></div>
           <time class="message_video_duration">1:53</time>
           <div class="message_media_not_supported_wrap"><div class="message_media_not_supported">
@@ -105,13 +105,11 @@ final class TelegramPage {
   static String error(String markup) {
     return page(
         "err_message",
-        "",
         "<div class=\"tgme_widget_message_error\" dir=\"auto\">" + markup + "</div>");
   }
 
   String html() {
-    return page(
-        "", "data-post=\"marina_pechet/7\"", author() + quoted() + shown() + said() + around());
+    return page("", author() + quoted() + shown() + written() + notItsOwn());
   }
 
   private String shown() {
@@ -128,7 +126,7 @@ final class TelegramPage {
   }
 
   /** An album's text is in two elements, one in the other. */
-  private String said() {
+  private String written() {
     String open = "<div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">";
     if (text.isEmpty()) {
       return "";
@@ -139,24 +137,25 @@ final class TelegramPage {
   private static String author() {
     return """
         <div class="tgme_widget_message_author accent_color">
-          <a class="tgme_widget_message_owner_name" href="https://t.me/marina_pechet"
-            ><span dir="auto">Марина печёт &amp; варит</span></a
+          <a class="tgme_widget_message_owner_name" href="https://t.me/%s"
+            ><span dir="auto">%s</span></a
           ><a class="tgme_widget_message_owner_labels"><i class="verified-icon"> ✔</i></a></div>
-        """;
+        """
+        .formatted(CHANNEL, NAME.replace("&", "&amp;"));
   }
 
   private static String quoted() {
     return """
-        <a class="tgme_widget_message_reply" href="https://t.me/marina_pechet/3">
+        <a class="tgme_widget_message_reply" href="%s">
           <i class="tgme_widget_message_reply_thumb" style="%s"></i>
           <div class="tgme_widget_message_author"><span class="tgme_widget_message_author_name"
             >Кто-то другой</span></div>
           <div class="tgme_widget_message_text js-message_reply_text">Чужие слова</div></a>
         """
-        .formatted(LOGO);
+        .formatted(address(3), LOGO);
   }
 
-  private static String around() {
+  private static String notItsOwn() {
     return """
         <a class="tgme_widget_message_link_preview" href="https://site.example/">
           <i class="link_preview_image" style="%s"></i>
@@ -169,11 +168,11 @@ final class TelegramPage {
         .formatted(LOGO, LOGO);
   }
 
-  private static String page(String kind, String post, String bubble) {
+  private static String page(String kind, String bubble) {
     return Arrays.asList(
             "<!DOCTYPE html><html><head><title>Telegram Widget</title></head>",
             "<body class=\"widget_frame_base tgme_widget\">",
-            "<div class=\"tgme_widget_message js-widget_message " + kind + "\" " + post + ">",
+            "<div class=\"tgme_widget_message js-widget_message " + kind + "\">",
             "<div class=\"tgme_widget_message_user\"><i class=\"tgme_widget_message_user_photo\">",
             "<img src=\"https://telegram.example/face.jpg\"></i></div>",
             "<div class=\"tgme_widget_message_bubble\">",

@@ -4,13 +4,20 @@ import io.github.aborgatin.familyapp.links.page.Sources.Reading.Found;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
 import java.net.URI;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Reads the pages of one source, the only place that knows how they are made (spec #305): a bean,
  * which {@link Sources} finds. A site that changed is repaired in its reader alone.
  */
 interface SourceReader {
+
+  /** Whether the address is on one of these hosts, written in small letters. */
+  static boolean isOn(Pattern hosts, URI address) {
+    return hosts.matcher(address.getHost().toLowerCase(Locale.ROOT)).matches();
+  }
 
   /** Whether the address is one of the source's that may be a post's. Asks nobody. */
   boolean knows(URI address);

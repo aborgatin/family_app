@@ -11,7 +11,6 @@ import io.github.aborgatin.familyapp.links.preview.PageFetch.Reason;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,7 +63,7 @@ class ThreadsReader implements SourceReader {
   }
 
   private static boolean isThreads(URI address) {
-    return HOST.matcher(address.getHost().toLowerCase(Locale.ROOT)).matches();
+    return SourceReader.isOn(HOST, address);
   }
 
   @Override

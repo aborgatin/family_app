@@ -70,11 +70,6 @@ class KeptPagesTest extends PreviewTest {
     return kept(device, film);
   }
 
-  Map<String, Object> awaitKept() throws Exception {
-    LockWaits.waitUntil(() -> kept(boris) != null);
-    return kept(boris);
-  }
-
   @Test
   void anAuthorsThreadIsKeptWholeInOrderWithoutAnyonesReplies() throws Exception {
     answers(
