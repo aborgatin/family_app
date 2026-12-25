@@ -194,4 +194,27 @@ describe('A Link’s row', () => {
       ]);
     });
   });
+
+  it('names Telegram, whose posts have pictures or only a text', async () => {
+    syncServer.seed('link', [
+      linkRow(20, cinema.id, 'https://t.me/kino/7', {
+        title: 'Афиша',
+        keptPosts: 1,
+        keptPictures: 3,
+      }),
+      linkRow(19, cinema.id, 'https://telegram.me/kino/8', {
+        title: 'Слова',
+        keptPosts: 1,
+        keptPictures: 0,
+      }),
+    ]);
+    renderApp(`/links/folders/${cinema.id}`);
+
+    await waitFor(() => {
+      expect(linkRows('Ссылки')).toEqual([
+        'telegram · Афиша | Telegram · 3 фото',
+        'telegram · Слова | Telegram',
+      ]);
+    });
+  });
 });
