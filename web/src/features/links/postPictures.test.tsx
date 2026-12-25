@@ -217,4 +217,19 @@ describe('A Link’s row', () => {
       ]);
     });
   });
+
+  it('names Instagram, not its host, as «Открыть» does (#312)', async () => {
+    const address = 'https://www.instagram.com/p/abc/?img_index=2';
+    seedKept([{ text: 'Для всей семьи', media: carousel(3) }], { address });
+    const { unmount } = renderApp(`/links/folders/${cinema.id}`);
+    await waitFor(() => {
+      expect(linkRows('Ссылки')).toEqual(['instagram · Зимние мультфильмы | Instagram · 3 фото']);
+    });
+    unmount();
+
+    renderApp(LINK);
+    const open = await screen.findByRole('link', { name: /^Открыть/ });
+    expect(open).toHaveTextContent(/Instagram$/);
+    expect(open).toHaveAttribute('href', address);
+  });
 });

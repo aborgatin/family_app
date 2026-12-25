@@ -71,5 +71,6 @@ export function sourceName(address: string | null, t: TFunction): string {
   const { kind, host } = linkSource(address);
   if (kind === 'telegram') return t('links.telegram');
   if (kind === 'threads') return t('links.threads');
+  if (kind === 'instagram') return t('links.instagram');
   return host ?? t('links.fromPhone');
 }

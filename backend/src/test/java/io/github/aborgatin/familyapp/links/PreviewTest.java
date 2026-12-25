@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -185,6 +186,16 @@ abstract class PreviewTest {
     internet.page(address, "<title>Read last</title>");
     pushApplied(device, link(marker, folder, address));
     LockWaits.waitUntil(() -> "Read last".equals(field(device, marker, "pageTitle")));
+  }
+
+  /** How getting the Kept page of «film» goes. */
+  @Nullable
+  Object state() {
+    return field(film, "pageState");
+  }
+
+  void awaitState(@Nullable String state) throws Exception {
+    LockWaits.waitUntil(() -> Objects.equals(state(), state));
   }
 
   /**
