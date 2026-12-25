@@ -410,8 +410,7 @@ class PostVideoTest extends PreviewTest {
   /** At home the site gives the post, with its video's file at this address. */
   HomeComputer givesAtHome(String file) {
     HomeComputer home = new HomeComputer(mvc);
-    home.gives(
-        POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, video(COVER, file)).html());
+    home.gives(POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, video(COVER, file)).html());
     return home;
   }
 

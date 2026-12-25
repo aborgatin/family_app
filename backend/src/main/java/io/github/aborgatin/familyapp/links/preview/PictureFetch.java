@@ -25,8 +25,7 @@ public class PictureFetch {
 
   /** The bytes are far above a usual one's. */
   private final SmallPictures pictures =
-      new SmallPictures(
-          List.of(LONGEST_SIDE, 1280, 960), 1024 * 1024, PagePreviews.PICTURE_LIMITS);
+      new SmallPictures(List.of(LONGEST_SIDE, 1280, 960), 1024 * 1024, PagePreviews.PICTURE_LIMITS);
 
   private final SafeFetch fetch;
 

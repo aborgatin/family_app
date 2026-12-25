@@ -262,7 +262,7 @@ describe('The pictures kept on the device', () => {
     expect(await screen.findByDisplayValue('Для похода')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Фотографии' })).not.toBeInTheDocument();
     expect(keptPostPictures()).toEqual([]);
-    expect(pictures.requests).toEqual(['p1', 'p2']);
+    expect([...pictures.requests].sort()).toEqual(['p1', 'p2']); // Asked for at once, each once.
   });
 
   it('are none of one that arrives when the post on show was got again without it', async () => {
@@ -302,7 +302,7 @@ describe('The pictures kept on the device', () => {
 
     await shown('p1', 'p2');
     // From the device still, not asked for again.
-    expect(pictures.requests).toEqual(['p1', 'p2']);
+    expect([...pictures.requests].sort()).toEqual(['p1', 'p2']);
   });
 
   it('go on logout', async () => {

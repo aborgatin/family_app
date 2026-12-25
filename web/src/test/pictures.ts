@@ -11,7 +11,7 @@ export function holdable() {
   return {
     released: () => held,
     /** Holds every answer back until the returned function is called. */
-    hold(): () => void {
+    hold: (): (() => void) => {
       let release = () => {};
       held = new Promise((resolve) => {
         release = resolve;

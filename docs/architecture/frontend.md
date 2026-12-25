@@ -2029,7 +2029,8 @@ the cards the Member may see (their own and the Children's); the client still fi
     text on the reading screen (`TextRow`'s `below`). A video shows its cover and opens the source.
     A picture opens full screen (#311), in the kit's `PictureViewer`, among the post's pictures
     without its videos. Which one is open is in the history's state (`useOpenPicture`), a step of
-    its own at the same address, so the browser's back leaves only the picture.
+    its own at the same address, so the browser's back leaves only the picture. When it goes while
+    open, as the post is got again or deleted, `useLeaveGonePicture` (once a screen) steps back.
     The Link's own video (`linkVideo`, #314), once kept, plays in place of its cover on the reading
     screen (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here
     too.

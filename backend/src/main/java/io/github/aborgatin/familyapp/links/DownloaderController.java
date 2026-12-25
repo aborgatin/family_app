@@ -20,11 +20,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * All a downloader can do (spec #235, ticket #268), with its key and nothing else ({@code
- * links.downloader.DownloaderSecurityConfig}): take a job and say what became of it, under the id
- * the job was taken with. {@code 410} says that the job is no longer its: nothing it does counts,
- * so it stops. The program is {@code downloader/} at the repo root; backend.md "links" has the
- * contract.
+ * All a downloader can do about videos (spec #235, ticket #268), and with {@link
+ * DownloaderPagesController} all its key opens ({@code links.downloader.DownloaderSecurityConfig}):
+ * take a job and say what became of it, under the id the job was taken with. {@code 410} says that
+ * the job is no longer its: nothing it does counts, so it stops. The program is {@code downloader/}
+ * at the repo root; backend.md "links" has the contract.
  */
 @RestController
 @ConditionalOnWebApplication

@@ -147,7 +147,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `PostVideos`, `PostVideoGetting` (the videos the app gets itself, #314), `HomePages`, `HomePageReading`, `DownloaderPagesController` (pages from the home downloader, #317), `SavedLinksPace` (how often a post of a Link saved before is got, #318), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `Takings` (how long a downloader has a job), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `PostVideos`, `PostVideoGetting` (the videos the app gets itself, #314), `HomePages`, `HomePageReading`, `DownloaderPagesController` (pages from the home downloader, #317), `SavedLinksPace` (how often a post of a Link saved before is got, #318), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `Takings` (how long a downloader has a job), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads), `LockedChanges` (what they write, under the `SyncLock`) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1396,7 +1396,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     limits. `Sources.know`, and so `pageReadable`, stays `false` for it: nothing is read by itself,
     neither for a new Link nor for one saved before. `GET /api/links/kept-pages` → `{articles}`
     tells the client whether the trial is on. Off, asking is `link.source_unknown`, and a page still
-    queued is refused (`Sources.read`).
+    queued is `FAILED` at once, without a try here or at home (`Sources.isArticleTurnedOff`); one
+    that waits for home already, by `HomePages.endLost`.
     - `page.ArticleReader` is no `SourceReader`. The author is the page's `author`, else the site's
       name, else its host. Under 400 characters of paragraphs, or a file that is no page, is
       `NOTHING`.
@@ -1409,16 +1410,16 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       hides can't be told.
     - A page that needs scripts to show its text has none here. A page of teasers, not an article,
       may be taken for one.
-    - The client offers it by a list of its own (`isAtSource` in `linkAddress.ts`), which counts
-      telegram.org as Telegram's too.
+    - The client offers it by a list of its own (`isAtSource` in `linkAddress.ts`).
     - An article has no posts: `kept_posts` is 0, which is how a client tells it. The limit of 100
       posts doesn't count its parts.
     - Tested by `links.ArticlesTest` (pages by `links.ArticlePage`), `links.ArticlesOffTest` and
       `links.PostsOfSavedLinksTest`.
   - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
     get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
-    One kept in part stays shown as it is, with no state, while its rest waits there, and asking
-    for it then changes nothing. So does a page the server did read but for a picture that was
+    One kept in part stays shown as it is, with no state, while its rest waits there. Asking for it
+    then starts no new try, but the Link says `WAITING_FOR_HOME` from then on, and it ends as any
+    page a Member asked for. So stays a page the server did read but for a picture that was
     refused or gave no answer (`PictureFetch.Got.withheld`): it goes home at once, without more
     tries here, and is read anew there. A picture that is gone, or is none, is final.
     - `HomePages` is the queue. The numbers are those of the videos (`Takings`): ten minutes a
@@ -1477,7 +1478,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       picture, made a JPEG of at most 1600 pixels a side and 1 MB, never enlarged. Its
       `SmallPictures` is its own, so it holds up neither covers nor previews.
     - One that can't be got is left out and makes the page incomplete; a video keeps its place
-      without a cover. It isn't tried again here for that alone (from home it is, below); a page
+      without a cover. It isn't tried again here for that alone (from home it is, above); a page
       read again for its rest has all its pictures got anew. A store that fails costs the whole try
       instead.
     - The objects are `post-pictures/<id>`, encrypted, and never change. `kept_page.picture_ids`
@@ -1576,11 +1577,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       the first is the Link's, `DOWNLOADING` from then on. None there: `NOT_VIDEO`.
     - `post_video` is the queue, one row a Link, which **stays** once the video is there, deleted or
       failed. So a page read again gets no video twice nor one a Member deleted; only `ask` does.
+      It does bring the video's address anew (`file`): one still to be got, or `FAILED`, is tried
+      again from there at once, with all its tries. A try under way that fails doesn't end those.
     - `PostVideoGetting` gets one at a time on a thread of its own: `links.preview.VideoFetch`, by
       `SafeFetch.stream` (public addresses only, redirects checked, the time limit for the answer to
       begin and for each wait after that), straight into `KeptVideos.store`. Not got: again after a
-      minute and an hour, each time with the address the page names then; after the last `FAILED`,
-      or nothing for a Link saved before Kept pages, unless a Member asked.
+      minute and an hour, each time with the address the page names then, as when a Member asks, or,
+      when the page can't be read here (one from home), with the last one known; after the last
+      `FAILED`, or nothing for a Link saved before Kept pages, unless a Member asked.
       A file `CheckedVideo` refuses is `TOO_LARGE` or `FAILED` at once. The page stays as it is.
       There is no limit of ten minutes, as the page doesn't say how long a video is.
     - Off with `links.previews.enabled: false`. Tested by `links.PostVideoTest`,
