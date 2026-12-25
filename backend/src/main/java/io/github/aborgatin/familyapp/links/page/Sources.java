@@ -69,7 +69,7 @@ public class Sources {
    * one: nothing is read by itself.
    */
   public boolean mayHaveArticle(@Nullable String address) {
-    return articles.on() && isWhereArticlesAre(address);
+    return articles.on() && isAtArticleSite(address);
   }
 
   /**
@@ -77,18 +77,18 @@ public class Sources {
    * for before it ended is not to be had any more, here or at home.
    */
   public boolean isArticleTurnedOff(String address) {
-    return !articles.on() && isWhereArticlesAre(address);
+    return !articles.on() && isAtArticleSite(address);
   }
 
-  /** Whether it is the address of a page, on a site that may have articles. */
-  private boolean isWhereArticlesAre(@Nullable String address) {
-    return PageFetch.address(address).filter(page -> !hasNoArticles(page)).isPresent();
+  /** Whether it is the address of a page, on a site that has articles. */
+  private boolean isAtArticleSite(@Nullable String address) {
+    return PageFetch.address(address).filter(this::isAtArticleSite).isPresent();
   }
 
-  /** Whether the site is a source's, with posts, or YouTube's, with videos. */
-  private boolean hasNoArticles(URI address) {
-    return PagePreviews.isYouTube(address)
-        || readers.stream().anyMatch(reader -> reader.isAtSource(address));
+  /** Any site but a source's, which has posts, and YouTube's, which has videos. */
+  private boolean isAtArticleSite(URI address) {
+    return !PagePreviews.isYouTube(address)
+        && readers.stream().noneMatch(reader -> reader.isAtSource(address));
   }
 
   /** Whether the app gets the videos of the address's site itself, not the Downloader. */
@@ -113,7 +113,7 @@ public class Sources {
     if (reader.isPresent()) {
       return read(() -> reader.get().read(page.get(), pages));
     }
-    if (hasNoArticles(page.get())) {
+    if (!isAtArticleSite(page.get())) {
       return new Reading.Nothing();
     }
     if (!articles.on()) {

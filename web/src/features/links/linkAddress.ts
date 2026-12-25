@@ -28,7 +28,10 @@ export function addressProblem(
   return isTooLong(address, MAX_ADDRESS) ? 'too_long' : undefined;
 }
 
-/** The sites with an icon of their own, by the end of their host (`sourceName`). */
+/**
+ * The sites with an icon of their own, by the end of their host (`sourceName`). None of them is
+ * offered «Сохранить текст» (`mayHaveArticle`).
+ */
 const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'instagram.com', kind: 'instagram' },
   { host: 'instagr.am', kind: 'instagram' },

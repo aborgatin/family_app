@@ -76,6 +76,25 @@ async function comes(fields: Record<string, unknown>) {
   await announceChanges();
 }
 
+/**
+ * Opens the Link, with these fields, once the device knows that the trial is on: another Link has
+ * `offered` in its «⋯» by then.
+ */
+async function openInTrial(fields: Record<string, unknown>, offered = [SAVE]) {
+  keepsArticles();
+  syncServer.seed('link', [{ ...article, ...fields }, linkRow(2, cinema.id, 'https://a.example/')]);
+  const user = userEvent.setup();
+  const app = renderApp(OTHER);
+  await openMoreMenu(user);
+  await waitFor(() => {
+    expect(menuEntries()).toEqual(offered);
+  });
+  await user.keyboard('{Escape}');
+  await app.router.navigate(LINK);
+  await opened();
+  return user;
+}
+
 describe('«Сохранить текст» in «⋯»', () => {
   it('has the article kept, and shows it once it is there', async () => {
     keepsArticles();
@@ -134,15 +153,9 @@ describe('«Сохранить текст» in «⋯»', () => {
     'https://www.instagram.com/olga.hike/',
     'https://www.threads.com/@olga.hike',
     'https://t.me/marina_pechet',
-  ])('is not there for a known source: %s', async (address) => {
-    keepsArticles();
-    syncServer.seed('link', [{ ...article, address }, linkRow(2, cinema.id, 'https://a.example/')]);
-    const user = userEvent.setup();
-    const app = renderApp(OTHER);
-    expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
-
-    await app.router.navigate(LINK);
-    await opened();
+    'https://youtu.be/dune',
+  ])('is not there for a known source or YouTube, so no «⋯»: %s', async (address) => {
+    await openInTrial({ address });
 
     expect(more()).not.toBeInTheDocument();
   });
@@ -152,51 +165,14 @@ describe('«Сохранить текст» in «⋯»', () => {
     'https://www.youtube.com/watch?v=dune',
     'https://m.youtube.com/watch?v=dune',
   ])('is not there for YouTube, only «Скачать» of the video: %s', async (address) => {
-    keepsArticles();
     downloaderServer();
-    syncServer.seed('link', [{ ...article, address }, linkRow(2, cinema.id, 'https://a.example/')]);
-    const user = userEvent.setup();
-    const app = renderApp(OTHER);
-    await openMoreMenu(user);
-    await waitFor(() => {
-      expect(menuEntries()).toEqual(['Скачать', SAVE]); // The trial is known to be on by now.
-    });
-    await user.keyboard('{Escape}');
-
-    await app.router.navigate(LINK);
-    await opened();
+    const user = await openInTrial({ address }, ['Скачать', SAVE]);
 
     expect(await entries(user)).toEqual(['Скачать']);
   });
 
-  it('leaves no «⋯» for YouTube when there is nothing else in it', async () => {
-    keepsArticles();
-    syncServer.seed('link', [
-      { ...article, address: 'https://youtu.be/dune' },
-      linkRow(2, cinema.id, 'https://a.example/'),
-    ]);
-    const user = userEvent.setup();
-    const app = renderApp(OTHER);
-    expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
-
-    await app.router.navigate(LINK);
-    await opened();
-
-    expect(more()).not.toBeInTheDocument();
-  });
-
   it('is not there for a video from the phone', async () => {
-    keepsArticles();
-    syncServer.seed('link', [
-      { ...article, address: null, videoId: 'v1', videoSize: 3e6 },
-      linkRow(2, cinema.id, 'https://a.example/'),
-    ]);
-    const user = userEvent.setup();
-    const app = renderApp(OTHER);
-    expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
-
-    await app.router.navigate(LINK);
-    await opened();
+    await openInTrial({ address: null, videoId: 'v1', videoSize: 3e6 });
 
     expect(more()).not.toBeInTheDocument();
   });
@@ -282,6 +258,23 @@ describe('Keeping an article that didn’t work', () => {
       expect(screen.queryByText('Сохраняем пост…')).not.toBeInTheDocument();
     });
     expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+  });
+
+  // Asked for before the app left YouTube out: the server refuses it now.
+  it('can’t be tried again on YouTube', async () => {
+    await openInTrial({ address: 'https://youtu.be/dune', pageState: 'FAILED' });
+
+    expect(await screen.findByText('Не получилось скачать')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Попробовать ещё раз' })).not.toBeInTheDocument();
+  });
+
+  it('can’t be got again on YouTube, only deleted', async () => {
+    const { page, summary } = keptArticle(article, 'Вера Колесова', PARTS);
+    syncServer.seed('kept_page', [page]);
+
+    const user = await openInTrial({ ...summary, address: 'https://youtu.be/dune' });
+
+    expect(await entries(user)).toEqual(['Удалить сохранённое']);
   });
 
   it('can be tried again while the trial is on', async () => {

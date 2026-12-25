@@ -105,24 +105,12 @@ class ArticlesTest extends PreviewTest {
         "https://www.instagram.com/olga.hike/",
         "https://www.threads.com/@olga.hike",
         "https://t.me/marina_pechet",
-      })
-  void aKnownSourceHasNoArticles(String address) throws Exception {
-    save(address);
-
-    ask(boris, film, 409);
-
-    assertThat(state()).isNull();
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
         "https://youtu.be/dune",
         "https://www.youtube.com/watch?v=dune",
         "https://YouTube.com/shorts/dune",
         "https://m.youtube.com/watch?v=dune",
       })
-  void aYouTubePageHoldsAVideoNotAnArticle(String address) throws Exception {
+  void aKnownSourceAndYouTubeHaveNoArticles(String address) throws Exception {
     save(address);
 
     ask(boris, film, 409);

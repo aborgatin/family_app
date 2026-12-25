@@ -243,9 +243,12 @@ export function canAskForArticle(link: Link, articles: boolean): boolean {
   );
 }
 
-/** Whether the server takes asking again for what the Link has or failed to get. */
+/**
+ * Whether the server takes asking again for what the Link has or failed to get: a post it can read,
+ * or an article while the trial is on. Of YouTube it takes neither.
+ */
 export function canAskAgain(link: Link, articles: boolean): boolean {
-  return articles || !isArticle(link);
+  return link.pageReadable === true || (articles && mayHaveArticle(link.address));
 }
 
 function isUnderWay({ pageState }: Link): boolean {

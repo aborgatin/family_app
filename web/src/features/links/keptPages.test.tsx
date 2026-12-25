@@ -169,7 +169,7 @@ describe('A Link whose page is being kept', () => {
 
   it('that failed can be tried again', async () => {
     const asked = asksForPages();
-    syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
+    syncServer.seed('link', [{ ...post, pageReadable: true, pageState: 'FAILED' }]);
     const user = userEvent.setup();
     renderApp(LINK);
     expect(await screen.findByText('Не получилось скачать')).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('A Link whose page is being kept', () => {
 
   it('can be tried again only with a connection, and says so', async () => {
     const asked = asksForPages();
-    syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
+    syncServer.seed('link', [{ ...post, pageReadable: true, pageState: 'FAILED' }]);
     const user = userEvent.setup();
     renderApp(LINK);
     const retry = await screen.findByRole('button', { name: 'Попробовать ещё раз' });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { i18n } from '@/shared/i18n';
-import { addressProblem, fullAddress, linkSource, sourceName } from './linkAddress';
+import { addressProblem, fullAddress, linkSource, mayHaveArticle, sourceName } from './linkAddress';
 
 // What the app takes for a web address (the server's `LinkDetails` checks the same) and the source
 // a Link's row names (#262).
@@ -93,5 +93,19 @@ describe('A Link’s source', () => {
     [null, 'С телефона'],
   ])('%s is called «%s»', (address, name) => {
     expect(sourceName(address, i18n.t)).toBe(name);
+  });
+
+  it.each([
+    ['https://example.com/a', true],
+    ['https://telegram.org/blog/a', true],
+    ['https://notyoutube.com/a', true],
+    ['https://t.me/channel', false],
+    ['https://www.instagram.com/olga.hike/', false],
+    ['https://www.threads.com/@olga.hike', false],
+    ['https://youtu.be/abc', false],
+    ['https://m.youtube.com/watch?v=abc', false],
+    [null, false],
+  ])('%s may have an article: %s', (address, may) => {
+    expect(mayHaveArticle(address)).toBe(may);
   });
 });
