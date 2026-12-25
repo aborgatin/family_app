@@ -67,6 +67,13 @@ class SavedLinksRedoneTest {
     LockWaits.waitUntil(() -> app.field(link, "pageDescription") != null);
   }
 
+  /** The pages asked for, but those that posts are kept from ({@link PostsOfSavedLinksTest}). */
+  static List<String> asked(Running app) {
+    return app.internet().requests().stream()
+        .filter(address -> !address.endsWith("/embed/captioned/"))
+        .toList();
+  }
+
   /** Waits until a Link saved now has its preview: whatever was due before is tried by then. */
   void newLinkRead(Running app) throws Exception {
     // The first may be read before what is due; the second, saved after that, no more is.
@@ -280,7 +287,7 @@ class SavedLinksRedoneTest {
                   assertThat(SyncRequests.fieldsOf(row)).containsEntry("folderId", own.toString()));
       assertThat(SyncRequests.change(app.anna(), before, "link", deleted)).isNull();
       assertThat(SyncRequests.change(app.anna(), before, "link", video)).isNull();
-      assertThat(app.internet().requests()).containsExactly(SOUP);
+      assertThat(asked(app)).containsExactly(SOUP);
     }
   }
 
@@ -370,7 +377,7 @@ class SavedLinksRedoneTest {
       }
       assertThat(app.field(walk, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
       assertThat(app.field(article, "title")).isNull();
-      assertThat(app.internet().requests()).hasSize(2).doesNotContain(SOUP, WALK);
+      assertThat(asked(app)).hasSize(2).doesNotContain(SOUP, WALK);
     }
   }
 
@@ -396,7 +403,7 @@ class SavedLinksRedoneTest {
       answer.countDown();
       awaitRedone(app, last);
 
-      assertThat(app.internet().requests()).containsExactly(WALK, newOne, SOUP);
+      assertThat(asked(app)).containsExactly(WALK, newOne, SOUP);
     }
   }
 }
