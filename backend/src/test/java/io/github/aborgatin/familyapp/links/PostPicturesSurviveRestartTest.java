@@ -63,16 +63,7 @@ class PostPicturesSurviveRestartTest {
       internet.answers(quick, 200, "image/jpeg", Photos.jpeg(30, 20));
       internet.answers(SLOW, 200, "image/jpeg", Photos.jpeg(40, 20));
       if (beingRead.getCount() > 0) {
-        internet.handles(
-            SLOW,
-            exchange -> {
-              beingRead.countDown();
-              try {
-                Thread.sleep(TimeUnit.MINUTES.toMillis(1));
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              }
-            });
+        internet.neverAnswers(SLOW, beingRead);
       }
       internet.page(
           DELETED, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.picture(quick)).html());
@@ -111,12 +102,12 @@ class PostPicturesSurviveRestartTest {
           {"email":"anna@example.com","password":"secret123","displayName":"Анна",
            "grammaticalGender":"FEMININE"}
           """);
-      push(anna, LinkOperations.folder(folder, "Кино", "PRIVATE"));
-      push(anna, LinkOperations.link(deleted, folder, DELETED));
+      anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
+      anna.pushApplied(LinkOperations.link(deleted, folder, DELETED));
       LockWaits.waitUntil(() -> pictures(anna).size() == 1);
       store.failDeletes();
-      push(anna, SyncRequests.delete("link", deleted));
-      push(anna, LinkOperations.link(UUID.randomUUID(), folder, BEING_READ));
+      anna.pushApplied(SyncRequests.delete("link", deleted));
+      anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, BEING_READ));
       assertThat(beingRead.await(10, TimeUnit.SECONDS)).isTrue();
       assertThat(store.keys()).hasSize(2);
     }
@@ -141,11 +132,6 @@ class PostPicturesSurviveRestartTest {
     } catch (IOException | InterruptedException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static void push(HttpDevice device, String operation) throws Exception {
-    assertThat(device.send("POST", "/api/sync/push", "{\"operations\":[" + operation + "]}").body())
-        .contains("\"applied\"");
   }
 
   private static ConfigurableApplicationContext startApp(Class<?>... more) {

@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.links;
 
-import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import io.github.aborgatin.familyapp.links.page.KeptContent;
 import io.github.aborgatin.familyapp.links.page.KeptMedia;
@@ -13,11 +12,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,7 +33,7 @@ class PostPictures {
   private final UnusedPostPictures unused;
   private final KeptPageRepository pages;
   private final LinkRepository links;
-  private final FolderRepository folders;
+  private final SeenPictures seen;
   private final Clock clock;
 
   PostPictures(
@@ -45,14 +42,14 @@ class PostPictures {
       UnusedPostPictures unused,
       KeptPageRepository pages,
       LinkRepository links,
-      FolderRepository folders,
+      SeenPictures seen,
       Clock clock) {
     this.fetch = fetch;
     this.files = files;
     this.unused = unused;
     this.pages = pages;
     this.links = links;
-    this.folders = folders;
+    this.seen = seen;
     this.clock = clock;
   }
 
@@ -111,22 +108,12 @@ class PostPictures {
     draft.pictureIds().forEach(unused::add);
   }
 
-  /**
-   * The picture, a JPEG, of a Link the Member sees; {@code link.picture_not_found} (404) else, or
-   * when the store has lost it.
-   */
+  /** The picture, a JPEG, as {@link SeenPictures#read}. */
   byte[] read(UUID pictureId, UUID memberId) {
-    return pages
-        .findByPicture(pictureId)
-        .flatMap(page -> links.findById(page.linkId()))
-        .flatMap(link -> folders.findById(link.folderId()))
-        .filter(folder -> folder.visibleTo(memberId))
-        .flatMap(folder -> files.get(UnusedPostPictures.objectKey(pictureId)))
-        .orElseThrow(
-            () ->
-                new ApiException(
-                    HttpStatus.NOT_FOUND,
-                    "link.picture_not_found",
-                    Map.of("pictureId", pictureId.toString())));
+    return seen.read(
+        pages.findByPicture(pictureId).flatMap(page -> links.findById(page.linkId())),
+        pictureId,
+        UnusedPostPictures.objectKey(pictureId),
+        memberId);
   }
 }

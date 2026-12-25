@@ -54,27 +54,14 @@ class PreviewsSurviveRestartTest {
       internet.page(WAITING, "<title>Ждала</title>");
       internet.page(THREAD_WAITING, ThreadsPage.of("olga.hike", "Ждал").html());
       if (beingRead.getCount() > 0) {
-        neverAnswers(internet, BEING_READ, beingRead);
-        neverAnswers(internet, THREAD_BEING_READ, threadBeingRead);
+        internet.neverAnswers(BEING_READ, beingRead);
+        internet.neverAnswers(THREAD_BEING_READ, threadBeingRead);
       } else {
         internet.page(THREAD_BEING_READ, ThreadsPage.at("olga.hike", 5, "Читался").html());
         internet.page(BEING_READ, "<title>Читалась</title>");
       }
       return internet;
     }
-  }
-
-  private static void neverAnswers(FakeInternet internet, String address, CountDownLatch asked) {
-    internet.handles(
-        address,
-        exchange -> {
-          asked.countDown();
-          try {
-            Thread.sleep(TimeUnit.MINUTES.toMillis(1));
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
-        });
   }
 
   /** The app was stopped for some minutes. */
@@ -105,13 +92,13 @@ class PreviewsSurviveRestartTest {
           {"email":"anna@example.com","password":"secret123","displayName":"Анна",
            "grammaticalGender":"FEMININE"}
           """);
-      push(anna, LinkOperations.folder(folder, "Кино", "PRIVATE"));
-      push(anna, LinkOperations.link(read, folder, BEING_READ));
+      anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
+      anna.pushApplied(LinkOperations.link(read, folder, BEING_READ));
       assertThat(beingRead.await(10, TimeUnit.SECONDS)).isTrue();
-      push(anna, LinkOperations.link(waiting, folder, WAITING));
-      push(anna, LinkOperations.link(UUID.randomUUID(), folder, THREAD_BEING_READ));
+      anna.pushApplied(LinkOperations.link(waiting, folder, WAITING));
+      anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, THREAD_BEING_READ));
       assertThat(threadBeingRead.await(10, TimeUnit.SECONDS)).isTrue();
-      push(anna, LinkOperations.link(UUID.randomUUID(), folder, THREAD_WAITING));
+      anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, THREAD_WAITING));
     }
 
     try (ConfigurableApplicationContext app = startApp(Later.class)) {
@@ -137,11 +124,6 @@ class PreviewsSurviveRestartTest {
     } catch (IOException | InterruptedException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static void push(HttpDevice device, String operation) throws Exception {
-    assertThat(device.send("POST", "/api/sync/push", "{\"operations\":[" + operation + "]}").body())
-        .contains("\"applied\"");
   }
 
   private static ConfigurableApplicationContext startApp(Class<?>... more) {

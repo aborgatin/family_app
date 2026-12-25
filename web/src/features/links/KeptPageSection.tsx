@@ -12,10 +12,11 @@ import type { Link, Links } from './useLinks';
 const LINES = 8;
 
 /**
- * The Link's Kept page on its screen: the pictures of its first post, those of later ones only where
- * it is read; who wrote it and that post's text, whole when it is short and alone, else its start and «Читать полностью» (`LinkReadingPage`); under it that it isn't
- * complete. While there is none, that the server is keeping it, or that it failed («Попробовать ещё
- * раз»); of anything else, nothing.
+ * The Link's Kept page on its screen: the pictures of its first post (those of later ones show only
+ * where it is read); who wrote it and that post's text, whole when it is short and alone, else its
+ * start and «Читать полностью» (`LinkReadingPage`); under it that it isn't complete. While there is
+ * none, that the server is keeping it, or that it failed («Попробовать ещё раз»); of anything else,
+ * nothing.
  */
 export function KeptPageSection({
   link,

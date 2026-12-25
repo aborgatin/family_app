@@ -9,9 +9,9 @@ import { useLinks, type Link } from './useLinks';
 
 /**
  * A Link's Kept page to read (`/links/:linkId/read`), titled with who wrote it and how many posts
- * there are: every post whole, in order, a line between, its pictures under its text, and whether it
- * is complete; back to the Link. The texts are in the local store, so they need no connection. One that goes while open, or its
- * Link, says so.
+ * there are: every post whole, in order, a line between, its pictures under its text, and whether
+ * the page is complete; back to the Link. The texts are in the local store, so they need no
+ * connection; the pictures do. One that goes while open, or its Link, says so.
  */
 export function LinkReadingPage() {
   const { t } = useTranslation();

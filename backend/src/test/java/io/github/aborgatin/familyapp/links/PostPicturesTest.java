@@ -31,7 +31,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.lang.Nullable;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
@@ -58,20 +57,6 @@ class PostPicturesTest extends PreviewTest {
     internet.page(POST, page.html());
     save(POST);
     LockWaits.waitUntil(() -> kept(boris, film) != null);
-  }
-
-  /** The Kept page of the Link as the device pulls it; {@code null} without one. */
-  @Nullable
-  static Map<String, Object> kept(Browser device, UUID link) {
-    try {
-      return SyncRequests.changes(device, "kept_page").stream()
-          .map(SyncRequests::fieldsOf)
-          .filter(fields -> link.toString().equals(fields.get("linkId")))
-          .findFirst()
-          .orElse(null);
-    } catch (Exception e) {
-      throw new IllegalStateException(e);
-    }
   }
 
   /** What each post of «film» shows, in order. */
@@ -340,21 +325,13 @@ class PostPicturesTest extends PreviewTest {
         switch (deleted) {
           case "link" -> film;
           case "folder" -> cinema;
-          default -> pageOfFilm();
+          default -> keptPageId(anna, film);
         };
     pushApplied(anna, SyncRequests.delete(deleted, target));
 
     assertThat(get(anna, id).getStatus()).isEqualTo(404);
     LockWaits.waitUntil(() -> stored().equals(others));
     assertThat(others).hasSize(1);
-  }
-
-  UUID pageOfFilm() throws Exception {
-    return SyncRequests.changes(anna, "kept_page").stream()
-        .filter(change -> film.toString().equals(SyncRequests.fieldsOf(change).get("linkId")))
-        .map(change -> UUID.fromString((String) change.get("id")))
-        .findFirst()
-        .orElseThrow();
   }
 
   @Test
@@ -391,20 +368,8 @@ class PostPicturesTest extends PreviewTest {
   void aLinkDeletedWhileItsPicturesAreReadLeavesNone() throws Exception {
     CountDownLatch asked = new CountDownLatch(1);
     CountDownLatch answer = new CountDownLatch(1);
-    byte[] file = Photos.jpeg(30, 20);
-    String slow = "http://pictures.example/slow.jpg?e=1";
-    internet.handles(
-        slow,
-        exchange -> {
-          asked.countDown();
-          try {
-            answer.await(10, TimeUnit.SECONDS);
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
-          exchange.sendResponseHeaders(200, file.length);
-          exchange.getResponseBody().write(file);
-        });
+    String slow = at("slow", Photos.jpeg(30, 20));
+    internet.held(slow, asked, answer);
     internet.page(
         POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200), picture(slow)).html());
     save(POST);

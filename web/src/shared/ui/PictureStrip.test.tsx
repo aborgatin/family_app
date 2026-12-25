@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/shared/i18n';
-import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
+import { layOutStrips, scrollSlowly, scrollStrip } from '@/test/pictureStrip';
 import { PictureStrip, type StripItem } from './PictureStrip';
 
 // The pictures of a post, one at a time and moved sideways (#310). Real swiping is checked in
@@ -100,7 +100,7 @@ describe('PictureStrip', () => {
   it('keeps the place it goes to while it is still on its way there', async () => {
     const user = userEvent.setup();
     render(<PictureStrip items={[picture(1), picture(2), picture(3)]} />);
-    Element.prototype.scrollTo = () => undefined;
+    scrollSlowly();
 
     await user.click(next());
     act(() => {
@@ -123,7 +123,7 @@ describe('PictureStrip', () => {
   it('follows a finger that stops it on its way', async () => {
     const user = userEvent.setup();
     render(<PictureStrip items={[picture(1), picture(2), picture(3)]} />);
-    Element.prototype.scrollTo = () => undefined;
+    scrollSlowly();
     await user.keyboard('{Tab}{End}');
     expect(screen.getByText('3/3')).toBeInTheDocument();
 

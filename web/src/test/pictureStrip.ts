@@ -9,10 +9,26 @@ const WIDTH = 400;
  */
 export function layOutStrips() {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH);
-  // jsdom has no such method to spy on.
-  Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
+  spyOnScrollTo().mockImplementation(function (this: Element, to?: ScrollToOptions | number) {
     scrollStrip(this, (typeof to === 'object' ? (to.left ?? 0) : 0) / WIDTH);
-  };
+  });
+}
+
+/** After `layOutStrips`: a scroll asked for only begins, and the test moves the strip itself. */
+export function scrollSlowly() {
+  spyOnScrollTo().mockImplementation(() => undefined);
+}
+
+function spyOnScrollTo() {
+  // jsdom has no such method, and only one that is there can be spied on.
+  if (!('scrollTo' in Element.prototype)) {
+    Object.defineProperty(Element.prototype, 'scrollTo', {
+      value: () => undefined,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return vi.spyOn(Element.prototype, 'scrollTo');
 }
 
 /** Scrolls the strip sideways as a finger does: to its `place`th picture from 0, or between two. */

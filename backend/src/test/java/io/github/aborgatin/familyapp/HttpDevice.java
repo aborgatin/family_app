@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -59,6 +61,12 @@ public final class HttpDevice {
       throws IOException, InterruptedException {
     BodyPublisher body = json == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json);
     return send(method, path, "application/json", body);
+  }
+
+  /** Pushes one sync operation, which the server must apply. */
+  public void pushApplied(String operation) throws IOException, InterruptedException {
+    assertThat(send("POST", "/api/sync/push", "{\"operations\":[" + operation + "]}").body())
+        .contains("\"applied\"");
   }
 
   /** A request with a body of any type, such as {@code multipart/form-data} (a file upload). */

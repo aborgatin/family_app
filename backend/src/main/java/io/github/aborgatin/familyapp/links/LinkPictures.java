@@ -1,12 +1,9 @@
 package io.github.aborgatin.familyapp.links;
 
-import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.files.EncryptedFiles;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -21,7 +18,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class LinkPictures {
 
   private final LinkRepository links;
-  private final FolderRepository folders;
+  private final SeenPictures seen;
   private final EncryptedFiles files;
 
   /** Deletes one object after another: a Folder's hundreds never hold up the push. */
@@ -33,9 +30,9 @@ class LinkPictures {
             return thread;
           });
 
-  LinkPictures(LinkRepository links, FolderRepository folders, EncryptedFiles files) {
+  LinkPictures(LinkRepository links, SeenPictures seen, EncryptedFiles files) {
     this.links = links;
-    this.folders = folders;
+    this.seen = seen;
     this.files = files;
   }
 
@@ -46,22 +43,10 @@ class LinkPictures {
     return pictureId;
   }
 
-  /**
-   * The picture, a JPEG, of a Link the Member sees; {@code link.picture_not_found} (404) else, or
-   * when the store has lost it.
-   */
+  /** The picture, a JPEG, as {@link SeenPictures#read}. */
   byte[] read(UUID pictureId, UUID memberId) {
-    return links
-        .findByPictureIdAndDeletedFalse(pictureId)
-        .flatMap(link -> folders.findById(link.folderId()))
-        .filter(folder -> folder.visibleTo(memberId))
-        .flatMap(folder -> files.get(objectKey(pictureId)))
-        .orElseThrow(
-            () ->
-                new ApiException(
-                    HttpStatus.NOT_FOUND,
-                    "link.picture_not_found",
-                    Map.of("pictureId", pictureId.toString())));
+    return seen.read(
+        links.findByPictureIdAndDeletedFalse(pictureId), pictureId, objectKey(pictureId), memberId);
   }
 
   /**

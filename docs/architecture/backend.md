@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1552,9 +1552,10 @@ Written only by the push and read only by the pull, but for the pictures of cove
 
 `SmallPictures` makes the small JPEG that is stored out of a file anybody could have sent (#253,
 #263): JPEG or PNG by its content, its `Limits` checked before decoding, the right way up, no
-metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
-wait for a Recipe's cover, nor the other way round. A stranger's picture takes at most ~75 MB
-meanwhile, on top of a cover's (`CoverImage`). `UnusablePictureException` says why there is
+metadata. Each maker has its own limits and reads one picture at a time, so the three (a Recipe's
+cover, a Link's preview, a post's pictures) never wait for each other. A stranger's picture takes at
+most ~75 MB meanwhile; one of a preview and one of a post may be read at once, on top of a cover's
+(`CoverImage`). `UnusablePictureException` says why there is
 none; the caller's error codes are its own. A JPEG's scans are counted as production's reader
 meets them (the libjpeg inside Temurin's JRE), which is more lenient than the one of Homebrew's JDK:
 try a change to the count on the image's JRE too.
@@ -1562,11 +1563,12 @@ try a change to the count on the image's JRE too.
 ### `files`
 
 Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
-(`medical`), covers (`recipes`) and Links' pictures (`links`). A module keeps its own prefix of
-keys. Links' videos are stored apart (`LargeEncryptedFiles`).
+(`medical`), covers (`recipes`), Links' pictures and their posts' (`links`). A module keeps its own
+prefix of keys. Links' videos are stored apart (`LargeEncryptedFiles`).
 
 - `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
-  `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
+  `delete(key)`, which logs a failure and never throws, `deleteOrFail(key)`, which throws, so the
+  caller can try again (posts' pictures, #310), and `deleteAfterCommit(key, unused)`, which
   asks `unused` after the commit, since a rejected operation's savepoint may have undone the delete.
   AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`, a random 12-byte nonce per file in front of the
   ciphertext, the object key as associated data.
@@ -1742,7 +1744,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
 | 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |
-| 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
+| 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}` and `GET /api/links/kept-pages/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
 | 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB, 60 megapixels, 65,535 pixels a side or 30 scans   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |

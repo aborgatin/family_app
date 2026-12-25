@@ -1,7 +1,15 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, keptPicture, linkRow, linkRows, type KeptPost } from '@/test/links';
+import {
+  folderRow,
+  keptPage,
+  keptPicture,
+  linkRow,
+  linkRows,
+  type KeptPostSeed,
+} from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -31,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function seedKept(posts: KeptPost[], link: Record<string, unknown> = {}) {
+function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
   const { page, summary } = keptPage(post, 'anna.kino', posts);
   syncServer.seed('link', [{ ...post, ...summary, ...link }]);
   syncServer.seed('kept_page', [page]);
@@ -47,7 +55,7 @@ function strip(place: number): HTMLElement {
 const shownIn = (element: Element) =>
   [...element.querySelectorAll('img')].map((picture) => picture.getAttribute('src'));
 function expectBefore(a: Element, b: Element) {
-  expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(isAfter(b, a)).toBe(true);
 }
 const carousel = (n: number) =>
   Array.from({ length: n }, (_, i) => keptPicture(`p${String(i + 1)}`));

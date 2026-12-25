@@ -69,15 +69,7 @@ class KeptPagesTest extends PreviewTest {
   /** The Kept page of «film» as the device pulls it; {@code null} without one. */
   @Nullable
   Map<String, Object> kept(Browser device) {
-    try {
-      return SyncRequests.changes(device, "kept_page").stream()
-          .map(SyncRequests::fieldsOf)
-          .filter(fields -> film.toString().equals(fields.get("linkId")))
-          .findFirst()
-          .orElse(null);
-    } catch (Exception e) {
-      throw new IllegalStateException(e);
-    }
+    return kept(device, film);
   }
 
   Map<String, Object> awaitKept() throws Exception {
@@ -633,10 +625,7 @@ class KeptPagesTest extends PreviewTest {
     answers(POST, 200, ThreadsPage.of("olga.hike", "Раз", "Два").html());
     save(POST);
     awaitKept();
-    return SyncRequests.changes(boris, "kept_page").stream()
-        .map(change -> UUID.fromString((String) change.get("id")))
-        .findFirst()
-        .orElseThrow();
+    return keptPageId(boris, film);
   }
 
   /** What the device pulls of the Kept page since then: its tombstone, no text. */

@@ -22,6 +22,10 @@ final class ThreadsPage {
       "\"media_type\":19,\"carousel_media\":null,\"video_versions\":null,"
           + "\"image_versions2\":{\"candidates\":[]}";
 
+  private static final String VIDEO =
+      "\"media_type\":2,"
+          + "\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],";
+
   private final String account;
   private final int first;
   private final List<String> thread;
@@ -133,14 +137,12 @@ final class ThreadsPage {
 
   /** A video, with a cover at this address. */
   static String video(String cover) {
-    return "\"media_type\":2,\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],"
-        + candidates(cover);
+    return VIDEO + candidates(cover);
   }
 
   /** A video without a cover. */
   static String videoAlone() {
-    return "\"media_type\":2,\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],"
-        + "\"image_versions2\":{\"candidates\":[]}";
+    return VIDEO + "\"image_versions2\":{\"candidates\":[]}";
   }
 
   private static String candidates(String address) {

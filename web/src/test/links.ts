@@ -62,7 +62,7 @@ export function linkRow(
 }
 
 /** A post of a Kept page, its text alone or with what it shows (#310). */
-export type KeptPost = string | { text: string; media: KeptMediaRow[] };
+export type KeptPostSeed = string | { text: string; media: KeptMediaRow[] };
 interface KeptMediaRow {
   kind: string;
   pictureId: string | null;
@@ -87,15 +87,15 @@ export function keptPicture(
 export function keptPage(
   link: { id: string },
   author: string,
-  texts: KeptPost[],
+  posts: KeptPostSeed[],
   incomplete = false,
 ) {
-  const parts = texts.map((post) => ({
+  const parts = posts.map((post) => ({
     kind: 'POST',
     // As the server sends it: `media` only of a post that has some.
     ...(typeof post === 'string' ? { text: post } : post),
   }));
-  const media = texts.flatMap((post) => (typeof post === 'string' ? [] : post.media));
+  const media = posts.flatMap((post) => (typeof post === 'string' ? [] : post.media));
   return {
     page: {
       id: link.id.replace(/^......../, '9a9e0000'),
@@ -105,7 +105,7 @@ export function keptPage(
     },
     summary: {
       pageState: null,
-      keptPosts: texts.length,
+      keptPosts: posts.length,
       keptPictures: media.filter(({ kind }) => kind === 'PICTURE').length,
       keptIncomplete: incomplete,
     },

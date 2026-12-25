@@ -121,7 +121,12 @@ public final class FakeInternet implements Internet, DisposableBean {
   /** As {@link #page}, but counts {@code asked} down and answers once {@code answer} is. */
   public void heldPage(String address, String html, CountDownLatch asked, CountDownLatch answer) {
     page(address, html);
-    HttpHandler page = answers.get(address);
+    held(address, asked, answer);
+  }
+
+  /** What answers the address counts {@code asked} down first, and waits for {@code answer}. */
+  public void held(String address, CountDownLatch asked, CountDownLatch answer) {
+    HttpHandler answered = answers.get(address);
     handles(
         address,
         exchange -> {
@@ -131,7 +136,21 @@ public final class FakeInternet implements Internet, DisposableBean {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           }
-          page.handle(exchange);
+          answered.handle(exchange);
+        });
+  }
+
+  /** The address counts {@code asked} down and is silent, for longer than any test waits. */
+  public void neverAnswers(String address, CountDownLatch asked) {
+    handles(
+        address,
+        exchange -> {
+          asked.countDown();
+          try {
+            Thread.sleep(TimeUnit.MINUTES.toMillis(1));
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
         });
   }
 

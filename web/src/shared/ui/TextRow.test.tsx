@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { GroupedSection } from './GroupedSection';
 import { TextRow } from './TextRow';
 
@@ -14,9 +15,7 @@ describe('TextRow', () => {
       </GroupedSection>,
     );
 
-    const text = screen.getByText('Пластыри');
-    const below = screen.getByText('фото');
-    expect(text.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(isAfter(screen.getByText('фото'), screen.getByText('Пластыри'))).toBe(true);
     expect(screen.getByText('другое')).toBeInTheDocument();
     expect(container.querySelectorAll('p')).toHaveLength(1);
   });

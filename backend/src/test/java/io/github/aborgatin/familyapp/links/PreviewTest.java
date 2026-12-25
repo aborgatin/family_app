@@ -15,6 +15,8 @@ import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,6 +99,27 @@ abstract class PreviewTest {
   static Object field(Browser device, UUID link, String name) {
     try {
       return SyncRequests.fields(device, "link", link).get(name);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The Kept page of the Link as the device pulls it; {@code null} without one. */
+  @Nullable
+  static Map<String, Object> kept(Browser device, UUID link) {
+    return keptRow(device, link).map(SyncRequests::fieldsOf).orElse(null);
+  }
+
+  /** The id of the Link's Kept page, which there is. */
+  static UUID keptPageId(Browser device, UUID link) {
+    return UUID.fromString((String) keptRow(device, link).orElseThrow().get("id"));
+  }
+
+  private static Optional<Map<String, Object>> keptRow(Browser device, UUID link) {
+    try {
+      return SyncRequests.changes(device, "kept_page").stream()
+          .filter(row -> link.toString().equals(SyncRequests.fieldsOf(row).get("linkId")))
+          .findFirst();
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
