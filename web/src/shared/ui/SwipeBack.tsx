@@ -129,6 +129,15 @@ export function SwipeBack() {
       follow(undefined);
     }
 
+    /**
+     * Once a swipe has set out, the page must not scroll under it: a thumb moves in an arc, and iOS
+     * starts to scroll as soon as it drifts up or down, which cancels the touch (`touch-action` stops
+     * only the sideways part). The pointer's own event for the same move comes first.
+     */
+    function keepFromScrolling(event: TouchEvent) {
+      if (swipe?.direction !== undefined && event.cancelable) event.preventDefault();
+    }
+
     function click(event: MouseEvent) {
       if (Date.now() >= clickIgnoredUntil) return;
       clickIgnoredUntil = 0;
@@ -141,6 +150,8 @@ export function SwipeBack() {
     document.addEventListener('pointermove', move, true);
     document.addEventListener('pointerup', up, true);
     document.addEventListener('pointercancel', cancel, true);
+    // Not passive, as browsers make it by default here: it prevents.
+    document.addEventListener('touchmove', keepFromScrolling, { capture: true, passive: false });
     document.addEventListener('click', click, true);
     return () => {
       window.clearTimeout(flickEnd);
@@ -148,6 +159,7 @@ export function SwipeBack() {
       document.removeEventListener('pointermove', move, true);
       document.removeEventListener('pointerup', up, true);
       document.removeEventListener('pointercancel', cancel, true);
+      document.removeEventListener('touchmove', keepFromScrolling, true);
       document.removeEventListener('click', click, true);
     };
   }, []);

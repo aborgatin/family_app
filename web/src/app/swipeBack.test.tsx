@@ -185,6 +185,25 @@ describe('Which touches go back', () => {
     expect(await wentBack()).toBe(false);
   });
 
+  it('keeps the page from scrolling once it has set out, and only then', async () => {
+    const { title } = await openSettings();
+    /** Whether the browser may scroll with this move of the finger. */
+    const scrolls = () => fireEvent.touchMove(title);
+
+    const finger = touch(title, [100, 300]).move(105, 300);
+    expect(scrolls()).toBe(true);
+    finger.move(120, 300);
+    expect(scrolls()).toBe(false);
+    finger.move(200, 360);
+    expect(scrolls()).toBe(false);
+    finger.cancel();
+    expect(scrolls()).toBe(true);
+
+    const down = touch(title, [100, 300]).move(100, 320);
+    expect(scrolls()).toBe(true);
+    down.lift();
+  });
+
   it('a second finger on the screen cancels it', async () => {
     const { title, wentBack } = await openSettings();
 

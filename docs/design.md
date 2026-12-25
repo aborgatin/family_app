@@ -956,7 +956,9 @@ numbers are in `sidewaysSwipe.ts` only:
 | Called off | 80px back from the furthest point; 80px on again from there counts once more |
 | Quick flick | from 40px, within 0.3 s |
 
-A second finger, or the browser taking the touch over to scroll, cancels it. What is under the
+A second finger, or the browser taking the touch over to scroll, cancels it. Once a swipe has set
+out the page is kept from scrolling (its `touchmove` is prevented): on iOS a thumb that drifts down
+would else start a scroll and end the swipe. What is under the
 finger may leave the screen meanwhile (rows arrive): the swipe goes on. A click that follows a
 swipe is swallowed, and no long-press menu opens.
 
