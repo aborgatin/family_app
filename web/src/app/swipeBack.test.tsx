@@ -172,7 +172,7 @@ describe('Which touches go back', () => {
     const { title, wentBack } = await openSettings();
 
     const finger = touch(title, [100, 300]).move(340, 300).wait(1_000);
-    finger.move(260, 300).lift();
+    finger.move(320, 300).lift();
 
     expect(await wentBack()).toBe(false);
   });
@@ -271,17 +271,17 @@ describe('The circle at the left edge', () => {
     expect(backIndicator()).toBe('none');
   });
 
-  it('turns grey 80px back from the furthest point, and blue 80px on from there', async () => {
+  it('is no longer full 16px back from the furthest point, and full again as far on', async () => {
     const { title } = await openSettings();
 
     const finger = touch(title, [100, 300]).move(300, 300).wait(1_000).move(340, 300);
-    finger.move(261, 300);
+    finger.move(325, 300);
     expect(backIndicator()).toBe('blue');
-    finger.move(260, 300);
+    finger.move(324, 300);
     expect(backIndicator()).toBe('grey');
-    finger.move(240, 300).move(319, 300);
+    finger.move(339, 300);
     expect(backIndicator()).toBe('grey');
-    finger.move(320, 300);
+    finger.move(340, 300);
     expect(backIndicator()).toBe('blue');
     finger.lift();
   });
@@ -308,7 +308,7 @@ describe('The circle at the left edge', () => {
     expect(fill()).toBe('75%');
     finger.move(180, 300);
     expect(fill()).toBe('100%');
-    finger.move(340, 300);
+    finger.move(340, 300).move(330, 300);
     expect(fill()).toBe('100%');
     finger.move(300, 300);
     expect(fill()).toBe('50%');

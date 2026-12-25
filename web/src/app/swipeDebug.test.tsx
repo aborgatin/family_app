@@ -50,10 +50,10 @@ describe('«Отладка свайпов»', () => {
 
     const finger = touch(title, [100, 300]).move(120, 300).wait(1_000).move(150, 310);
     expect(panel()).toHaveTextContent('Ещё 30 px');
-    finger.move(340, 310).move(300, 310);
-    expect(panel()).toHaveTextContent('Отмена: 40 px обратно');
-    expect(panel()).toHaveTextContent('Вбок сейчас: 200 px (макс. → 240, ← 0)');
-    expect(panel()).toHaveTextContent('Обратно: 40 px · вверх-вниз: 10 px');
+    finger.move(340, 310).move(330, 310);
+    expect(panel()).toHaveTextContent('Отмена: 6 px обратно');
+    expect(panel()).toHaveTextContent('Вбок сейчас: 230 px (макс. → 240, ← 0)');
+    expect(panel()).toHaveTextContent('Обратно: 10 px · вверх-вниз: 10 px');
     finger.move(250, 310).lift();
     expect(panel()).toHaveTextContent('Не сработало');
   });

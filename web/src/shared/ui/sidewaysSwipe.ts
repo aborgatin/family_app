@@ -6,8 +6,10 @@ const SWIPE = {
   direction: 10,
   /** To set out: at least so many times as far sideways as up or down. */
   slope: 2,
-  /** Far enough, however slowly; and as far back again from the furthest point calls it off. */
+  /** Far enough, however slowly. */
   far: 80,
+  /** So far back calls it off: more than a finger rolls back as it is lifted. */
+  back: 16,
   /** Far enough for a flick, a swipe that takes no longer than `flickMs`. */
   flick: 40,
   flickMs: 300,
@@ -27,12 +29,12 @@ export interface SidewaysSwipe {
   allowsLeft: boolean;
   /** Where it set out: from then on it is a swipe that way, until it is lifted. */
   direction: Direction | undefined;
-  /** It has gone far enough, and not come back as far since. */
+  /** It has gone far enough, and not come back since. */
   far: boolean;
   /** It went far enough once and came back: no flick any more. */
   calledOff: boolean;
-  /** Where (px, in its direction) it last turned: the furthest while `far`, else the nearest. */
-  turn: number;
+  /** How much of the way to `far` is done (px): more as it goes on, less as it comes back. */
+  done: number;
 }
 
 /** The swipe a touch may become, or `undefined` for one at the left edge. */
@@ -50,18 +52,18 @@ export function swipeFrom(event: PointerEvent, allowsLeft: boolean): SidewaysSwi
     direction: undefined,
     far: false,
     calledOff: false,
-    turn: 0,
+    done: 0,
   };
 }
 
 /** The swipe with its finger where it is now, or `undefined` once it set out another way. */
 export function swipeMoved<S extends SidewaysSwipe>(swipe: S, event: PointerEvent): S | undefined {
   const moved = { ...swipe, x: event.clientX, y: event.clientY };
-  if (moved.direction !== undefined) return measured(moved);
+  if (moved.direction !== undefined) return measured(moved, distance(swipe));
   if (!hasSetOut(moved.x - moved.startX, moved.y - moved.startY)) return moved;
   if (isSteep(moved)) return undefined;
-  if (moved.x > moved.startX) return measured({ ...moved, direction: 'right' });
-  return moved.allowsLeft ? measured({ ...moved, direction: 'left' }) : undefined;
+  if (moved.x > moved.startX) return measured({ ...moved, direction: 'right' }, 0);
+  return moved.allowsLeft ? measured({ ...moved, direction: 'left' }, 0) : undefined;
 }
 
 /** Whether the finger went too much up or down to set out sideways. */
@@ -69,22 +71,22 @@ export function isSteep({ startX, startY, x, y }: SidewaysSwipe): boolean {
   return Math.abs(x - startX) < SWIPE.slope * Math.abs(y - startY);
 }
 
-/** `swipe` with `far` as its finger makes it now. */
-function measured<S extends SidewaysSwipe>(swipe: S): S {
-  const gone = distance(swipe);
-  if (swipe.far) {
-    const turn = Math.max(swipe.turn, gone);
-    return turn - gone >= SWIPE.far
-      ? { ...swipe, far: false, calledOff: true, turn: gone }
-      : { ...swipe, turn };
-  }
-  const turn = Math.min(swipe.turn, gone);
-  return gone - turn >= SWIPE.far ? { ...swipe, far: true, turn: gone } : { ...swipe, turn };
+/** `swipe` with `far` and `done` as its finger makes them now, from `before` (px, in its direction). */
+function measured<S extends SidewaysSwipe>(swipe: S, before: number): S {
+  const done = Math.min(SWIPE.far, Math.max(0, swipe.done + distance(swipe) - before));
+  if (!swipe.far) return { ...swipe, done, far: done >= SWIPE.far };
+  const isOff = done <= SWIPE.far - SWIPE.back;
+  return { ...swipe, done, far: !isOff, calledOff: swipe.calledOff || isOff };
 }
 
 /** How far (px) the finger still has to go, on or back, until `far` changes. */
 export function untilTurn(swipe: SidewaysSwipe): number {
-  return SWIPE.far - Math.abs(distance(swipe) - swipe.turn);
+  return swipe.far ? swipe.done - (SWIPE.far - SWIPE.back) : SWIPE.far - swipe.done;
+}
+
+/** How full the circle is, 0 to 1: full whenever, and only when, letting go goes back. */
+export function fillOf(swipe: SidewaysSwipe): number {
+  return isFarEnough(swipe) ? 1 : swipe.done / SWIPE.far;
 }
 
 /**
@@ -94,15 +96,6 @@ export function untilTurn(swipe: SidewaysSwipe): number {
  */
 export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;
-}
-
-/**
- * How full the circle is, 0 to 1: it fills on the way to `far`, and empties on the way back to being
- * called off.
- */
-export function fillOf(swipe: SidewaysSwipe): number {
-  const left = untilTurn(swipe) / SWIPE.far;
-  return swipe.far ? left : 1 - left;
 }
 
 /** Whether lifting the finger now goes back, or to another tab. */

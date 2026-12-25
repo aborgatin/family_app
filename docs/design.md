@@ -940,9 +940,9 @@ meanwhile. The rules below are the same for both.
 height where the finger went down (it doesn't move up or down with it), over the screen, with a
 shadow; it moves nothing. `fill` with a `secondary-label` chevron, it fills from the left with
 `accent` and an `on-accent` chevron as the finger goes: full at 80px, when it also grows by a
-quarter, the sign that letting go goes back. On the way back it empties; 80px from the furthest
-point it is empty and small again: called off. It is hidden from screen readers: for them, and for a
-keyboard, there is the button.
+quarter, the sign that letting go goes back. It is full whenever letting go goes back (a quick flick
+too), and only then: 16px back calls it off, and it empties as the finger comes back, fills as it
+goes on. It is hidden from screen readers: for them, and for a keyboard, there is the button.
 
 **What counts as one** is decided as the finger is lifted; in the code these
 numbers are in `sidewaysSwipe.ts` only:
@@ -953,7 +953,7 @@ numbers are in `sidewaysSwipe.ts` only:
 | Direction decided after | 10px, until the finger is lifted |
 | Nearly horizontal, to set out | sideways at least twice the vertical move; after that up and down don't count |
 | Far enough | 80px |
-| Called off | 80px back from the furthest point; 80px on again from there counts once more |
+| Called off | 16px back (a finger rolls back a little as it is lifted); going on as far as it came back counts again |
 | Quick flick | from 40px, within 0.3 s |
 
 A second finger, or the browser taking the touch over to scroll, cancels it. Once a swipe has set
