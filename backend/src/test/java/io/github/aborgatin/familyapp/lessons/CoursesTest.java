@@ -139,6 +139,19 @@ class CoursesTest {
     assertThat(seen.get(0).standing().next()).isEmpty();
   }
 
+  @Test
+  void aResumedCourseIsDueAgainOnlyFromItsNextLesson() throws Exception {
+    course("childId", masha, swimming, "Плавание", "");
+    clock.setToday(LocalDate.of(2026, 12, 24));
+    assertThat(courses.seenBy(annaId).get(0).standing().due()).isTrue();
+
+    pushApplied(anna, SyncRequests.upsert("course", swimming, "{\"resumedDay\":\"2026-12-24\"}"));
+
+    assertThat(courses.seenBy(annaId).get(0).standing().due()).isFalse();
+    clock.setToday(TODAY);
+    assertThat(courses.seenBy(annaId).get(0).standing().due()).isTrue();
+  }
+
   /** On 4 December Anna creates a Course on Fridays from that day; then it is today again. */
   private void course(String personField, Object person, UUID id, String name, String more)
       throws Exception {

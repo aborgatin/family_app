@@ -414,6 +414,13 @@
     "dose_masculine": "{{actor}} записал приём лекарства: {{child}}",
     "dose_feminine": "{{actor}} записала приём лекарства: {{child}}",
     "monthReminder": "Пора оценить {{month}}",
+    "course": {
+      "due": "{{day}} «{{course}}», {{child}}: пора платить",
+      "ownDue": "{{day}} «{{course}}»: пора платить",
+      "sum": "{{sum}} за {{lessons}}",
+      "lessons": "За {{lessons}}",
+      "debt": "Долг {{lessons}}. {{toPay}}"
+    },
     "count": {
       "SHOPPING_one": "{{count}} товар",
       "SHOPPING_few": "{{count}} товара",

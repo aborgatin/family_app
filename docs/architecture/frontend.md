@@ -1946,9 +1946,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   the Break, counts. The walk over the days ends at a last version without weekdays, a Break
   without an end or the day a Course was finished on. `scheduleOn(versions, day)` is the schedule
   version in force on a day, the latest that applies by then. Nothing of it is stored or synced. Its
-  example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are for the
-  server's copy of the rule too; a new kind of record or answer is a new optional field there, as
-  the file's `_about` says, and the older cases stay as they are.
+  example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are run by
+  the server's copy of the rule too (backend.md "`lessons`"); a new kind of record or answer is a
+  new optional field there, as the file's `_about` says, and the older cases stay as they are.
 - **Due a Payment** (`isDue(records, lessons, today)` in `courseLessons.ts`, pure; #338): the latest
   day up to today with a Lesson that isn't cancelled decides. The count on its morning is at most
   `DUE_AT_LEFT` of the Course's `dueAt` (0, or 1 for `LAST_PAID`), no Payment is dated that day or
@@ -2307,6 +2307,9 @@ a Vite native-config-loader warning).
     the server send it (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163
     shows «Семья» opening `/` for it, so the release is not installed on a 1st (deployment.md
     "Adding an Announcement to a release").
+  - `courseReminder` (spec #330, #339): the worker writes the title from `day`, «Сегодня», or
+    «Вчера» and the date when it comes late, and the body from the Package, with the debt first when
+    `left` is below zero. `childName` is `null` for the recipient's own Course.
   - `idea` (spec #189): the server cuts `text` at 120 characters with «…».
   - `links` (ticket #264): Links added to a Shared Folder. `linkNames` are what the first three rows
     are called, cut the same way; the title counts them («Даша добавила 3 ссылки в «Кино»»,

@@ -11,7 +11,7 @@ import type {
 /*
  * The Lessons of a Course and its count of paid ones left (GLOSSARY "Lessons"), computed from its
  * records and today's date, never stored (ADR-0017). Pure: whoever calls says what day it is. The
- * example cases `cases/courseLessons.json` are for the server's copy of the rule too.
+ * example cases `cases/courseLessons.json` are run by the server's copy too (`LessonsRule`).
  */
 
 /** What the rule reads of a schedule version. */

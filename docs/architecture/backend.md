@@ -44,8 +44,10 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
   app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
-  ports run them, `goals` below), and the push payload examples,
-  `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
+  ports run them, `goals` below), those of the Lessons rule,
+  `web/src/features/lessons/cases/*.json`, to `lessons/cases/` (`lessons` below), and the push
+  payload examples, `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications`
+  below).
 - AWS SDK for Java v2, only its `s3` module, for stored files (Documents, covers) in Cloudflare R2
   (#135): the S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It
   comes with the JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty
@@ -146,7 +148,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `MedicalNotFound` (the `medical.not_found` rejection), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `lessons`       | `Course`, `CourseRepository`, `CourseService` (`course`), `VisibleCourses`, `CourseTable`, `CourseRow`, `CourseRowRepository` (what belongs to a Course), `CourseSchedule`, `CourseScheduleRepository`, `CourseScheduleService` (`course_schedule`), `CoursePayment`, `CoursePaymentRepository`, `CoursePaymentService` (`course_payment`), `LessonChange`, `LessonChangeRepository`, `LessonChangeService` (`lesson_change`), `CourseBreak`, `CourseBreakRepository`, `CourseBreakService` (`course_break`), `LessonFields` |
+| `lessons`       | `Course`, `CourseRepository`, `CourseService` (`course`), `VisibleCourses`, `CourseTable`, `CourseRow`, `CourseRowRepository` (what belongs to a Course), `CourseSchedule`, `CourseScheduleRepository`, `CourseScheduleService` (`course_schedule`), `CoursePayment`, `CoursePaymentRepository`, `CoursePaymentService` (`course_payment`), `LessonChange`, `LessonChangeRepository`, `LessonChangeService` (`lesson_change`), `CourseBreak`, `CourseBreakRepository`, `CourseBreakService` (`course_break`), `LessonFields`, `LessonsRule`, `CourseRecords` (what the rule reads); public: `Courses`, `CourseOverview`, `CourseStanding`, `Lesson` (#339) |
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
@@ -162,28 +164,29 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
 `icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
 `notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
-`notifications → links` (`LinkAdded`, `FolderUnshared`, `Links`), `notifications → home`
-(`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
-three events), `notifications → error`, `medical → sync`, `medical → family`
-(`Person`, `Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical →
-files`, `ideas → sync`, `ideas → error`, `lessons → sync`, `lessons → family` (`Person`, `Children`,
-`ChildDeleted`), `lessons → icon`, `lessons → time`, `lessons → error`, `recipes → sync`, `recipes →
-error`, `recipes → files`, `recipes → picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`),
-`links → sync`, `links → error`, `links → icon`, `links → files`, `links → picture`, `links → lists`
-(`Visibility`, `ItemNames`), `links → family` (`Members`, `FirstMemberRegistered`, `MemberJoined`,
-`PasswordResetCompleted`), `home → sync`, `home → error`, `goals → sync`, `goals → family`
-(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
-publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
-`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
-`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
-`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
-goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
-(`Links`, #265), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`,
-and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+`notifications → lessons` (`Courses`, #339), `notifications → links` (`LinkAdded`, `FolderUnshared`,
+`Links`), `notifications → home` (`ModuleChoices`), `notifications → medical`
+(`MedicineDoseLogged`), `notifications → ideas` (its three events), `notifications → error`,
+`medical → sync`, `medical → family` (`Person`, `Children`, `ChildDeleted`, `Members`,
+`FamilyLock`), `medical → error`, `medical → files`, `ideas → sync`, `ideas → error`, `lessons →
+sync`, `lessons → family` (`Person`, `Children`, `ChildDeleted`), `lessons → icon`, `lessons →
+time`, `lessons → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
+picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
+→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`, `ItemNames`), `links →
+family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
+sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
+`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`,
+#158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the
+month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks
+both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
+(`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp →
+ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
+(`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
+and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
+when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
+only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
 that scope on purpose, because none of them belongs to the Family domain and each is shared or
@@ -842,6 +845,16 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   same release (deployment.md "Adding an Announcement to a release", the exception to "Empty catalog
   first"). Sent as a Reminder (`PushMessage.reminder`: high urgency, a day's TTL). Tested by
   `notifications.MonthReminderTest`.
+- **The Reminder of a Course due a Payment** (spec #330, #339; also `Reminders`): its moment is
+  `REMINDER_MORNING_TIME` of each day with a Lesson to pay at, in the same window. A step looks at
+  today's morning and, after downtime, yesterday's, and only when one of them is in the window asks
+  `lessons.Courses.toPayOn(day)`: due as of that day, by the records as they are now, with a Lesson
+  that day that isn't cancelled. So a Course that stays due between Lessons sends none, and a change
+  made after the morning sends nothing. When the clocks go forward the window can hold both
+  mornings: a Course is then reminded of once, for the later day. Recipients: every Member for a
+  Child's Course, the Member alone for their own. The payload is a `courseReminder` (`day`, the
+  count that morning as `left`, the Package). Its worker ships in the same release (deployment.md
+  "Adding an Announcement to a release"). Tested by `notifications.CourseReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
   illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card
@@ -1217,7 +1230,19 @@ read only by the pull, no REST endpoints.
 
 «Занятия» (spec #330, #332, #334, #335, #337, ADR-0017): the Courses of a Child or of a Member. Only
 what a Member says is stored; the Lessons and the count of paid ones left are computed. Written only
-by the push and read only by the pull (rules: sync.md "Courses"). No public API yet.
+by the push; read by the pull (rules: sync.md "Courses") and, computed, through `Courses`.
+
+- `Courses` (public, #339): `seenBy(memberId)`, the Courses a Member sees (a Child's and their own,
+  finished ones included) as they stand today, by name; `toPayOn(day)`, every Member's Courses due a
+  Payment with an uncancelled Lesson on that day, for the Reminder. Each is a `CourseOverview`: its
+  person, name, Package, finished day, Payments (newest first) and `CourseStanding`, that is the
+  count, whether it is due, the next and the past `Lesson`s. One query per table, then the rule in
+  memory. Tested by `CoursesTest`.
+- `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
+  (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs
+  every case of the web's `courseLessons.json`, so change the rule there first; a field of a Course
+  that `CourseRecords` doesn't have fails the case. It walks the days from the Course's first one,
+  so it is not for every scheduler step.
 
 - `CourseService` (the `course` `SyncableTable`): a Course's person (`family.Person`) and first day
   are fixed when it is created. Deleting one, or its Child (`onChildDeleted`), deletes what belongs

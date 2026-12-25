@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { LinksPayload, NotificationPayload, ReminderPayload } from './pushPayload';
+import type {
+  CourseReminderPayload,
+  LinksPayload,
+  NotificationPayload,
+  ReminderPayload,
+} from './pushPayload';
 import { readPushMessage } from './pushMessages';
 
 // The text a push shows, built by the service worker from the payload's codes and parameters with
@@ -424,6 +429,77 @@ const MONTH_REMINDERS_THAT_CANT_BE_READ = (['month', 'url'] as const).flatMap(
   ],
 );
 
+const COURSE_REMINDER = {
+  type: 'courseReminder',
+  courseName: 'Плавание',
+  childName: 'Маша',
+  day: '2026-11-15',
+  left: 0,
+  packageLessons: 8,
+  packageSum: 120,
+  packageCurrency: 'EUR',
+  url: '/lessons/c1',
+} as const satisfies CourseReminderPayload;
+
+describe('the Reminder of a Course due a Payment', () => {
+  const show = (fields: Partial<CourseReminderPayload>, now = NOW) =>
+    readPushMessage(JSON.stringify({ ...COURSE_REMINDER, ...fields }), now);
+
+  it('says whose Lesson is to be paid for and how much, and opens the Course', () => {
+    expect(show({})).toEqual({
+      title: 'Сегодня «Плавание», Маша: пора платить',
+      body: '120\u00a0€ за 8 уроков',
+      url: '/lessons/c1',
+    });
+  });
+
+  it.each([
+    [1, 'За 1 урок'],
+    [2, 'За 2 урока'],
+    [21, 'За 21 урок'],
+    [100, 'За 100 уроков'],
+  ])('counts a Package of %i Lessons', (packageLessons, body) => {
+    expect(show({ packageLessons, packageSum: null }).body).toBe(body);
+  });
+
+  it.each([
+    [-2, 'Долг 2 урока. За 8 уроков'],
+    [-5, 'Долг 5 уроков. За 8 уроков'],
+    [1, 'За 8 уроков'],
+  ])('with %i left says a debt only below zero', (left, body) => {
+    expect(show({ left, packageSum: null }).body).toBe(body);
+  });
+
+  it('writes the sum with its cents and currency', () => {
+    expect(show({ packageSum: 12500.5, packageCurrency: 'RUB' }).body).toBe(
+      '12\u00a0500,50\u00a0₽ за 8 уроков',
+    );
+  });
+
+  it('says «Вчера», then the date, when it arrives late', () => {
+    expect(show({}, new Date(2026, 10, 16, 8, 0)).title).toBe(
+      'Вчера «Плавание», Маша: пора платить',
+    );
+    expect(show({}, new Date(2026, 10, 17, 8, 0)).title).toBe(
+      '15 нояб. «Плавание», Маша: пора платить',
+    );
+  });
+});
+
+/** Course Reminders with a field missing or wrong. */
+const COURSE_REMINDERS_THAT_CANT_BE_READ = Object.keys(COURSE_REMINDER)
+  .filter((field) => field !== 'type')
+  .flatMap((field): [string, string][] => [
+    [
+      `a Course Reminder missing its ${field}`,
+      JSON.stringify({ ...COURSE_REMINDER, [field]: undefined }),
+    ],
+    [
+      `a Course Reminder whose ${field} is wrong`,
+      JSON.stringify({ ...COURSE_REMINDER, [field]: false }),
+    ],
+  ]);
+
 const ANNOUNCEMENT = { type: 'announcement', title: 'Новое', body: 'Что-то', url: '/' };
 
 /** Announcements with a field missing or of the wrong type. */
@@ -492,6 +568,7 @@ describe('the push data as it arrives', () => {
     ['a dose Notification whose Assistant is not text', JSON.stringify({ ...DOSE, via: 7 })],
     ...MONTH_REMINDERS_THAT_CANT_BE_READ,
     ...IDEAS_THAT_CANT_BE_READ,
+    ...COURSE_REMINDERS_THAT_CANT_BE_READ,
     [
       'a month Reminder whose month is not YYYY-MM',
       JSON.stringify({ ...MONTH_REMINDER, month: 'ноябрь' }),
