@@ -114,7 +114,7 @@ web/src/
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              files kept on the device (Cache Storage): opened Documents, covers,
+    files/              files kept on the device (Cache Storage): opened Documents, covers, posts' pictures,
                         videos in pieces; the largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
@@ -408,8 +408,8 @@ code that touches IndexedDB or the sync API:
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
   the engine and wipes the store: an explicit logout always wipes, owner copy included; then
-  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files, the covers and the Device
-  copies; `onKeptFilesCleared` tells who is still fetching some.
+  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files, the covers, the pictures
+  of Kept pages and the Device copies; `onKeptFilesCleared` tells who is still fetching some.
 - `liveUpdates.ts`: `openLiveUpdates(onNewerVersion)`, opened by `startSync` and closed by
   `stopSync`. One `EventSource` on `/api/sync/events`; a `changed` event whose Version is above
   the stored one calls `requestSync()`, any other causes no pull. When the browser gives up on the
@@ -2013,17 +2013,37 @@ the cards the Member may see (their own and the Children's); the client still fi
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's
     `PictureStrip`: over the author on the Link's screen, the first post's only; under each post's
     text on the reading screen (`TextRow`'s `below`). A video shows its cover and opens the source.
-    The Link's own (`linkVideo`, #314), once kept, plays in place of its cover on the reading screen
-    (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here too.
-    They are read from `postPictureUrl`, and need a connection.
+    A picture opens full screen (#311), in the kit's `PictureViewer`, among the post's pictures
+    without its videos. Which one is open is in the history's state (`useOpenPicture`), a step of
+    its own at the same address, so the browser's back leaves only the picture.
+    The Link's own video (`linkVideo`, #314), once kept, plays in place of its cover on the reading
+    screen (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here
+    too.
+  - **Pictures on the device** (#311, `postPictures.ts`): `usePostPictures()` → `{pictures, want}`
+    reads a picture from this device, else from the server (`postPictureUrl`), and then keeps it, in
+    a `KeptFiles` of its own, `postPictures` (`family-app-post-pictures`). `want` is called for the
+    picture that shows and those beside it, in a strip near the window (`onNear`), so nothing is
+    fetched ahead for later. Without Cache Storage it shows all the same.
+    - Without a connection or a session, or while the server is being updated (502 to 504), one not
+      here yet says «Фото появится, когда будет интернет». It is tried again when the server is
+      reachable, and after 5 seconds doubling to 5 minutes. Any other failure: «Фото недоступно».
+      Which failures only wait is in `connection.ts`, for Device copies too.
+    - `PostPictureKeeper`, mounted beside every screen in `app/routes.tsx`, drops those no Kept page
+      of the Member names, from `usePulledRows('kept_page')`, so none before a pull has brought
+      them. A Link takes its Kept page along, here too. All go on logout and as another Member logs
+      in, with every other kept file. The pictures of previews are never kept.
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
   - Tested by `keptPages.test.tsx`, `keptPageMenu.test.tsx`, `postPictures.test.tsx` and
-    `postVideo.test.tsx` (`keptPage`, `keptPicture`, `asksForPages` in `@/test/links`, `layOutLines`
-    in `@/test/textLines`, and `layOutStrips` in `@/test/pictureStrip`, as jsdom has no layout),
-    `shared/ui/CutText.test.tsx` and `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome
-    by the screenshot `link-post-video-cover`.
+    `postVideo.test.tsx` (`keptPage`,
+    `keptPicture`, `asksForPages` in `@/test/links`, `layOutLines` in `@/test/textLines`, and
+    `layOutStrips` in `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx`
+    and `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
+    `link-post-video-cover`. Full screen: `pictureViewer.test.tsx`,
+    `shared/ui/PictureViewer.test.tsx` and, swiped and zoomed in Chrome, the screenshot
+    `link-picture-viewer`. On the device: `devicePictures.test.tsx` (`@/test/postPictures`,
+    `@/test/nearWindow`).
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
   screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.
@@ -2308,6 +2328,8 @@ helper a second test file needs moves here.
 | `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |
+| `postPicturesServer()`, `picturesIn(element)`, `keptPostPictures()` (`@/test/postPictures`) | the pictures of Kept pages for one test, each answered with its id: `requests`, `failWith(status)`, `work()`, `hold()`; the ids of those on show in an element; the ids of those kept on the device |
+| `keepAway()` (`@/test/nearWindow`) | `IntersectionObserver` for jsdom, for which everything is near the window; what is watched from now on is far away, until the returned function is called |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

@@ -111,9 +111,17 @@ export function useTablePulled(table: SyncedTable): boolean | undefined {
 export function usePulledRows(table: SyncedTable): Row[] | undefined {
   const [rows, setRows] = useState<Row[]>();
   useEffect(() => {
-    const subscription = liveQuery(async () =>
-      (await storedVersionCovers(table)) ? localStore.rows(table).toArray() : undefined,
-    ).subscribe({ next: setRows });
+    // Both begin at once: Dexie may not see what is read after an `await`, and then wouldn't tell of
+    // a change to it (a row deleted here).
+    const subscription = liveQuery(() =>
+      localStore.transaction('r', [localStore.meta, localStore.rows(table)], () =>
+        Promise.all([storedVersionCovers(table), localStore.rows(table).toArray()]),
+      ),
+    ).subscribe({
+      next: ([covered, all]) => {
+        setRows(covered ? all : undefined);
+      },
+    });
     return () => {
       subscription.unsubscribe();
     };

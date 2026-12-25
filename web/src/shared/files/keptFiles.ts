@@ -100,6 +100,9 @@ export const openedDocuments = new KeptFiles('family-app-documents');
 /** The covers of all Recipes, fetched ahead of time. */
 export const recipeCovers = new KeptFiles('family-app-recipe-covers');
 
+/** The pictures of Links' Kept pages a Member has seen, so they show again offline. */
+export const postPictures = new KeptFiles('family-app-post-pictures');
+
 /** The pieces of Device copies (`videoPieces.ts`), only of the videos a Member saved here. */
 export const deviceVideos = new KeptFiles('family-app-device-videos');
 
@@ -109,5 +112,7 @@ export async function clearKeptFiles(): Promise<void> {
   clearedListeners.forEach((listener) => {
     listener();
   });
-  await Promise.all([openedDocuments.clear(), recipeCovers.clear(), deviceVideos.clear()]);
+  await Promise.all(
+    [openedDocuments, recipeCovers, postPictures, deviceVideos].map((files) => files.clear()),
+  );
 }
