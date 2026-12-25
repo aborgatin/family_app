@@ -2,9 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makeUnreadable } from '@/test/unreadableTable';
 import { localStore, type Row } from './localStore';
-import { useRows, useRowsWith } from './rows';
+import { useRows, useRowsWith, writeRows } from './rows';
 
-// The rows of a table found by an index of it (#308), and all of them when they can't be read (#316).
+// The rows of a table found by an index of it (#308), and all of them when they can't be read
+// (#316); a change made only here (#315).
 
 const shown: string[] = [];
 
@@ -45,6 +46,23 @@ it('never gives one value’s rows for another', async () => {
   expect(await screen.findByText('b: p2')).toBeInTheDocument();
   expect(shown).toContain('b: not read');
   expect(shown).not.toContain('b: p1');
+});
+
+it('changes a row as the server is expected to, sending nothing of it, and makes none', async () => {
+  await localStore.rows('link').put({ id: 'a', title: 'Дюна', keptPosts: 3 });
+
+  await writeRows([
+    { table: 'kept_page', id: 'p1', delete: true },
+    { table: 'link', id: 'a', expected: { keptPosts: null } },
+    { table: 'link', id: 'gone', expected: { keptPosts: null } },
+  ]);
+
+  expect(await localStore.rows('link').toArray()).toEqual([
+    { id: 'a', title: 'Дюна', keptPosts: null },
+  ]);
+  expect(await localStore.outbox.toArray()).toMatchObject([
+    { table: 'kept_page', id: 'p1', op: 'delete' },
+  ]);
 });
 
 const NONE: Row[] = [];

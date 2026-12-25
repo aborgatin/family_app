@@ -586,6 +586,7 @@ class FakeSyncServer {
   private delete(table: string, id: string) {
     this.write(table, id, this.stored.get(key(table, id))?.fields ?? {}, true);
     if (table === 'habit') this.countManually(id);
+    if (table === 'kept_page') this.forgetKeptPage(id);
     for (const cascade of CASCADES.filter(({ parent }) => parent === table)) {
       for (const row of [...this.stored.values()]) {
         if (row.table === cascade.table && !row.deleted && row.fields[cascade.key] === id) {
@@ -600,6 +601,15 @@ class FakeSyncServer {
         }
       }
     }
+  }
+
+  /** The Link of a deleted Kept page says nothing of one any more (`links.KeptPages`, #315). */
+  private forgetKeptPage(id: string) {
+    const linkId = String(this.stored.get(key('kept_page', id))?.fields.linkId);
+    const link = this.stored.get(key('link', linkId));
+    if (link === undefined || link.deleted) return;
+    const none = { pageState: null, keptPosts: null, keptPictures: null, keptIncomplete: null };
+    this.write('link', linkId, { ...link.fields, ...none }, false);
   }
 
   /**

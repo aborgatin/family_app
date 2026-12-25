@@ -3,7 +3,15 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
 import { ingredientKey } from '@/shared/ingredientNames';
-import { byId, deleteRow, onServer, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
+import {
+  byId,
+  deleteRow,
+  onServer,
+  upsertRow,
+  useRows,
+  writeRows,
+  type LocalLoad,
+} from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
@@ -36,7 +44,9 @@ interface LinkRow {
   videoSize?: number | null;
   /** How far the server is with getting the video (`downloadState`); none once it is kept. */
   videoState?: string | null;
-  /** How keeping the page goes (`keepingState`); none once it is kept. */
+  /** Whether the server can read the address's page to keep it; only the server knows. */
+  pageReadable?: boolean;
+  /** How keeping the page goes, or getting it again (`keepingState`); none once it is kept. */
   pageState?: string | null;
   /** What there is in the Link's Kept page (`useKeptPage`); none without one. */
   keptPosts?: number | null;
@@ -298,8 +308,21 @@ export function useLinks() {
   );
   /** Has the server get the Link's video from its source. */
   const askForVideo = useCallback((id: string) => onServer(() => requestDownload(id)), []);
-  /** Has the server read the Link's page again, to keep it. */
+  /** Has the server read the Link's page, or read it again, to keep it. */
   const askForPage = useCallback((id: string) => onServer(() => requestKeptPage(id)), []);
+  /** Deletes the Link's Kept page only, for every Member; the Link then says nothing of one. */
+  const removePage = useCallback(
+    (id: string, pageId: string) =>
+      writeRows([
+        { table: 'kept_page', id: pageId, delete: true },
+        {
+          table: 'link',
+          id,
+          expected: { pageState: null, keptPosts: null, keptPictures: null, keptIncomplete: null },
+        },
+      ]),
+    [],
+  );
   /** Deletes the video only; the Link, which must have an address, stays. */
   const removeVideo = useCallback(
     (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),
@@ -320,6 +343,7 @@ export function useLinks() {
     addWithVideo,
     askForVideo,
     askForPage,
+    removePage,
     downloads,
     removeVideo,
     change,

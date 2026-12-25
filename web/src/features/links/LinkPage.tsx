@@ -9,7 +9,6 @@ import {
   GroupedSection,
   InputRow,
   ListRow,
-  NavMenu,
   openedFromBack,
   Page,
   Sections,
@@ -22,11 +21,12 @@ import { KeptPageSection } from './KeptPageSection';
 import { sourceName } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { VideoFields, VideoSection } from './LinkVideo';
-import { canAskForVideo, useAskForVideo } from './useDownloads';
+import { useAskForVideo } from './useDownloads';
 import { VideoDownload } from './VideoDownload';
+import { LinkMenu } from './LinkMenu';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
-import { hasKeptPage } from './useKeptPage';
+import { hasKeptPage, useAskForPage, useKeptPage } from './useKeptPage';
 import {
   foldersFor,
   shownText,
@@ -40,8 +40,8 @@ import {
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
  * when opened from there): its kept video, to play, or what the server says of getting it
- * (`VideoDownload`; «Скачать» in «⋯» while it never tried); its Kept page, or how far that is
- * (`KeptPageSection`); «Открыть», which opens the source in a new tab,
+ * (`VideoDownload`); its Kept page, or how far that is (`KeptPageSection`); in «⋯» getting either,
+ * and deleting the Kept page (`LinkMenu`); «Открыть», which opens the source in a new tab,
  * naming it; «Название», «Описание» and «Заметка», each saved on its own; «Папка», which moves it; who
  * added it; what is kept of its video; «Удалить ссылку», after asking. A video from the phone
  * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
@@ -63,7 +63,9 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const from = openedFromBack(useLocation().state);
-  const asking = useAskForVideo(link, links.askForVideo);
+  const askingForVideo = useAskForVideo(link, links.askForVideo);
+  const askingForPage = useAskForPage(link, links.askForPage);
+  const page = useKeptPage(link.id);
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
   const picture = <LinkPicture link={link} />;
@@ -72,21 +74,21 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
       title={shownTitle(link, t) ?? t('links.link')}
       back={back}
       actions={
-        links.downloads &&
-        canAskForVideo(link) && (
-          <NavMenu
-            label={t('ui.more')}
-            items={[{ label: t('links.video.download'), onSelect: () => void asking.ask() }]}
-          />
-        )
+        <LinkMenu
+          link={link}
+          links={links}
+          page={page}
+          askingForVideo={askingForVideo}
+          askingForPage={askingForPage}
+        />
       }
     >
       <Sections>
         {typeof link.videoId === 'string' && (
           <VideoSection key={link.videoId} link={link} videoId={link.videoId} />
         )}
-        <VideoDownload link={link} asking={asking} />
-        <KeptPageSection link={link} askForPage={links.askForPage} />
+        <VideoDownload link={link} asking={askingForVideo} />
+        <KeptPageSection link={link} page={page} asking={askingForPage} />
         <GroupedSection>
           {link.address === null ? (
             <ListRow title={t('links.source')} value={t('links.fromPhone')} leading={picture} />

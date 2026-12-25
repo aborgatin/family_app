@@ -1314,9 +1314,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   post or thread. One a Link at most, in one form for every source: the `author` and the `parts` in
   order (`links.page.KeptPart`: a `kind`, `POST` so far, its text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
-    `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
-    there is a Kept page, even in part) and `KeptSummary` (`kept_posts`, `kept_pictures`,
-    `kept_incomplete`, `null` without one).
+    `FAILED`, `NOTHING` for a page read with nothing to keep; `null` when it was never tried or was
+    deleted, and once there is a Kept page, even in part, unless a Member asked for it again) and
+    `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`, `null` without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
     (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
@@ -1346,12 +1346,20 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     is and the job ends. What a later try finds takes the older one's place in the same row, when
     `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
     fewer posts, or as many posts and fewer pictures; else nothing is written, and the pictures just
-    got are deleted. `page_state` stays `null` all along: a Link with a Kept page is never `SAVING`
-    or `FAILED`.
+    got are deleted. `page_state` stays `null` all along.
+  - **Asking** (#315): `POST /api/links/kept-pages` `{linkId}` (204, `KeptPages.ask`) reads the page
+    of a Link never tried, one that failed, or one that has a Kept page. It says `SAVING` and queues
+    the page with all its tries (one still queued for its rest has those left); while it is `SAVING`
+    asking changes nothing. The Kept page there is stays until `keep` puts the new one in its place,
+    by the same `improves`; when every try fails, or gives nothing better, it stays and the Link
+    says `FAILED`. The pull's `pageReadable` tells the client whether `Sources` knows the address,
+    so it has no list of its own; it is worked out for each pull, so a new `SourceReader` reaches
+    Links pulled before only when they change or are pulled in full.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
-    deleted meanwhile keeps nothing. No `LinkAdded`, no last used Folder. It also deletes the Kept
-    page with its Link or Folder, and writes it again when the Link moves between a Private and a
-    Shared Folder or its Folder's Visibility changes, as sync does for other rows.
+    deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
+    Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
+    moves between a Private and a Shared Folder or its Folder's Visibility changes, as sync does for
+    other rows.
   - **Pictures** (#310). A reader names what each post shows (`PagePart`, `PageMedia`: `PICTURE` or
     `VIDEO`, and the address of the picture or the video's cover, the largest the page offers).
     `PostPictures.store` gets them one by one after the page, still with no transaction open, and
@@ -1372,8 +1380,6 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       one that replaces the page's content (`keep` too) or deletes the page, its Link or its Folder.
       `UnusedFilesCleaner` deletes what is due, as for videos (below).
     - `kept_pictures` counts the pictures, not the videos.
-  - `POST /api/links/kept-pages` `{linkId}` (204) reads the page again: `KeptPages.ask` queues it
-    with all its tries. It changes nothing while one is being read or kept.
   - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
   - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`)
     and `links.PreviewsSurviveRestartTest`; the pictures by `links.PostPicturesTest`,

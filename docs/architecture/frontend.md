@@ -457,7 +457,9 @@ code that touches IndexedDB or the sync API:
     then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
     `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
-    is sent, as the server does the same or sends it again); `deleteRow(table, id)`. Both write the
+    is sent, as the server does the same or sends it again), or a `RowExpect` (`{table, id,
+    expected}`: fields changed on this device only, as the server will change them by itself: a
+    Link's when its Kept page is deleted); `deleteRow(table, id)`. Both write the
     row and the Outbox in one transaction and resolve at once, online or not;
   - `setMarked(table, marks, fields, value)`: a Member's mark of something (a Pin, a Mute) on or
     off: adds a row unless `marks` has one, or deletes them all;
@@ -1978,8 +1980,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   the computer at home is next), «Не получилось скачать» with «Попробовать ещё раз», longer than 10
   minutes with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest**
   (still looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
-  «Скачать» is in «⋯» of a Link the server never tried (`canAskForVideo`: saved before, or its video
-  deleted).
+  «Скачать» is in «⋯» (`LinkMenu`, below) of a Link the server never tried (`canAskForVideo`: saved
+  before, or its video deleted).
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
     needs a connection, and the last known state stays.
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
@@ -1995,6 +1997,12 @@ the cards the Member may see (their own and the Children's); the client still fi
     with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
     «Сохраняем пост…», or «Не получилось скачать» with «Попробовать ещё раз» (`askForPage`, online
     only); nothing for a state it doesn't know.
+  - **«⋯»** (#315) is `LinkMenu`, the one place for a Link's entries. «Скачать» gets the video, the
+    post (`canAskForPage`: the server says `pageReadable`, and it was never tried or was deleted),
+    or both. With a Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
+    пост…» or «Не получилось скачать. Осталась прежняя копия.» (`gettingAgainMessage`); and «Удалить
+    сохранённое», which asks. `removePage` deletes it through the Outbox, so also offline, and
+    clears the Link's summary here at once (`RowExpect`). Getting is online only (`useAskForPage`).
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's
@@ -2004,10 +2012,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
-  - Tested by `keptPages.test.tsx` and `postPictures.test.tsx` (`keptPage`, `keptPicture` in
-    `@/test/links`, `layOutLines` in `@/test/textLines`, and `layOutStrips` in
-    `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx` and
-    `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
+  - Tested by `keptPages.test.tsx`, `keptPageMenu.test.tsx` and `postPictures.test.tsx` (`keptPage`,
+    `keptPicture`, `asksForPages` in `@/test/links`, `layOutLines` in `@/test/textLines`, and
+    `layOutStrips` in `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx`
+    and `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
     `link-post-video-cover`.
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every

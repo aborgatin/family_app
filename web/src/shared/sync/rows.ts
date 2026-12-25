@@ -226,6 +226,16 @@ export interface RowForget {
 }
 
 /**
+ * Changes a row on this device only, in a `writeRows` batch, as the server will do by itself on the
+ * batch's other writes, until its copy arrives. Nothing for a row that isn't here.
+ */
+export interface RowExpect {
+  table: SyncedTable;
+  id: string;
+  expected: Record<string, unknown>;
+}
+
+/**
  * Several `upsertRow`s in one transaction: their Outbox operations are written together, in this
  * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event;
  * a new Goal, then its Goal list).
@@ -236,10 +246,11 @@ export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
 
 /**
  * `upsertRows` with deletes among the writes (`deleteRow`s), in this order: e.g. a Habit's delete,
- * then the unit of each Goal the server turns into a Number Goal with it; and `RowForget`s.
+ * then the unit of each Goal the server turns into a Number Goal with it; and `RowForget`s and
+ * `RowExpect`s.
  */
 export async function writeRows(
-  writes: readonly (RowWrite | RowDelete | RowForget)[],
+  writes: readonly (RowWrite | RowDelete | RowForget | RowExpect)[],
 ): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
@@ -251,6 +262,10 @@ export async function writeRows(
       const { table, id } = row;
       if ('hereOnly' in row) {
         await localStore.rows(table).delete(id);
+        continue;
+      }
+      if ('expected' in row) {
+        await localStore.rows(table).update(id, row.expected);
         continue;
       }
       any =

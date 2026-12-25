@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { useRows, useRowsWith, type Row } from '@/shared/sync';
-import type { Link } from './useLinks';
+import { useAsking } from './useAsking';
+import type { Link, Links } from './useLinks';
 
 /*
  * What the server keeps of a Link's page (spec #305, #308): the Kept page's own row, with its text,
@@ -27,6 +28,7 @@ export interface KeptPost {
 
 /** A Kept page as the screens show it. */
 export interface KeptPage {
+  id: string;
   author: string;
   posts: KeptPost[];
 }
@@ -54,6 +56,7 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
     const [row] = rows;
     if (row === undefined) return null;
     return {
+      id: row.id,
       author: row.author,
       posts: row.parts
         .filter(({ kind }) => kind === 'POST')
@@ -106,8 +109,18 @@ export function keptPageMessages({ keptIncomplete }: Link, t: TFunction) {
 
 /** What there is to say of a page that isn't kept; of any other state, nothing. */
 const STATES = {
-  SAVING: { title: 'links.page.saving', row: 'links.page.rowSaving', retry: false },
-  FAILED: { title: 'links.page.failed', row: 'links.page.rowFailed', retry: true },
+  SAVING: {
+    title: 'links.page.saving',
+    row: 'links.page.rowSaving',
+    retry: false,
+    again: 'links.page.saving',
+  },
+  FAILED: {
+    title: 'links.page.failed',
+    row: 'links.page.rowFailed',
+    retry: true,
+    again: 'links.page.againFailed',
+  },
 } as const;
 type KeepingState = (typeof STATES)[keyof typeof STATES];
 
@@ -117,6 +130,27 @@ const byName = new Map<string, KeepingState>(Object.entries(STATES));
 export function keepingState(link: Link): KeepingState | undefined {
   return hasKeptPage(link) ? undefined : byName.get(link.pageState ?? '');
 }
+
+/** What stands under a Kept page of getting it again («Скачать заново»): under way, or failed. */
+export function gettingAgainMessage({ pageState }: Link, t: TFunction) {
+  const state = byName.get(pageState ?? '');
+  return state && { text: t(state.again), announce: true };
+}
+
+/** Whether «⋯» offers to get the post: the server can, and never tried, or it was deleted. */
+export function canAskForPage(link: Link): boolean {
+  return link.pageReadable === true && !hasKeptPage(link) && typeof link.pageState !== 'string';
+}
+
+/** Asks for the Link's page to be kept, or got again; `failure` is why asking didn't work. */
+export function useAskForPage({ id }: Link, askForPage: Links['askForPage']) {
+  return useAsking(
+    useCallback(() => askForPage(id), [id, askForPage]),
+    'links.page.needsInternet',
+  );
+}
+
+export type AskingForPage = ReturnType<typeof useAskForPage>;
 
 /**
  * What the Link's row says of its page: how many posts a thread has, how many pictures a single

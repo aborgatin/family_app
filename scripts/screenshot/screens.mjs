@@ -840,6 +840,21 @@ const keptPageLink = (name, row, shown, ...then) => ({
     ...then,
   ],
 });
+/** Steps on the screen of a Link with a Kept page: «⋯» open; the question before it is deleted. */
+const keptPageMenu = [LIST_MENU, { waitFor: 'role=menuitem[name="Скачать заново"]' }];
+const askToDeleteKeptPage = [
+  LIST_MENU,
+  { click: 'role=menuitem[name="Удалить сохранённое"]' },
+  { waitFor: 'role=dialog[name="Удалить сохранённое?"]' },
+];
+/** On the screen of «Когда сажать»: getting its post again failed, as only days of tries would show. */
+const gotAgainInVain = async (page, { sql }) => {
+  await sql(
+    "UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000012';",
+  );
+  await page.reload();
+  await page.waitForSelector("text=/Осталась прежняя копия/");
+};
 /**
  * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: a
  * carousel of 16 with a video in it, a single picture, a post without text and a thread.
@@ -5642,6 +5657,20 @@ export default {
       { click: 'role=link[name="Читать полностью"]' },
       { waitFor: 'role=heading[level=1][name="olga.hike · 25 постов"]' },
     ),
+    // «⋯» of a Link and its Kept page (#315): with one, the question, without one, a failed second try.
+    keptPageLink("link-kept-menu", "/^Когда сажать/", "dom.i.sad", ...keptPageMenu),
+    keptPageLink("link-kept-delete", "/^Когда сажать/", "dom.i.sad", ...askToDeleteKeptPage),
+    keptPageLink(
+      "link-kept-deleted-menu",
+      "/^Когда сажать/",
+      "dom.i.sad",
+      ...askToDeleteKeptPage,
+      { click: 'role=dialog >> role=button[name="Удалить"]' },
+      { waitFor: 'role=textbox[name="Описание"]' },
+      LIST_MENU,
+      { waitFor: 'role=menuitem[name="Скачать"]' },
+    ),
+    keptPageLink("link-kept-again-failed", "/^Когда сажать/", "dom.i.sad", gotAgainInVain),
     // The pictures of a post (#310): in rows, on the Link's screen, under their posts to read.
     {
       name: "folder-post-pictures",

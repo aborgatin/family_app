@@ -316,6 +316,7 @@ class LinkService implements SyncableTable {
           fields.put("videoSize", video == null ? null : video.size());
           VideoState state = link.videoState();
           fields.put("videoState", state == null ? null : state.name());
+          fields.put("pageReadable", keptPages.canRead(link));
           PageState pageState = link.pageState();
           fields.put("pageState", pageState == null ? null : pageState.name());
           KeptSummary kept = link.kept();

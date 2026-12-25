@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql`, `V62__kept_page.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269); `pageState`, `keptPosts`, `keptPictures` and `keptIncomplete` by the server (#308) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql`, `V62__kept_page.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269); `pageState`, `keptPosts`, `keptPictures`, `keptIncomplete` (#308) and `pageReadable` (#315) by the server | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -439,7 +439,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `videoState` (#268) is how far the server is with getting the video, `null` when it never tried or
   has it; a push of it is left out.
   `pageState` and `keptPosts`, `keptPictures`, `keptIncomplete` (#308) are how far keeping the
-  Link's page is, and what its Kept page holds; a push of them is left out.
+  Link's page is, or getting it again, and what its Kept page holds; `pageReadable` (#315) is
+  whether the server can read the address's page to keep it. A push of them is left out.
 - **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
   list in order of `{kind, text, media?}`; `media`, only of a part that shows something, is a list
   in order of `{kind, pictureId, width, height}` (#310; a `VIDEO` has its cover's, or `null`s). The

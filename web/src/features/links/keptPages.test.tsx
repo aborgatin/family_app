@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, linkRow, linkRows, takesAsking } from '@/test/links';
+import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -165,7 +165,7 @@ describe('A Link whose page is being kept', () => {
   });
 
   it('that failed can be tried again', async () => {
-    const asked = asksServer();
+    const asked = asksForPages();
     syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
     const user = userEvent.setup();
     renderApp(LINK);
@@ -179,7 +179,7 @@ describe('A Link whose page is being kept', () => {
   });
 
   it('can be tried again only with a connection, and says so', async () => {
-    const asked = asksServer();
+    const asked = asksForPages();
     syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
     const user = userEvent.setup();
     renderApp(LINK);
@@ -206,9 +206,6 @@ describe('A Link whose page is being kept', () => {
     expect(screen.queryByText(/пост|скачать/i)).not.toBeInTheDocument();
   });
 });
-
-/** The server takes the asking: the Links asked for, each being kept since. */
-const asksServer = () => takesAsking('/api/links/kept-pages', () => ({ pageState: 'SAVING' }));
 
 describe('The reading screen', () => {
   it('shows the author, how many posts, and every one in order', async () => {

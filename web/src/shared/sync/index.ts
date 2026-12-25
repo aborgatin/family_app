@@ -18,6 +18,7 @@ export {
   setMarked,
   type LocalLoad,
   type RowDelete,
+  type RowExpect,
   type RowForget,
   type RowWrite,
 } from './rows';

@@ -873,12 +873,13 @@ white text. With no entries the button is there but disabled. The Goals hub has 
 and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
 the List menu: «Настройки», «Закрепить на главной» (or «Открепить от главной») and, for the Owner,
 «Удалить» (#286); a Folder its Pin, «Без уведомлений» (or «Включить уведомления», on a Shared one)
-and «Настройки» (#262, #264), and a Goal page with a Goal list its Pin entry (#214). Tap, click,
+and «Настройки» (#262, #264), and a Goal page with a Goal list its Pin entry (#214); a Link
+«Скачать», «Скачать заново» and «Удалить сохранённое» in red (#315). Tap, click,
 Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes back to the button.
 Touch: 44px button and rows; fine pointer: compact. Built on Radix DropdownMenu (non-modal). A
 screen whose «⋯» may have no entries leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the
-Goals hub, a Goal page); an entry that may be missing goes in as `...(item === undefined ? [] :
-[item])` (the List menu's pin entry).
+Goals hub, a Goal page), or has a component for it that gives `null` then (a Link); an entry that
+may be missing goes in as `...(item === undefined ? [] : [item])` (the List menu's pin entry).
 
 ### RowContextMenu
 
