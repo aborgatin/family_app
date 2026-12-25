@@ -7,7 +7,6 @@ import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static io.github.aborgatin.familyapp.links.ThreadsPage.picture;
 import static io.github.aborgatin.familyapp.links.ThreadsPage.video;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.LockWaits;
@@ -384,9 +383,7 @@ class PostPicturesTest extends PreviewTest {
 
   /** A Member asks for the page of «film» again, and it is read. */
   void askAgain() throws Exception {
-    boris
-        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(film))
-        .andExpect(status().isNoContent());
+    ask(boris, film, 204);
     pagesRead();
   }
 
@@ -432,9 +429,7 @@ class PostPicturesTest extends PreviewTest {
     internet.held(slow, asked, answer);
     internet.page(
         POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(100, 100), picture(slow)).html());
-    boris
-        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(film))
-        .andExpect(status().isNoContent());
+    ask(boris, film, 204);
     assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
 
     pushApplied(anna, SyncRequests.delete("kept_page", page));

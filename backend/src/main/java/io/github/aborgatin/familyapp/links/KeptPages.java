@@ -159,9 +159,10 @@ class KeptPages implements SyncableTable {
 
   /**
    * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
-   * much already ({@link KeptSummary#improves}): {@code false} then, nothing is written, and the
-   * draft's pictures are nobody's. It takes the place of an older one in the same row, whose
-   * pictures go. {@code mayGoOn}: the page is still to be read again, for the rest.
+   * much already ({@link KeptSummary#improves}): {@code false} then, the draft's pictures are
+   * nobody's, and at most the Link says that getting it again failed. It takes the place of an
+   * older one in the same row, whose pictures go. {@code mayGoOn}: the page is still to be read
+   * again, for the rest.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean keep(UUID linkId, KeptDraft draft, boolean mayGoOn) {

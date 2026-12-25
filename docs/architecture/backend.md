@@ -1369,8 +1369,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `KeptPageReading.endIfLast`. Stopped by a 404 or 410, or by the bound on steps, it is all there
     is and the job ends. What a later try finds takes the older one's place in the same row, when
     `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
-    fewer posts, or as many posts and fewer pictures; else nothing is written, and the pictures just
-    got are deleted. `page_state` stays `null` all along.
+    fewer posts, or as many posts and fewer pictures; else the Kept page stays, and the pictures
+    just got are deleted. `page_state` stays `null` all along, unless a Member asks (below).
   - **Asking** (#315): `POST /api/links/kept-pages` `{linkId}` (204, `KeptPages.ask`) reads the page
     of a Link never tried, one that failed, or one that has a Kept page. It says `SAVING` and queues
     the page with all its tries; while it is `SAVING` asking changes nothing. One kept in part whose

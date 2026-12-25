@@ -2292,13 +2292,13 @@ helper a second test file needs moves here.
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
-| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
+| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `keptPage(link, author, posts, incomplete)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
-| `takesAsking(path, change)` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull |
+| `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |

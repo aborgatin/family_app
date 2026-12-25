@@ -10,7 +10,7 @@ export async function listMenuEntries(): Promise<(string | null)[]> {
   return screen.getAllByRole('menuitem').map((entry) => entry.textContent);
 }
 
-/** Answers «Удалить» to the question that «Удалить» in the List menu asks. */
+/** Answers «Удалить» to the question on show: of the List menu, or of a Link's «⋯». */
 export async function confirmDelete(user: UserEvent): Promise<void> {
   await user.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),

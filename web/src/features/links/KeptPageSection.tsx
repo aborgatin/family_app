@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
 import { PostMedia } from './PostMedia';
+import { failureMessage } from './useAsking';
 import {
   gettingAgainMessage,
   keepingState,
@@ -41,7 +42,6 @@ export function KeptPageSection({
 
   const heading = keptPageHeading(page, t);
   const [first] = page.posts;
-  const { failure } = asking;
   return (
     <>
       <PostMedia link={link} post={first} />
@@ -50,7 +50,7 @@ export function KeptPageSection({
         messages={[
           ...keptPageMessages(link, t),
           gettingAgainMessage(link, t),
-          failure !== undefined && { text: t(failure.key, failure.values), tone: 'error' },
+          failureMessage(asking.failure, t),
         ]}
       >
         <CutText
@@ -76,9 +76,7 @@ function Keeping({ link, asking }: { link: Link; asking: AskingForPage }) {
   if (state === undefined && failure === undefined) return null;
 
   return (
-    <GroupedSection
-      messages={[failure !== undefined && { text: t(failure.key, failure.values), tone: 'error' }]}
-    >
+    <GroupedSection messages={[failureMessage(failure, t)]}>
       {state !== undefined && <ListRow title={t(state.title)} />}
       {state?.retry === true && (
         <ListRow accent title={t('links.page.retry')} onClick={() => void ask()} />

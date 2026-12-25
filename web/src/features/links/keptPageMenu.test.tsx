@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
+import { confirmDelete } from '@/test/listMenu';
+import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -43,11 +45,8 @@ const opened = () => screen.findByRole('heading', { level: 1, name: 'Аптеч�
 const more = () => screen.queryByRole('button', { name: 'Ещё' });
 
 async function openMenu(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Ещё' }));
+  await openMoreMenu(user);
   return screen.findByRole('menu');
-}
-async function pick(user: UserEvent, name: string) {
-  await user.click(within(await openMenu(user)).getByRole('menuitem', { name }));
 }
 const entries = (menu: HTMLElement) =>
   within(menu)
@@ -61,7 +60,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     const user = userEvent.setup();
     renderApp(LINK);
 
-    await pick(user, 'Скачать');
+    await pickFromMoreMenu(user, 'Скачать');
 
     expect(await screen.findByText('Сохраняем пост…')).toBeInTheDocument();
     expect(asked).toEqual([post.id]);
@@ -95,7 +94,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     const user = userEvent.setup();
     renderApp(LINK);
 
-    await pick(user, 'Скачать');
+    await pickFromMoreMenu(user, 'Скачать');
 
     expect(await screen.findByText('Сохраняем пост…')).toBeInTheDocument();
     expect(asked).toEqual([post.id]);
@@ -109,7 +108,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     const user = userEvent.setup();
     renderApp(LINK);
 
-    await pick(user, 'Скачать');
+    await pickFromMoreMenu(user, 'Скачать');
 
     expect(await screen.findByText('Ищем видео…')).toBeInTheDocument();
     expect(downloader.asked).toEqual([post.id]);
@@ -154,6 +153,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     await waitFor(() => {
       expect(screen.getByText('Чтобы скачать видео, нужен интернет')).toBeInTheDocument();
     });
+    expect(screen.queryByText(NEEDS_INTERNET)).not.toBeInTheDocument();
     expect(downloader.asked).toEqual([]);
     expect(asked).toEqual([]);
   });
@@ -190,7 +190,7 @@ describe('«Скачать заново»', () => {
 
     expect(await screen.findByText(STAYED)).toBeInTheDocument();
     expect(screen.getByText('Пластыри')).toBeInTheDocument();
-    await pick(user, 'Скачать заново');
+    await pickFromMoreMenu(user, 'Скачать заново');
 
     expect(await screen.findByText('Сохраняем пост…')).toBeInTheDocument();
     expect(screen.queryByText(STAYED)).not.toBeInTheDocument();
@@ -223,15 +223,13 @@ describe('«Скачать заново»', () => {
 });
 
 describe('«Удалить сохранённое»', () => {
-  const question = () => screen.findByRole('dialog', { name: 'Удалить сохранённое?' });
-
   it('asks first, and «Отменить» leaves it', async () => {
     const page = seedKept(['Пластыри']);
     const user = userEvent.setup();
     renderApp(LINK);
-    await pick(user, 'Удалить сохранённое');
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
 
-    const asking = await question();
+    const asking = await screen.findByRole('dialog', { name: 'Удалить сохранённое?' });
     expect(asking).toHaveTextContent('Текст и фото удалятся у всех, ссылка останется.');
     await user.click(within(asking).getByRole('button', { name: 'Отменить' }));
 
@@ -247,9 +245,9 @@ describe('«Удалить сохранённое»', () => {
     const user = userEvent.setup();
     renderApp(LINK);
     await screen.findByText('Пластыри');
-    await pick(user, 'Удалить сохранённое');
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
 
-    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await confirmDelete(user);
 
     expect(await screen.findByRole('textbox', { name: 'Описание' })).toHaveValue(
       'Аптечка в поход с двумя детьми',
@@ -269,9 +267,9 @@ describe('«Удалить сохранённое»', () => {
     const app = renderApp(LINK);
     await screen.findByText('1/ Раз');
     syncServer.goOffline();
-    await pick(user, 'Удалить сохранённое');
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
 
-    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await confirmDelete(user);
 
     expect(await screen.findByRole('textbox', { name: 'Описание' })).toBeInTheDocument();
     expect(screen.queryByText('1/ Раз')).not.toBeInTheDocument();
@@ -301,8 +299,8 @@ describe('«Удалить сохранённое»', () => {
       expect(syncServer.pulls.length).toBeGreaterThan(pulls);
     });
     server.use(http.post('/api/sync/push', () => HttpResponse.error()));
-    await pick(user, 'Удалить сохранённое');
-    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
+    await confirmDelete(user);
     await screen.findByRole('textbox', { name: 'Описание' });
 
     release();
@@ -322,8 +320,8 @@ describe('«Удалить сохранённое»', () => {
     renderApp(LINK);
     await screen.findByText('Раз');
     syncServer.goOffline();
-    await pick(user, 'Удалить сохранённое');
-    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
+    await confirmDelete(user);
     await screen.findByRole('textbox', { name: 'Описание' });
 
     syncServer.change('kept_page', page.id, 'deleted');
@@ -349,7 +347,7 @@ describe('The server that refuses to read the page', () => {
     const user = userEvent.setup();
     renderApp(LINK);
 
-    await pick(user, 'Скачать');
+    await pickFromMoreMenu(user, 'Скачать');
 
     expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement();
   });

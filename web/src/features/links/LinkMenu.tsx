@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionSheet, NavMenu, type NavMenuItem } from '@/shared/ui';
-import { canAskForVideo, type useAskForVideo } from './useDownloads';
+import { canAskForVideo, type AskingForVideo } from './useDownloads';
 import { canAskForPage, type AskingForPage, type KeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
@@ -10,7 +10,7 @@ interface LinkMenuProps {
   links: Links;
   /** The Link's Kept page, as `useKeptPage` gives it. */
   page: KeptPage | null | undefined;
-  askingForVideo: ReturnType<typeof useAskForVideo>;
+  askingForVideo: AskingForVideo;
   askingForPage: AskingForPage;
 }
 
@@ -29,14 +29,13 @@ export function LinkMenu({ link, links, page, askingForVideo, askingForPage }: L
 
   /** The post only once the video was taken, so that a missing connection is told once. */
   async function download() {
+    askingForPage.forget();
     if (video && !(await askingForVideo.ask())) return;
     if (post) await askingForPage.ask();
   }
 
   const items: NavMenuItem[] = [
-    ...(video || post
-      ? [{ label: t('links.video.download'), onSelect: () => void download() }]
-      : []),
+    ...(video || post ? [{ label: t('links.download'), onSelect: () => void download() }] : []),
     ...(kept !== undefined
       ? [
           { label: t('links.page.again'), onSelect: () => void askingForPage.ask() },

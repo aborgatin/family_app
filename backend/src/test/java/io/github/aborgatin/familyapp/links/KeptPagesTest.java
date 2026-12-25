@@ -93,10 +93,12 @@ class KeptPagesTest extends PreviewTest {
         .containsEntry("keptIncomplete", false);
   }
 
-  void ask(Browser device, UUID link, int status) throws Exception {
-    device
-        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(link))
-        .andExpect(status().is(status));
+  /** Boris asks for the page of «film», and it answers so once {@code answer} is counted down. */
+  void askedWhileHeld(String address, ThreadsPage page, CountDownLatch answer) throws Exception {
+    CountDownLatch asked = new CountDownLatch(1);
+    internet.heldPage(address, page.html(), asked, answer);
+    ask(boris, film, 204);
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
   }
 
   /** The page answers with a thread of two once {@code answer} is counted down. */
@@ -647,12 +649,9 @@ class KeptPagesTest extends PreviewTest {
   @Test
   void aKeptPageIsGotAgainWhenAMemberAsksAndReplacedOnceItIsRead() throws Exception {
     UUID page = savedThread();
-    CountDownLatch asked = new CountDownLatch(1);
     CountDownLatch answer = new CountDownLatch(1);
-    internet.heldPage(POST, ThreadsPage.of("olga.hike", "Иначе").html(), asked, answer);
 
-    ask(boris, film, 204);
-    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+    askedWhileHeld(POST, ThreadsPage.of("olga.hike", "Иначе"), answer);
     assertThat(state()).isEqualTo("SAVING");
     assertThat(kept(anna)).containsEntry("parts", posts("Раз", "Два"));
     assertThat(field(film, "keptPosts")).isEqualTo(2);
@@ -776,13 +775,11 @@ class KeptPagesTest extends PreviewTest {
   @Test
   void askingForOneKeptInPartWhileItsRestIsBeingReadChangesNothing() throws Exception {
     savedInPart(503);
-    String saved = ThreadsPage.address("olga.hike", 22);
-    CountDownLatch asked = new CountDownLatch(1);
     CountDownLatch answer = new CountDownLatch(1);
-    internet.heldPage(
-        saved, ThreadsPage.within("olga.hike", 22, numbered(25)).html(), asked, answer);
-    ask(boris, film, 204);
-    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+    askedWhileHeld(
+        ThreadsPage.address("olga.hike", 22),
+        ThreadsPage.within("olga.hike", 22, numbered(25)),
+        answer);
 
     ask(anna, film, 204);
     answer.countDown();
@@ -800,11 +797,8 @@ class KeptPagesTest extends PreviewTest {
   @Test
   void aKeptPageDeletedWhileItIsGotAgainDoesNotComeBack() throws Exception {
     UUID page = savedThread();
-    CountDownLatch asked = new CountDownLatch(1);
     CountDownLatch answer = new CountDownLatch(1);
-    internet.heldPage(POST, ThreadsPage.of("olga.hike", "Иначе").html(), asked, answer);
-    ask(boris, film, 204);
-    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+    askedWhileHeld(POST, ThreadsPage.of("olga.hike", "Иначе"), answer);
 
     pushApplied(boris, SyncRequests.delete("kept_page", page));
     answer.countDown();

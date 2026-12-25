@@ -847,7 +847,7 @@ const askToDeleteKeptPage = [
   { click: 'role=menuitem[name="Удалить сохранённое"]' },
   { waitFor: 'role=dialog[name="Удалить сохранённое?"]' },
 ];
-/** On the screen of «Когда сажать»: getting its post again failed, as only days of tries would show. */
+/** On the screen of «Когда сажать»: getting its post again failed, which takes an hour of tries. */
 const gotAgainInVain = async (page, { sql }) => {
   await sql(
     "UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000012';",

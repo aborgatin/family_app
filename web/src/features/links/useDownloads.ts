@@ -19,7 +19,7 @@ const STATES = {
   WAITING_FOR_HOME: { title: 'links.video.waitingForHome', row: 'links.video.rowWaitingForHome' },
   LONG: {
     title: 'links.video.long',
-    action: 'links.video.download',
+    action: 'links.download',
     row: 'links.video.rowLong',
   },
   TOO_LARGE: { title: 'links.video.tooLarge', row: 'links.video.rowTooLarge' },
@@ -83,3 +83,5 @@ export function useAskForVideo(link: Link, askForVideo: Links['askForVideo']) {
   const { failure, ask } = useAsking(send, 'links.video.downloadNeedsInternet');
   return { looking: asked && link.videoState === 'CHECKING', failure, ask };
 }
+
+export type AskingForVideo = ReturnType<typeof useAskForVideo>;

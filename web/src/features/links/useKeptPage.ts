@@ -107,7 +107,10 @@ export function keptPageMessages({ keptIncomplete }: Link, t: TFunction) {
   return [keptIncomplete === true && { text: t('links.page.incomplete') }];
 }
 
-/** What there is to say of a page that isn't kept; of any other state, nothing. */
+/**
+ * What there is to say of a page that isn't kept, and under one that is, of getting it `again`; of
+ * any other state, nothing.
+ */
 const STATES = {
   SAVING: {
     title: 'links.page.saving',

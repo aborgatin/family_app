@@ -4,6 +4,7 @@ import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
@@ -202,6 +203,13 @@ abstract class PreviewTest {
 
   void awaitState(@Nullable String state) throws Exception {
     LockWaits.waitUntil(() -> Objects.equals(state(), state));
+  }
+
+  /** The Member of the device asks for the Link's page to be kept, or got again. */
+  void ask(Browser device, UUID link, int status) throws Exception {
+    device
+        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(link))
+        .andExpect(status().is(status));
   }
 
   /** The page of «film» is asked for again, and after the last try getting it has failed. */
