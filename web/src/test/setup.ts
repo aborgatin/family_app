@@ -9,6 +9,7 @@ import { dismissSaveRejection } from '@/shared/sync/saveRejection';
 import { localStore } from '@/shared/sync/localStore';
 import { fakeCaches, installCacheStorage } from './cacheStorage';
 import { FakeEventSource } from './eventSource';
+import { installNearWindow } from './nearWindow';
 import { installNetwork, network } from './network';
 import { server } from './server';
 import { syncServer } from './syncServer';
@@ -37,6 +38,7 @@ beforeEach(() => {
   globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
   // jsdom has no Cache Storage: every test gets an empty one.
   installCacheStorage();
+  installNearWindow();
 });
 afterEach(async () => {
   cleanup();

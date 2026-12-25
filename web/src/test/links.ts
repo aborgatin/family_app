@@ -90,12 +90,7 @@ export function keptPicture(
  * What the server keeps of a Link's page (#308): the Kept page's own row, for `kept_page`, and what
  * the Link then says of it, for its own.
  */
-export function keptPage(
-  link: { id: string },
-  author: string,
-  posts: KeptPostSeed[],
-  incomplete = false,
-) {
+export function keptPage(link: { id: string }, author: string, posts: KeptPostSeed[]) {
   const parts = posts.map((post) => ({
     kind: 'POST',
     // As the server sends it: `media` only of a post that has some.
@@ -113,7 +108,7 @@ export function keptPage(
       pageState: null,
       keptPosts: posts.length,
       keptPictures: media.filter(({ kind }) => kind === 'PICTURE').length,
-      keptIncomplete: incomplete,
+      keptIncomplete: false,
     },
   };
 }
@@ -137,6 +132,19 @@ export function keptArticle(link: { id: string }, author: string, parts: Article
 /** Whether the server has the trial of keeping articles on (#319). */
 export function keepsArticles(articles = true): void {
   server.use(http.get('/api/links/kept-pages', () => HttpResponse.json({ articles })));
+}
+
+/** The server has the Link with this `keptPage`; `fields`: more of the Link's row. */
+export function seedKeptPage(
+  link: ReturnType<typeof linkRow>,
+  author: string,
+  posts: KeptPostSeed[],
+  fields: Record<string, unknown> = {},
+) {
+  const { page, summary } = keptPage(link, author, posts);
+  syncServer.seed('link', [{ ...link, ...summary, ...fields }]);
+  syncServer.seed('kept_page', [page]);
+  return page;
 }
 
 /**

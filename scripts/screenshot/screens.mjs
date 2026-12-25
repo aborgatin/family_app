@@ -887,9 +887,11 @@ const postPictures = async (page, { sql }) => {
     const shape = Number(route.request().url().at(-1));
     return route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn[shape], "base64") });
   });
+  let pictures = 0;
+  // Each its own id, as the server gives them; the last digit is its shape.
   const shown = (shape, kind = "PICTURE") => ({
     kind,
-    pictureId: `91c00000-0000-4000-8000-00000000000${shape}`,
+    pictureId: `91c00000-0000-4000-8000-0000000${String(pictures++).padStart(4, "0")}${shape}`,
     width: [1080, 1600, 900][shape],
     height: [1350, 1000, 1600][shape],
   });
@@ -924,14 +926,14 @@ const postPictures = async (page, { sql }) => {
       media: [shown(1), { ...shown(1, "VIDEO"), linkVideo: true }, shown(1)],
     }]],
   ];
-  for (const [n, address, author, title, count, pictures, parts] of kept) {
+  for (const [n, address, author, title, count, keptPictures, parts] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
     await sql(`
       INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
         kept_posts, kept_pictures, kept_incomplete)
       SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
         'https://${address}', '${title}', now() - ${n} * interval '1 second',
-        ${count}, ${pictures}, false
+        ${count}, ${keptPictures}, false
       FROM member m WHERE m.email = 'anna@example.com';
       INSERT INTO kept_page (id, link_id, author, parts)
       VALUES (gen_random_uuid(), '${id}', '${author}', $json$${JSON.stringify(parts)}$json$);`);
@@ -1044,26 +1046,30 @@ const picturesDrawn = (page) =>
     const strips = [...document.querySelectorAll('[role=group][aria-label="Фотографии"]')];
     return strips.length > 0 && strips.every((strip) => strip.querySelector("img")?.naturalWidth > 0);
   });
+/** A finger's swipe sideways over the middle of an element, by `xDistance` pixels. */
+const swiper = async (page, element) => {
+  const cdp = await page.context().newCDPSession(page);
+  return async (xDistance) => {
+    const box = await element.boundingBox();
+    const y = box.y + box.height / 2;
+    const from = box.x + box.width / 2 - xDistance / 2;
+    const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", { x: from, y });
+    for (let step = 1; step <= 11; step++) {
+      await touch("touchMove", { x: from + (xDistance * step) / 11, y });
+      await page.waitForTimeout(16);
+    }
+    await touch("touchEnd");
+  };
+};
 /** On the carousel: a finger's swipe on a phone, the button and the keys with a mouse; back at 2. */
-const swipeStrip = async (page) => {
+const swipeStrip = async (page, { hasTouch }) => {
   const strip = page.getByRole("group", { name: "Фотографии" });
   const at = (place) => page.getByText(`${place}/16`, { exact: true }).waitFor();
   const height = (await strip.boundingBox()).height;
   await at(1);
-  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
-    const cdp = await page.context().newCDPSession(page);
-    const swipe = async (xDistance) => {
-      const box = await strip.boundingBox();
-      const y = box.y + box.height / 2;
-      const from = box.x + box.width / 2 - xDistance / 2;
-      const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await touch("touchStart", { x: from, y });
-      for (let step = 1; step <= 11; step++) {
-        await touch("touchMove", { x: from + (xDistance * step) / 11, y });
-        await page.waitForTimeout(16);
-      }
-      await touch("touchEnd");
-    };
+  if (hasTouch) {
+    const swipe = await swiper(page, strip);
     await swipe(-220);
     await at(2);
     await swipe(-220);
@@ -1085,6 +1091,64 @@ const swipeStrip = async (page) => {
     return element.scrollLeft === element.clientWidth;
   });
   if ((await strip.boundingBox()).height !== height) throw new Error("the strip changed its height");
+};
+/**
+ * On the carousel, scrolled down a little: opens its first picture full screen, goes on from there
+ * (its video isn't among them), and on a phone zooms in, where a swipe moves only the picture; goes
+ * back to find the Link's screen as it was, and opens it again, to stand at the second.
+ */
+const viewPictures = async (page, { hasTouch }) => {
+  const viewer = page.getByRole("dialog");
+  const at = (place) => viewer.getByText(`${place}/15`, { exact: true }).waitFor();
+  const pages = viewer.getByRole("group", { name: "Фотографии" });
+  const picture = page.getByRole("button", { name: "Фото 1 из 16" });
+  await page.mouse.wheel(0, 60);
+  await page.waitForFunction(() => window.scrollY > 0);
+  await picture.click();
+  await at(1);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  if (hasTouch) {
+    const swipe = await swiper(page, pages);
+    await swipe(220);
+    // Chrome itself, on any page, can lose a swipe that begins within 0.1 s of one past the end, and
+    // nothing moves to tell when it is done with that one.
+    await page.waitForTimeout(500);
+    await at(1);
+    await swipe(-220);
+    await at(2);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await page.waitForFunction(() => window.visualViewport.scale > 1.5);
+    const before = await page.evaluate(() => window.visualViewport.offsetLeft);
+    await swipe(-150);
+    await page.waitForFunction((left) => window.visualViewport.offsetLeft > left, before);
+    await at(2);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await page.waitForFunction(() => window.visualViewport.scale === 1);
+    await swipe(-220);
+    await at(3);
+  } else {
+    await page.keyboard.press("ArrowRight");
+    await at(2);
+    await viewer.getByRole("button", { name: "Следующее фото" }).click();
+    await at(3);
+  }
+  await viewer.getByRole("button", { name: "Назад" }).click();
+  await viewer.waitFor({ state: "detached" });
+  await page.getByText("1/16", { exact: true }).waitFor();
+  if ((await page.evaluate(() => window.scrollY)) !== scrolled) throw new Error("the page has moved");
+  await picture.click();
+  await at(1);
+  await page.keyboard.press("ArrowRight");
+  await at(2);
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[role=dialog] [role=group][aria-label="Фотографии"]');
+    return element.scrollLeft === element.clientWidth && element.querySelectorAll("img").length > 1;
+  });
+};
+/** From now on the server can't be reached for a post's pictures, nor for anything else. */
+const noConnection = async (page) => {
+  await page.route((url) => url.pathname.startsWith("/api/"), (route) => route.abort());
 };
 /** The screen of one Link of `postPictures`, by its row's name; `then`: more steps on it. */
 const postPicturesLink = (name, row, ...then) => ({
@@ -5806,6 +5870,43 @@ export default {
       ...postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
       // Chrome moves a strip back to its start for a full-page shot.
       fullPage: false,
+    },
+    // A picture full screen (#311), and one not seen yet, without a connection.
+    {
+      ...postPicturesLink("link-picture-viewer", "/^Зимние мульт/", picturesDrawn, viewPictures),
+      fullPage: false,
+    },
+    {
+      name: "link-post-picture-offline",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        postPictures,
+        noConnection,
+        { click: "role=link[name=/^Лес за городом/]" },
+        { waitFor: "text=Фото появится, когда будет интернет" },
+      ],
+    },
+    {
+      name: "link-picture-viewer-offline",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        postPictures,
+        { click: "role=link[name=/^Зимние мульт/]" },
+        picturesDrawn,
+        noConnection,
+        { click: 'role=button[name="Фото 1 из 16"]' },
+        { waitFor: 'role=dialog[name="Фото 1 из 15"]' },
+        { press: "End" },
+        { waitFor: "role=dialog >> text=Фото появится, когда будет интернет" },
+        { wait: 400 },
+      ],
     },
     postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
     postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),

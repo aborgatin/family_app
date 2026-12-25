@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { asApiError, type ApiError } from '@/shared/api';
 import { openedDocuments, UPLOAD_MAX_SIZE } from '@/shared/files';
-import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
+import { byId, deleteRow, onServer, requestSync, upsertRow, useRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
 import {
   documentFileUrl,
@@ -177,13 +177,13 @@ export function useEventDocuments(person: Person): EventDocuments {
     async (id: string, eventId: string, file: File, date: string) => {
       const carried = byEvent.get(eventId);
       const replaced = carried?.id === id ? undefined : carried;
-      await flushOutbox();
       const form = uploadForm(person, id, file, { title: titleOf(file), date, description: '' });
       form.append('illnessEventId', eventId);
       if (replaced !== undefined) form.append('replaces', replaced.id);
-      await uploadDocument(form);
-      if (replaced !== undefined) await openedDocuments.forget(documentFileUrl(replaced.id));
-      requestSync();
+      await onServer(async () => {
+        await uploadDocument(form);
+        if (replaced !== undefined) await openedDocuments.forget(documentFileUrl(replaced.id));
+      });
     },
     [byEvent, person],
   );

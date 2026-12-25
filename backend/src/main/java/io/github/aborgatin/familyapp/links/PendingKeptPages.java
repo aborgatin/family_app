@@ -9,7 +9,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,9 +39,6 @@ class PendingKeptPages {
   private final Sources sources;
   private final SavedLinksPace pace;
 
-  /** The Link whose page was taken last, until the next is; a restart reads none. */
-  @Nullable private volatile UUID beingRead;
-
   PendingKeptPages(
       JdbcTemplate jdbc,
       ApplicationEventPublisher events,
@@ -57,43 +53,30 @@ class PendingKeptPages {
   }
 
   /**
-   * Has the Link's page read now: with all its tries, or, when it only waits for its next try, with
-   * those it has left. One that is being read stays as it is. That of a Link saved before Kept
-   * pages is as any other from now on, with all its tries, also when it waited for the home
-   * downloader: nobody was told of those it had.
+   * Has the Link's page read now, with all its tries, however many it had left. That of a Link
+   * saved before Kept pages is as any other from now on, also when it waited for the home
+   * downloader: nobody was told of that.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void add(UUID linkId, String address) {
-    Timestamp now = Timestamp.from(clock.instant());
-    int added =
-        jdbc.update(
-            """
-            INSERT INTO pending_kept_page (link_id, address, due_at) VALUES (?, ?, ?)
-            ON CONFLICT (link_id) DO UPDATE SET attempts = 0, due_at = EXCLUDED.due_at,
-              saved_at = NULL, for_home = FALSE, gives_up_at = NULL, takings = 0,
-              take_id = NULL, taken_at = NULL, lapses_at = NULL
-            WHERE pending_kept_page.saved_at IS NOT NULL
-            """,
-            linkId,
-            address,
-            now);
-    if (added == 0) {
-      // Locked first: were it being taken this moment, `beingRead` says so only after that.
-      jdbc.queryForList(
-          "SELECT 1 FROM pending_kept_page WHERE link_id = ? FOR UPDATE", Integer.class, linkId);
-      if (linkId.equals(beingRead)) {
-        return;
-      }
-      jdbc.update("UPDATE pending_kept_page SET due_at = ? WHERE link_id = ?", now, linkId);
-    }
+    jdbc.update(
+        """
+        INSERT INTO pending_kept_page (link_id, address, due_at) VALUES (?, ?, ?)
+        ON CONFLICT (link_id) DO UPDATE SET attempts = 0, due_at = EXCLUDED.due_at,
+          saved_at = NULL, for_home = FALSE, gives_up_at = NULL, takings = 0,
+          take_id = NULL, taken_at = NULL, lapses_at = NULL
+        """,
+        linkId,
+        address,
+        Timestamp.from(clock.instant()));
     events.publishEvent(new PageWanted());
   }
 
   /**
-   * The page longest due, or empty; the one taken before is read by now. The attempt counts from
-   * here, so one that takes the app down with it is not repeated forever either; {@link #forget}
-   * ends them. The Links saved before Kept pages come after all others, the newest first, as {@link
-   * SavedLinksPace} allows; those of no known source are passed over.
+   * The page longest due, or empty. The attempt counts from here, so one that takes the app down
+   * with it is not repeated forever either; {@link #forget} ends them. The Links saved before Kept
+   * pages come after all others, the newest first, as {@link SavedLinksPace} allows; those of no
+   * known source are passed over.
    */
   @Transactional
   Optional<Pending> takeDue() {
@@ -107,7 +90,6 @@ class PendingKeptPages {
     if (due.isPresent() && due.get().savedBefore()) {
       pace.begun(Downloader.SERVER);
     }
-    beingRead = due.map(DueRow::linkId).orElse(null);
     due.ifPresent(
         row ->
             jdbc.update(
@@ -185,6 +167,14 @@ class PendingKeptPages {
   @Transactional(propagation = Propagation.MANDATORY)
   boolean waits(UUID linkId) {
     return exists("SELECT 1 FROM pending_kept_page WHERE link_id = ?", linkId);
+  }
+
+  /** Whether the page is still to be read and had its last try here, and no new ones since. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean isOver(UUID linkId) {
+    return exists(
+        "SELECT 1 FROM pending_kept_page WHERE link_id = ? AND attempts >= " + PageTries.MAX,
+        linkId);
   }
 
   private boolean exists(String query, UUID linkId) {

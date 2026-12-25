@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { useCallback, useMemo, useState } from 'react';
 import { deviceValue } from '@/shared/deviceStorage';
 import { ingredientKey } from '@/shared/ingredientNames';
-import { useRows, useRowsWith, type Row } from '@/shared/sync';
+import { usePulledRows, useRows, useRowsWith, type Row } from '@/shared/sync';
 import { keepsArticles } from './keptPagesApi';
 import { isAtSource } from './linkAddress';
 import { useAsking } from './useAsking';
@@ -107,6 +107,24 @@ export function useKeptPageKeys(): KeptPageKeys | undefined {
           linkId,
           [author, ...parts.map(({ text = '' }) => text)].map(ingredientKey),
         ]),
+      ),
+    [rows],
+  );
+}
+
+/**
+ * The ids of the pictures of every Kept page the Member sees, videos' covers too; `undefined` until
+ * a pull has brought the Kept pages.
+ */
+export function useKeptPictureIds(): ReadonlySet<string> | undefined {
+  const rows = usePulledRows('kept_page') as unknown as KeptPageRow[] | undefined;
+  return useMemo(
+    () =>
+      rows &&
+      new Set(
+        rows.flatMap(({ parts }) =>
+          parts.flatMap(({ media = [] }) => media.flatMap(({ pictureId }) => pictureId ?? [])),
+        ),
       ),
     [rows],
   );

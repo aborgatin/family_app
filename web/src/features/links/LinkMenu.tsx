@@ -25,8 +25,9 @@ interface LinkMenuProps {
 /**
  * «⋯» of a Link: «Скачать», for its video and its post, whichever the server never tried (a Threads
  * video comes with its post, `canAskForVideo`); «Сохранить текст» for an article, and with a Kept page
- * «Скачать заново», both while the server takes that; «Удалить сохранённое», which asks. Not there without an entry.
- * How asking goes stands where the video and the post do (`VideoDownload`, `KeptPageSection`).
+ * «Скачать заново», both while the server takes that; «Удалить сохранённое», which asks. Not there
+ * without an entry. How asking goes stands where the video and the post do (`VideoDownload`,
+ * `KeptPageSection`).
  */
 export function LinkMenu({
   link,

@@ -205,12 +205,15 @@ describe('A Link with a video', () => {
     const videos = videosServer();
     syncServer.seed('link', [kept]);
     renderApp(`/links/${film.id}`);
-    const before = await player();
+    await player();
 
     syncServer.goOffline();
-    fireEvent.error(before);
-
-    expect(await screen.findByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();
+    await waitFor(() => {
+      // An answer sent before that brings the player back, which then fails again.
+      const shown = screen.queryByLabelText('Дюна', { selector: 'video' });
+      if (shown) fireEvent.error(shown);
+      expect(screen.getByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();
+    });
     expect(screen.queryByLabelText('Дюна', { selector: 'video' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Название' })).toHaveValue('Дюна');
     expect(videos.reads).toEqual([]);

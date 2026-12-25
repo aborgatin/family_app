@@ -29,7 +29,7 @@ step with the headings).
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
   CoverHeader, DefaultCover, StepperRow, TextRow, ArticleRow, CutText, ProgressRow, VideoPlayer,
-  PictureStrip, Toast, Spinner
+  PictureStrip, PictureViewer, Toast, Spinner
 
 ## Tokens
 
@@ -1256,12 +1256,35 @@ row, 16px corners on `fill`, each picture whole. It is as high as its tallest pi
   goes no further than its ends, and a swipe past them has no meaning here.
 - **Place.** «1/16» at the bottom right, `on-icon` on `picture-mark`. VoiceOver reads each picture
   as «Фото 1 из 16»; keys and buttons read out the new one.
-- **A single picture** just stands there, «Фото»: no number, no buttons, no stop for Tab.
+- **Opening.** With `onOpen` a tap on a picture opens it (a Link's: `PictureViewer`), and so does
+  Enter on the strip, the one that shows.
+- **A picture that isn't there** has its `message` in its place, 15px in `secondary-label` («Фото
+  появится, когда будет интернет»), and doesn't open. While it is on its way, plain `fill`.
+- **A single picture** has no number and no buttons, and is no stop for Tab unless it opens; it is
+  «Фото».
 - **A video** has its place by its cover, under a ▶ on `picture-mark` (on plain `fill` without a
   cover); a tap opens its source in a new tab. One the app has kept plays in its place instead, by
   a `VideoPlayer` (`player`, «Видео 2 из 16»); while it shows, «2/16» is at the top right, off the
   player's controls, and the arrow keys are the player's when it has the focus. It pauses once it is
   out of view.
+
+### PictureViewer
+
+Pictures that belong together full screen (a post's, #311), over the screen they were opened from,
+which stays as it was: `background` to every edge, a slim bar with «‹ Назад» and «2/16» in the
+centre, then the picture whole in the rest of the window. Pictures only: a video has no place here,
+so the number may differ from the strip's.
+
+- **Moving** as in `PictureStrip`: swiped, by ← → Home End from anywhere in it, by the round buttons
+  with a fine pointer. A swipe past the first or the last does nothing.
+- **Zoom** is the browser's own, by two fingers. While zoomed in, the finger moves the picture; the
+  next one comes only once it is whole again.
+- **Leaving**: «Назад», Esc, or the browser's back, when the screen makes it a step in the history
+  (`useOpenPicture` of a Link). The page under it neither scrolls nor moves, and the focus goes back
+  to what opened it.
+- **VoiceOver** reads it as a dialog named by the picture on show, «Фото 2 из 16», and each picture
+  by the same name; keys and buttons read out the new one.
+- A picture that isn't there has its `message`, as in the strip.
 
 ### Toast
 

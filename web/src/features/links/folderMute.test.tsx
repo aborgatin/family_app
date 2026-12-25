@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { annasFolder, folderMuteRow, folderRow } from '@/test/links';
+import { menuEntries } from '@/test/listMenu';
 import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
@@ -79,10 +80,8 @@ describe('«Без уведомлений» in a Folder’s «⋯»', () => {
 
     await openMoreMenu(user);
 
-    expect((await screen.findAllByRole('menuitem')).map(({ textContent }) => textContent)).toEqual([
-      'Закрепить',
-      'Настройки',
-    ]);
+    await screen.findByRole('menu');
+    expect(menuEntries()).toEqual(['Закрепить', 'Настройки']);
   });
 
   it('works offline, also after a restart with no connection, and is sent later', async () => {

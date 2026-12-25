@@ -41,7 +41,7 @@ import org.springframework.web.context.WebApplicationContext;
 final class EarlierInstallation {
 
   /** When the app runs: later than every Link was saved. */
-  static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
+  static final Instant START = RestartedApp.START;
 
   final JdbcTemplate jdbc;
   final InMemoryFileStore files = new InMemoryFileStore();
