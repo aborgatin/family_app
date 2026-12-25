@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -26,6 +27,13 @@ class TestClockTest {
     LocalDate day = LocalDate.of(2026, 3, 10);
     clock.setToday(day);
     assertThat(LocalDate.now(clock)).isEqualTo(day);
+  }
+
+  @Test
+  void atIsThatTimeOfTheDayInItsOwnZone() {
+    LocalDate day = LocalDate.of(2026, 3, 10);
+    clock.set(clock.at(day, "09:30"));
+    assertThat(LocalDateTime.now(clock)).isEqualTo(LocalDateTime.of(2026, 3, 10, 9, 30));
   }
 
   @Test

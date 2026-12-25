@@ -42,6 +42,11 @@ public final class TestClock extends Clock {
     now.set(instant);
   }
 
+  /** The moment of this day at {@code time} ({@code 09:00}) in the clock's zone, to set it to. */
+  public Instant at(LocalDate day, String time) {
+    return day.atTime(LocalTime.parse(time)).atZone(zone).toInstant();
+  }
+
   /** Moves the clock on by this much. */
   public void later(Duration duration) {
     now.updateAndGet(instant -> instant.plus(duration));

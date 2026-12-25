@@ -121,12 +121,12 @@ class Course implements SyncedRecord {
     dueAt = details.dueAt();
   }
 
-  /** Its last day with Lessons; {@code null}: it goes on. */
-  void finish(@Nullable LocalDate day) {
+  /** Sets its last day with Lessons, or clears it ({@code null}): the Course goes on. */
+  void writeFinishedDay(@Nullable LocalDate day) {
     finishedDay = day;
   }
 
-  void resume(@Nullable LocalDate day) {
+  void writeResumedDay(@Nullable LocalDate day) {
     resumedDay = day;
   }
 

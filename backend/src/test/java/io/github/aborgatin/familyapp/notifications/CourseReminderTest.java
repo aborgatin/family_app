@@ -75,7 +75,7 @@ class CourseReminderTest {
   void mashaSwimsOnFridaysNothingPaid() throws Exception {
     FreshInstallation.reset(jdbc);
     gateway.reset();
-    clock.set(at(FRIDAY, "07:00"));
+    clock.set(clock.at(FRIDAY, "07:00"));
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
@@ -91,10 +91,10 @@ class CourseReminderTest {
 
   @Test
   void bothMembersAreRemindedOfAChildsCourseAtTheMorningTimeOfTheLessonsDay() throws Exception {
-    clock.everyMinuteUntil(at(FRIDAY, "08:59"), step::run);
+    clock.everyMinuteUntil(clock.at(FRIDAY, "08:59"), step::run);
     assertThat(reminders()).isEmpty();
 
-    clock.everyMinuteUntil(at(FRIDAY, "12:00"), step::run);
+    clock.everyMinuteUntil(clock.at(FRIDAY, "12:00"), step::run);
 
     assertThat(phones()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     for (FakePushGateway.Push sent : reminders()) {
@@ -116,7 +116,7 @@ class CourseReminderTest {
     pushApplied(anna, SyncRequests.delete("course", swimming));
     course("memberId", SyncRequests.memberId(anna), ceramics, "Керамика", "");
 
-    stepAt(at(FRIDAY, "09:00"));
+    stepAt(clock.at(FRIDAY, "09:00"));
 
     assertThat(phones()).containsExactly(ANNA_PHONE);
     JsonNode payload = reminders().get(0).payloadJson();
@@ -129,7 +129,7 @@ class CourseReminderTest {
   void aMemberWithTheNotificationsSwitchOffIsNotReminded() throws Exception {
     PushDevices.switchNotifications(boris, false);
 
-    stepAt(at(FRIDAY, "09:00"));
+    stepAt(clock.at(FRIDAY, "09:00"));
 
     assertThat(phones()).containsExactly(ANNA_PHONE);
   }
@@ -139,7 +139,7 @@ class CourseReminderTest {
     course("childId", masha, chess, "Шахматы", "");
     pushApplied(anna, addedLesson(UUID.randomUUID(), swimming, FRIDAY.toString()));
 
-    stepAt(at(FRIDAY, "09:00"));
+    stepAt(clock.at(FRIDAY, "09:00"));
 
     assertThat(reminders())
         .filteredOn(sent -> sent.endpoint().equals(ANNA_PHONE))
@@ -162,6 +162,19 @@ class CourseReminderTest {
     pushApplied(anna, payment(UUID.randomUUID(), swimming, 2, FRIDAY.toString()));
 
     assertThat(daysReminded(FRIDAY, FRIDAY.plusDays(14))).containsExactly("2027-01-08");
+  }
+
+  @Test
+  void aCourseDueAtItsLastPaidLessonIsRemindedOfOneLessonEarlier() throws Exception {
+    pushApplied(anna, SyncRequests.delete("course", swimming));
+    course("childId", masha, chess, "Шахматы", ",\"dueAt\":\"LAST_PAID\",\"alreadyPaid\":2");
+
+    assertThat(daysReminded(FRIDAY, FRIDAY.plusDays(14)))
+        .containsExactly("2027-01-01", "2027-01-08");
+    assertThat(reminders())
+        .filteredOn(sent -> sent.endpoint().equals(ANNA_PHONE))
+        .extracting(sent -> sent.payloadJson().get("left").asInt())
+        .containsExactly(1, 0);
   }
 
   @Test
@@ -198,6 +211,27 @@ class CourseReminderTest {
   }
 
   @Test
+  void aResumedCourseIsRemindedOfFromItsNextLessonOn() throws Exception {
+    LocalDate resumed = LocalDate.of(2027, 1, 4);
+    assertThat(daysReminded(FRIDAY, FRIDAY)).containsExactly("2026-12-25");
+    pushApplied(
+        anna,
+        SyncRequests.upsert("course", swimming, "{\"finishedDay\":\"2026-12-25\"}"),
+        schedule(NameBasedId.of(swimming, "2026-12-26"), swimming, "2026-12-26"));
+    daysReminded(FRIDAY.plusDays(1), resumed);
+
+    // The Lesson of 25 December is still unpaid.
+    pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "course", swimming, "{\"finishedDay\":null,\"resumedDay\":\"2027-01-04\"}"),
+        schedule(NameBasedId.of(swimming, "2027-01-04"), swimming, "2027-01-04", FRIDAYS));
+
+    assertThat(daysReminded(resumed, LocalDate.of(2027, 1, 14)))
+        .containsExactly("2026-12-25", "2027-01-08");
+  }
+
+  @Test
   void aDeletedCourseSendsNone() throws Exception {
     pushApplied(anna, SyncRequests.delete("course", swimming));
 
@@ -216,7 +250,7 @@ class CourseReminderTest {
     // What the step reads when the deletion lands between its reads: the Course, without its Child.
     jdbc.update("UPDATE child SET deleted = true WHERE id = ?", masha);
 
-    stepAt(at(FRIDAY, "09:00"));
+    stepAt(clock.at(FRIDAY, "09:00"));
 
     assertThat(reminders()).isEmpty();
   }
@@ -225,24 +259,24 @@ class CourseReminderTest {
   void aCorrectionAfterTheMorningSendsNothing() throws Exception {
     UUID paid = UUID.randomUUID();
     pushApplied(anna, payment(paid, swimming, 8, FRIDAY.toString()));
-    stepAt(at(FRIDAY, "09:00"));
+    stepAt(clock.at(FRIDAY, "09:00"));
 
     pushApplied(anna, SyncRequests.delete("course_payment", paid)); // due again, at 09:00
-    clock.everyMinuteUntil(at(FRIDAY, "10:00"), step::run);
+    clock.everyMinuteUntil(clock.at(FRIDAY, "10:00"), step::run);
 
     assertThat(reminders()).isEmpty();
   }
 
   @Test
   void afterDowntimeTheReminderIsSentWithinADayAndDroppedLater() throws Exception {
-    stepAt(at(FRIDAY, "08:00"));
-    stepAt(at(FRIDAY.plusDays(1), "08:30")); // down over Friday's morning
+    stepAt(clock.at(FRIDAY, "08:00"));
+    stepAt(clock.at(FRIDAY.plusDays(1), "08:30")); // down over Friday's morning
     assertThat(phones()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     assertThat(reminders().get(0).payloadJson().get("day").asText()).isEqualTo("2026-12-25");
 
     gateway.reset();
-    stepAt(at(FRIDAY.plusDays(7), "08:00"));
-    stepAt(at(FRIDAY.plusDays(8), "09:30")); // more than a day after the next one's
+    stepAt(clock.at(FRIDAY.plusDays(7), "08:00"));
+    stepAt(clock.at(FRIDAY.plusDays(8), "09:30")); // more than a day after the next one's
     assertThat(reminders()).isEmpty();
   }
 
@@ -323,7 +357,7 @@ class CourseReminderTest {
   /** The days Anna is reminded of, with a step at 09:00 of each day from one to the other. */
   List<String> daysReminded(LocalDate from, LocalDate to) {
     for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
-      stepAt(at(day, "09:00"));
+      stepAt(clock.at(day, "09:00"));
     }
     return annasDays();
   }
@@ -348,9 +382,5 @@ class CourseReminderTest {
   void stepAt(Instant at) {
     clock.set(at);
     step.run();
-  }
-
-  Instant at(LocalDate day, String time) {
-    return LocalDateTime.of(day, LocalTime.parse(time)).atZone(clock.getZone()).toInstant();
   }
 }

@@ -11,10 +11,7 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +51,7 @@ class GoalListRemindersTest {
     FreshInstallation.reset(jdbc);
     gateway.reset();
     today = LocalDate.now(clock.getZone());
-    clock.set(at("07:00"));
+    clock.set(clock.at(today, "07:00"));
     anna = SyncRequests.bootstrapAnna(mvc);
     PushDevices.switchNotifications(anna, true);
     PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
@@ -80,7 +77,7 @@ class GoalListRemindersTest {
   void aCheckpointOfAnActiveGoalRemindsItsOwner() throws Exception {
     checkpoint("Купить кроссовки", "10:00");
 
-    clock.everyMinuteUntil(at("10:00"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:00"), step::run);
 
     assertThat(reminders()).extracting(FakePushGateway.Push::endpoint).containsExactly(ANNA_PHONE);
     assertThat(reminders().get(0).payloadJson().get("itemName").asText())
@@ -92,11 +89,11 @@ class GoalListRemindersTest {
     checkpoint("Купить кроссовки", "10:00");
     setStatus("PAUSED");
 
-    clock.everyMinuteUntil(at("10:30"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:30"), step::run);
     assertThat(reminders()).isEmpty();
 
     setStatus("ACTIVE");
-    clock.everyMinuteUntil(at("12:00"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "12:00"), step::run);
     assertThat(reminders()).isEmpty();
   }
 
@@ -105,7 +102,7 @@ class GoalListRemindersTest {
     checkpoint("Купить кроссовки", "10:00");
     setStatus("ACHIEVED");
 
-    clock.everyMinuteUntil(at("10:30"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:30"), step::run);
 
     assertThat(reminders()).isEmpty();
   }
@@ -115,7 +112,7 @@ class GoalListRemindersTest {
     checkpoint("Купить кроссовки", "10:00");
     setStatus("DROPPED");
 
-    clock.everyMinuteUntil(at("10:30"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:30"), step::run);
 
     assertThat(reminders()).isEmpty();
   }
@@ -125,11 +122,11 @@ class GoalListRemindersTest {
     checkpoint("Купить кроссовки", "10:00");
     switchGoals(false);
 
-    clock.everyMinuteUntil(at("10:30"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:30"), step::run);
     assertThat(reminders()).isEmpty();
 
     switchGoals(true);
-    clock.everyMinuteUntil(at("12:00"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "12:00"), step::run);
     assertThat(reminders()).isEmpty();
   }
 
@@ -137,10 +134,10 @@ class GoalListRemindersTest {
   void aGoalActiveAgainBeforeTheMomentRemindsAtIt() throws Exception {
     checkpoint("Купить кроссовки", "10:00");
     setStatus("PAUSED");
-    clock.everyMinuteUntil(at("09:00"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "09:00"), step::run);
     setStatus("ACTIVE");
 
-    clock.everyMinuteUntil(at("10:00"), step::run);
+    clock.everyMinuteUntil(clock.at(today, "10:00"), step::run);
 
     assertThat(reminders()).hasSize(1);
   }
@@ -170,9 +167,5 @@ class GoalListRemindersTest {
     return gateway.pushes().stream()
         .filter(sent -> sent.payloadJson().get("type").asText().equals("reminder"))
         .toList();
-  }
-
-  Instant at(String time) {
-    return LocalDateTime.of(today, LocalTime.parse(time)).atZone(clock.getZone()).toInstant();
   }
 }

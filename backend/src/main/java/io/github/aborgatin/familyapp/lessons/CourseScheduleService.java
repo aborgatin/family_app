@@ -94,8 +94,7 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
     if (day == null) {
       return null;
     }
-    LocalDate latest = InstallationTime.today(clock).plusYears(1).plusDays(1);
-    if (day.isBefore(course.firstDay()) || day.isAfter(latest)) {
+    if (!LessonFields.isCourseDay(day, course, clock)) {
       errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
       return null;
     }

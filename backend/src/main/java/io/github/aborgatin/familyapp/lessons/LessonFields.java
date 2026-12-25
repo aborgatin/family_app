@@ -2,10 +2,13 @@ package io.github.aborgatin.familyapp.lessons;
 
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import org.springframework.lang.Nullable;
 
-/** The checks of what a Course's Package and its Payments both carry (spec #330 "Limits"). */
+/** The checks that more than one table of a Course needs (spec #330 "Limits"). */
 final class LessonFields {
 
   /** The most Lessons in a Package or a Payment, already paid for, or owed. */
@@ -14,6 +17,19 @@ final class LessonFields {
   private static final BigDecimal HIGHEST_SUM = BigDecimal.valueOf(1_000_000);
 
   private LessonFields() {}
+
+  /**
+   * Whether a schedule version may apply from {@code day}, a Break begin on it, or a Lesson be
+   * added on it or moved to it: from the Course's first day to {@link #latestDay}.
+   */
+  static boolean isCourseDay(LocalDate day, Course course, Clock clock) {
+    return !day.isBefore(course.firstDay()) && !day.isAfter(latestDay(clock));
+  }
+
+  /** A year ahead, with a day's leeway for a device in another time zone. */
+  static LocalDate latestDay(Clock clock) {
+    return InstallationTime.today(clock).plusYears(1).plusDays(1);
+  }
 
   /** A whole number of Lessons, {@code least} to {@link #MOST_LESSONS}. */
   @Nullable

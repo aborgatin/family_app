@@ -114,10 +114,10 @@ class CourseService implements SyncableTable {
     errors.throwIfAny();
     course.change(details);
     if (operation.has("finishedDay")) {
-      course.finish(finishedDay);
+      course.writeFinishedDay(finishedDay);
     }
     if (operation.has("resumedDay")) {
-      course.resume(resumedDay);
+      course.writeResumedDay(resumedDay);
     }
     courses.saveAndFlush(course);
     return Outcome.APPLIED;

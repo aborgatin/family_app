@@ -1,12 +1,11 @@
 package io.github.aborgatin.familyapp.lessons;
 
+import io.github.aborgatin.familyapp.text.RussianNames;
 import io.github.aborgatin.familyapp.time.InstallationTime;
-import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -87,8 +86,7 @@ public class Courses {
               return overview(course, LessonsRule.standing(records, day), paid);
             })
         .sorted(
-            Comparator.comparing(
-                    CourseOverview::name, Collator.getInstance(Locale.forLanguageTag("ru")))
+            Comparator.comparing(CourseOverview::name, RussianNames.IN_ORDER)
                 .thenComparing(CourseOverview::id))
         .toList();
   }

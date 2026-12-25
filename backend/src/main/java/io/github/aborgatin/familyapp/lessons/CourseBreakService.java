@@ -74,13 +74,12 @@ class CourseBreakService extends CourseTable<CourseBreak> {
         kept == null || operation.has("lastDay")
             ? errors.date("lastDay", operation.text("lastDay"))
             : kept.lastDay();
-    LocalDate latest = InstallationTime.today(clock).plusYears(1).plusDays(1);
-    if (firstDay != null && (firstDay.isBefore(course.firstDay()) || firstDay.isAfter(latest))) {
+    if (firstDay != null && !LessonFields.isCourseDay(firstDay, course, clock)) {
       errors.add("firstDay", FieldErrors.VALUE_INVALID);
     }
     if (firstDay != null
         && lastDay != null
-        && (lastDay.isBefore(firstDay) || lastDay.isAfter(latest))) {
+        && (lastDay.isBefore(firstDay) || lastDay.isAfter(LessonFields.latestDay(clock)))) {
       errors.add("lastDay", FieldErrors.VALUE_INVALID);
     }
     errors.throwIfAny();

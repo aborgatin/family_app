@@ -10,7 +10,7 @@
  * Payments, its changed Lessons, its Breaks) is a {@code CourseTable}, which gives its rows the
  * Course's Visibility and deletes them with it. Dependencies: {@code lessons → sync}, {@code
  * lessons → family} ({@code Person}, {@code Children}, {@code ChildDeleted}), {@code lessons →
- * icon}, {@code lessons → time}, {@code lessons → error}.
+ * icon}, {@code lessons → time}, {@code lessons → text}, {@code lessons → error}.
  */
 @ApplicationModule(displayName = "Lessons")
 package io.github.aborgatin.familyapp.lessons;

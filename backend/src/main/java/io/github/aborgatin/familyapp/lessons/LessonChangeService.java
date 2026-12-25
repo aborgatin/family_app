@@ -104,8 +104,7 @@ class LessonChangeService extends CourseTable<LessonChange> {
     if (day == null || day.equals(scheduledDay)) {
       return day;
     }
-    LocalDate latest = InstallationTime.today(clock).plusYears(1).plusDays(1);
-    if (day.isBefore(course.firstDay()) || day.isAfter(latest)) {
+    if (!LessonFields.isCourseDay(day, course, clock)) {
       errors.add("day", FieldErrors.VALUE_INVALID);
     }
     return day;
