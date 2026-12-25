@@ -3,7 +3,10 @@ package io.github.aborgatin.familyapp.links;
 import java.time.Duration;
 import java.util.List;
 
-/** How often a Link's page is asked for, for its preview or to be kept: again after a pause. */
+/**
+ * How often a Link's page is asked for, for its preview or to be kept, and the video of its post:
+ * again after a pause.
+ */
 final class PageTries {
 
   /** How long after each attempt but the last one that failed the next one is due. */

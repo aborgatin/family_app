@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  seedKeptPage(post, 'anna.kino', posts, { fields: link });
+  seedKeptPage(post, 'anna.kino', posts, link);
 }
 const strips = () => screen.queryAllByRole('group', { name: 'Фотографии' });
 /** The strip at this place on the screen, from 0. */

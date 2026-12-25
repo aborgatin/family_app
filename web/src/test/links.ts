@@ -72,6 +72,8 @@ interface KeptMediaRow {
   pictureId: string | null;
   width: number | null;
   height: number | null;
+  /** Of the one video the Link has, or may have (#314). */
+  linkVideo?: boolean;
 }
 
 /** A picture of a post, or by `kind` a video's cover, three by two unless said. */
@@ -88,12 +90,7 @@ export function keptPicture(
  * What the server keeps of a Link's page (#308): the Kept page's own row, for `kept_page`, and what
  * the Link then says of it, for its own.
  */
-export function keptPage(
-  link: { id: string },
-  author: string,
-  posts: KeptPostSeed[],
-  incomplete = false,
-) {
+export function keptPage(link: { id: string }, author: string, posts: KeptPostSeed[]) {
   const parts = posts.map((post) => ({
     kind: 'POST',
     // As the server sends it: `media` only of a post that has some.
@@ -111,25 +108,19 @@ export function keptPage(
       pageState: null,
       keptPosts: posts.length,
       keptPictures: media.filter(({ kind }) => kind === 'PICTURE').length,
-      keptIncomplete: incomplete,
+      keptIncomplete: false,
     },
   };
 }
 
-/**
- * Seeds the Link with its Kept page (`keptPage`), `fields` more of the Link's row; answers the Kept
- * page's row.
- */
+/** The server has the Link with this `keptPage`; `fields`: more of the Link's row. */
 export function seedKeptPage(
-  link: { id: string },
+  link: ReturnType<typeof linkRow>,
   author: string,
   posts: KeptPostSeed[],
-  {
-    incomplete = false,
-    fields = {},
-  }: { incomplete?: boolean; fields?: Record<string, unknown> } = {},
+  fields: Record<string, unknown> = {},
 ) {
-  const { page, summary } = keptPage(link, author, posts, incomplete);
+  const { page, summary } = keptPage(link, author, posts);
   syncServer.seed('link', [{ ...link, ...summary, ...fields }]);
   syncServer.seed('kept_page', [page]);
   return page;

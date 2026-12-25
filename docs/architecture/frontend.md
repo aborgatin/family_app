@@ -1984,7 +1984,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
     needs a connection, and the last known state stays.
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
-    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
+    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads; but
+    a Threads Link's stays, as the server gets those videos itself (`canGetVideo`, #314). Its
+    video comes with the post, so «Скачать» asks for it alone only once there is a Kept page
+    whose video was deleted.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
@@ -1998,7 +2001,8 @@ the cards the Member may see (their own and the Children's); the client still fi
     only); nothing for a state it doesn't know.
   - **«⋯»** (#315) is `LinkMenu`, the one place for a Link's entries. «Скачать» gets the video, the
     post (`canAskForPage`: the server says `pageReadable`, and it was never tried or was deleted),
-    or both. With a Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
+    or both; for a Threads Link without a Kept page only the post, which brings its video. With a
+    Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
     пост…» or «Не получилось скачать. Осталась прежняя копия.» (`gettingAgainMessage`); and «Удалить
     сохранённое», which asks. `removePage` deletes it through the Outbox, so also offline, and
     clears the Link's summary here at once (the delete's `records`). Getting is online only
@@ -2011,6 +2015,9 @@ the cards the Member may see (their own and the Children's); the client still fi
     A picture opens full screen (#311), in the kit's `PictureViewer`, among the post's pictures
     without its videos. Which one is open is in the history's state (`useOpenPicture`), a step of
     its own at the same address, so the browser's back leaves only the picture.
+    The Link's own video (`linkVideo`, #314), once kept, plays in place of its cover on the reading
+    screen (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here
+    too.
   - **Pictures on the device** (#311, `postPictures.ts`): `usePostPictures()` → `{pictures, want}`
     reads a picture from this device, else from the server (`postPictureUrl`), and then keeps it, in
     a `KeptFiles` of its own, `postPictures` (`family-app-post-pictures`). `want` is called for the
@@ -2027,7 +2034,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
-  - Tested by `keptPages.test.tsx`, `keptPageMenu.test.tsx` and `postPictures.test.tsx` (`keptPage`,
+  - Tested by `keptPages.test.tsx`, `keptPageMenu.test.tsx`, `postPictures.test.tsx` and
+    `postVideo.test.tsx` (`keptPage`,
     `keptPicture`, `asksForPages` in `@/test/links`, `layOutLines` in `@/test/textLines`, and
     `layOutStrips` in `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx`
     and `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
@@ -2315,8 +2323,7 @@ helper a second test file needs moves here.
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
-| `keptPage(link, author, posts, incomplete)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
-| `seedKeptPage(link, author, posts, {incomplete, fields})` (`@/test/links`) | the Link seeded with its Kept page, `fields` more of the Link's row; answers the Kept page's row |
+| `keptPage(link, author, posts)`, `seedKeptPage(link, author, posts, fields)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); both seeded, with more `fields` of the Link's row; a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
 | `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |

@@ -1231,7 +1231,8 @@ video is saved on the device) is a `destructive` `ListRow` under it.
 
 ### VideoPlayer
 
-A video a screen is about, first in its `Sections` (a Link's kept video, #267): a `<video>` with the
+A video a screen is about, first in its `Sections` (a Link's kept video, #267), or at its place in a
+post, alone or in a `PictureStrip` (#314): a `<video>` with the
 browser's own controls (play, seek, sound, full screen, on a phone inside the page until then),
 across the column with 16px corners on `fill`, in its own shape and no taller than 70% of the
 window. Only its beginning is read before it is played. `onError` leaves saying why to the screen,
@@ -1255,7 +1256,10 @@ row, 16px corners on `fill`, each picture whole. It is as high as its tallest pi
 - **A single picture** has no number and no buttons, and is no stop for Tab unless it opens; it is
   «Фото».
 - **A video** has its place by its cover, under a ▶ on `picture-mark` (on plain `fill` without a
-  cover); a tap opens its source in a new tab.
+  cover); a tap opens its source in a new tab. One the app has kept plays in its place instead, by
+  a `VideoPlayer` (`player`, «Видео 2 из 16»); while it shows, «2/16» is at the top right, off the
+  player's controls, and the arrow keys are the player's when it has the focus. It pauses once it is
+  out of view.
 
 ### PictureViewer
 

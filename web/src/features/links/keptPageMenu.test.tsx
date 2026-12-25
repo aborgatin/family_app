@@ -21,6 +21,8 @@ const post = linkRow(1, cinema.id, 'https://www.threads.com/@olga.hike/post/abc'
   pageDescription: 'Аптечка в поход с двумя детьми',
   pageReadable: true,
 });
+/** Of a source whose videos the Downloader gets; a Threads video comes with its post (#314). */
+const instagramPost = { ...post, address: 'https://www.instagram.com/p/abc/' };
 const FOLDER = `/links/folders/${cinema.id}`;
 const LINK = `/links/${post.id}`;
 const NEEDS_INTERNET = 'Чтобы скачать пост, нужен интернет';
@@ -35,7 +37,8 @@ beforeEach(() => {
 
 /** The Link has a Kept page of these posts; `link`: more of its row. */
 function seedKept(texts: string[], link: Record<string, unknown> = {}) {
-  return seedKeptPage(post, 'olga.hike', texts, { fields: link });
+  // The posts show no video, and the server says so (#314).
+  return seedKeptPage(post, 'olga.hike', texts, { videoState: 'NOT_VIDEO', ...link });
 }
 
 const opened = () => screen.findByRole('heading', { level: 1, name: 'Аптечка в поход' });
@@ -67,7 +70,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
   it('gets the video and the post at once when neither was tried', async () => {
     const downloader = downloaderServer();
     const asked = asksForPages();
-    syncServer.seed('link', [post]);
+    syncServer.seed('link', [instagramPost]);
     const user = userEvent.setup();
     renderApp(LINK);
     const menu = await openMenu(user);
@@ -81,13 +84,27 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     expect(asked).toEqual([post.id]);
   });
 
+  it('gets the post alone of a Threads Link, whose video comes with it', async () => {
+    const downloader = downloaderServer();
+    const asked = asksForPages();
+    syncServer.seed('link', [post]);
+    const user = userEvent.setup();
+    renderApp(LINK);
+
+    await pickFromMoreMenu(user, 'Скачать');
+
+    expect(await screen.findByText('Сохраняем пост…')).toBeInTheDocument();
+    expect(asked).toEqual([post.id]);
+    expect(downloader.asked).toEqual([]);
+  });
+
   it.each([
     { what: 'known to have no video', link: { videoState: 'NOT_VIDEO' } },
     { what: 'with a video', link: { videoId: 'v1', videoSize: 3e6 } },
   ])('gets only the post of a Link $what', async ({ link }) => {
     const downloader = downloaderServer();
     const asked = asksForPages();
-    syncServer.seed('link', [{ ...post, ...link }]);
+    syncServer.seed('link', [{ ...instagramPost, ...link }]);
     const user = userEvent.setup();
     renderApp(LINK);
 
@@ -101,7 +118,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
   it('gets only the video of a Link whose page was tried', async () => {
     const downloader = downloaderServer();
     const asked = asksForPages();
-    syncServer.seed('link', [{ ...post, pageState: 'NOTHING' }]);
+    syncServer.seed('link', [{ ...instagramPost, pageState: 'NOTHING' }]);
     const user = userEvent.setup();
     renderApp(LINK);
 
@@ -128,7 +145,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
   it('needs a connection, and says so once', async () => {
     const downloader = downloaderServer();
     const asked = asksForPages();
-    syncServer.seed('link', [{ ...post, videoState: 'NOT_VIDEO' }]);
+    syncServer.seed('link', [{ ...instagramPost, videoState: 'NOT_VIDEO' }]);
     const user = userEvent.setup();
     renderApp(LINK);
     const menu = await openMenu(user);
@@ -238,7 +255,7 @@ describe('«Удалить сохранённое»', () => {
   });
 
   it('deletes the post alone: the Link and its video stay, «Описание» is back', async () => {
-    seedKept(['Пластыри'], { videoId: 'v1', videoSize: 3e6 });
+    seedKept(['Пластыри'], { videoId: 'v1', videoSize: 3e6, videoState: null });
     const user = userEvent.setup();
     renderApp(LINK);
     await screen.findByText('Пластыри');

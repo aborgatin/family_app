@@ -21,8 +21,8 @@ interface PictureStripProps {
  * Pictures that belong together, one at a time across the column: swiped sideways, or moved by the
  * arrow keys, and with a fine pointer by buttons; «2/16» says which one shows. As high as its
  * tallest picture from the start, so nothing jumps while they load or as they are swiped. A video
- * shows its cover with a mark and opens at its source; a picture opens by a tap, or by Enter, with
- * `onOpen`. A single picture has nothing to move or count.
+ * shows its cover with a mark and opens at its source, or plays in its place until it is out of view;
+ * a picture opens by a tap, or by Enter, with `onOpen`. A single picture has nothing to move or count.
  */
 export function PictureStrip({ items, onNear, onOpen }: PictureStripProps) {
   const { t } = useTranslation();
@@ -33,6 +33,7 @@ export function PictureStrip({ items, onNear, onOpen }: PictureStripProps) {
   });
   const count = items.length;
   const many = count > 1;
+  const playing = items[shown]?.player !== undefined;
 
   /** Enter on the strip itself: what is in it has its own. */
   function openShown(event: KeyboardEvent) {
@@ -80,8 +81,9 @@ export function PictureStrip({ items, onNear, onOpen }: PictureStripProps) {
           <p
             aria-hidden="true"
             className={
-              'pointer-events-none absolute right-2 bottom-2 rounded-full bg-picture-mark px-2 ' +
-              'py-0.5 text-footnote text-on-icon tabular-nums'
+              'pointer-events-none absolute right-2 rounded-full bg-picture-mark px-2 py-0.5 ' +
+              // A player has its controls at the bottom.
+              `text-footnote text-on-icon tabular-nums ${playing ? 'top-2' : 'bottom-2'}`
             }
           >
             {t('ui.pictures.place', { place: shown + 1, count })}
@@ -126,8 +128,15 @@ function Slide({
   onOpen: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
-  const { src, message, videoHref } = item;
+  const { src, message, videoHref, player } = item;
   const name = nameOf(item, place, count, t);
+  if (player !== undefined) {
+    return (
+      <div role="group" aria-label={name} className="flex size-full flex-col justify-center">
+        {player}
+      </div>
+    );
+  }
   if (videoHref === undefined) {
     if (onOpen === undefined || !opens(item)) {
       return <Picture src={src} name={name} message={message} />;

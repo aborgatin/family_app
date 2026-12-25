@@ -1,5 +1,12 @@
 import type { TFunction } from 'i18next';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** A picture of a `PictureStrip` or a `PictureViewer`, or in a strip a video by its cover. */
@@ -13,6 +20,8 @@ export interface StripItem {
   height?: number | null;
   /** It is a video, which plays at this address, outside the app. */
   videoHref?: string;
+  /** In a strip, a video that plays right here, by this, in place of its picture. */
+  player?: ReactNode;
 }
 
 /** «Фото 2 из 16»; a single one is only «Фото». */
@@ -22,6 +31,7 @@ export function nameOf(
   count: number,
   t: TFunction,
 ): string {
+  if (item?.player !== undefined) return t('ui.pictures.playerOf', { place, count });
   const video = item?.videoHref !== undefined;
   if (count === 1) return t(video ? 'ui.pictures.video' : 'ui.pictures.picture');
   return t(video ? 'ui.pictures.videoOf' : 'ui.pictures.pictureOf', { place, count });
@@ -70,6 +80,16 @@ export function usePictureMoves(
     }
   }, [active, shown, count, onNear]);
 
+  // One that plays on out of view would only be heard.
+  useEffect(() => {
+    [...(element.current?.children ?? [])].forEach((slide, index) => {
+      if (index === shown) return;
+      slide.querySelectorAll('video').forEach((video) => {
+        if (!video.paused) video.pause();
+      });
+    });
+  }, [shown]);
+
   function follow() {
     const { current } = element;
     if (current === null || current.clientWidth === 0) return;
@@ -98,6 +118,8 @@ export function usePictureMoves(
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    // A player's own keys: they seek, or change how loud it is.
+    if (event.target instanceof HTMLVideoElement) return;
     const targets: Partial<Record<string, number>> = {
       ArrowLeft: shown - 1,
       ArrowRight: shown + 1,
