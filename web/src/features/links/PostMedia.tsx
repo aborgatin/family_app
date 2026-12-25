@@ -1,5 +1,6 @@
-import { PictureStrip } from '@/shared/ui';
-import { postPictureUrl } from './keptPagesApi';
+import { useTranslation } from 'react-i18next';
+import { PictureStrip, type StripItem } from '@/shared/ui';
+import { usePostPictures, type PostPicture } from './postPictures';
 import type { KeptMedia, KeptPost } from './useKeptPage';
 import type { Link } from './useLinks';
 
@@ -9,15 +10,39 @@ import type { Link } from './useLinks';
  */
 export function PostMedia({ link, post }: { link: Link; post: KeptPost | undefined }) {
   if (post === undefined || post.media.length === 0) return null;
-  return <PictureStrip items={post.media.map((one) => stripItem(one, link))} />;
+  return <Media link={link} media={post.media} />;
 }
 
-function stripItem({ kind, pictureId, width, height }: KeptMedia, link: Link) {
-  return {
-    src: pictureId === null ? null : postPictureUrl(pictureId),
-    width,
-    height,
-    // A Link with a Kept page always has an address.
-    ...(kind === 'VIDEO' && { videoHref: link.address ?? '' }),
-  };
+function Media({ link, media }: { link: Link; media: readonly KeptMedia[] }) {
+  const { t } = useTranslation();
+  const { pictures, want } = usePostPictures();
+
+  function stripItem({ kind, pictureId, width, height }: KeptMedia): StripItem {
+    return {
+      ...shownAs(pictureId === null ? undefined : pictures.get(pictureId)),
+      width,
+      height,
+      // A Link with a Kept page always has an address.
+      ...(kind === 'VIDEO' && { videoHref: link.address ?? '' }),
+    };
+  }
+  function shownAs(picture: PostPicture | undefined) {
+    if (typeof picture === 'object') return picture;
+    // Still on its way: nothing to say yet.
+    if (picture === undefined) return { src: null };
+    return {
+      src: null,
+      message: t(picture === 'waiting' ? 'links.page.pictureLater' : 'links.page.pictureGone'),
+    };
+  }
+
+  return (
+    <PictureStrip
+      items={media.map(stripItem)}
+      onNear={(place) => {
+        const pictureId = media[place]?.pictureId;
+        if (typeof pictureId === 'string') want(pictureId);
+      }}
+    />
+  );
 }
