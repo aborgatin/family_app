@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp;
 
+import io.github.aborgatin.familyapp.sync.NameBasedId;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -10,6 +11,7 @@ public final class LessonOperations {
   public static final String COURSE = "course";
   public static final String SCHEDULE = "course_schedule";
   public static final String PAYMENT = "course_payment";
+  public static final String CHANGE = "lesson_change";
 
   private LessonOperations() {}
 
@@ -56,5 +58,38 @@ public final class LessonOperations {
         id,
         "{\"courseId\":\"%s\",\"lessons\":%d,\"paidDay\":\"%s\"%s}"
             .formatted(course, lessons, paidDay, more));
+  }
+
+  /**
+   * The Lesson of {@code scheduledDay} moved to {@code day}, under the id every device gives it.
+   */
+  public static String movedLesson(UUID course, String scheduledDay, String day) {
+    return changedLesson(course, scheduledDay, day, "");
+  }
+
+  /** The Lesson of {@code day} cancelled, under the id every device gives it. */
+  public static String cancelledLesson(UUID course, String day, boolean stillCounts) {
+    return changedLesson(
+        course, day, day, ",\"cancelled\":true,\"stillCounts\":%s".formatted(stillCounts));
+  }
+
+  /**
+   * A change to the Lesson of {@code scheduledDay}, now on {@code day}, under the id every device
+   * gives it; {@code more} starts with a comma ({@code ,"cancelled":…}).
+   */
+  public static String changedLesson(UUID course, String scheduledDay, String day, String more) {
+    return SyncRequests.upsert(
+        CHANGE,
+        NameBasedId.of(course, scheduledDay),
+        "{\"courseId\":\"%s\",\"scheduledDay\":\"%s\",\"day\":\"%s\"%s}"
+            .formatted(course, scheduledDay, day, more));
+  }
+
+  /** A Lesson added to the Course outside its schedule. */
+  public static String addedLesson(UUID id, UUID course, String day) {
+    return SyncRequests.upsert(
+        CHANGE,
+        id,
+        "{\"courseId\":\"%s\",\"scheduledDay\":null,\"day\":\"%s\"}".formatted(course, day));
   }
 }
