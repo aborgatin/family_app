@@ -407,8 +407,8 @@ describe('Offline', () => {
     reconnect();
 
     await expectLeft('12');
-    expect(screen.getByText('Отметила Анна')).toBeInTheDocument();
-    expect(screen.getByText('Отметил Борис')).toBeInTheDocument();
+    expect(await screen.findByText('Отметила Анна')).toBeInTheDocument();
+    expect(await screen.findByText('Отметил Борис')).toBeInTheDocument();
     expect(syncServer.rows('course_payment')).toHaveLength(2);
   });
 });

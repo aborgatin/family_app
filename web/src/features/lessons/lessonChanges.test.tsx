@@ -528,13 +528,16 @@ it('stands above a Payment of the same day, both Lessons of a day apart', async 
   await expectLeft('12');
 
   // The first of the two rows is the added one: newest first.
-  const rows = await screen.findAllByRole('button', { name: /^Вт, 22 декабря/ });
-  expect(rows.map((row) => row.textContent)).toEqual([
-    'Вт, 22 декабря−1',
-    'Вт, 22 декабря−1',
-    'Вт, 22 декабряОтметила Анна+8',
-  ]);
-  const [added, scheduled] = rows;
+  const rows = () => screen.getAllByRole('button', { name: /^Вт, 22 декабря/ });
+  // Who recorded the Payment shows once the Members are read, after the rows.
+  await waitFor(() => {
+    expect(rows().map((row) => row.textContent)).toEqual([
+      'Вт, 22 декабря−1',
+      'Вт, 22 декабря−1',
+      'Вт, 22 декабряОтметила Анна+8',
+    ]);
+  });
+  const [added, scheduled] = rows();
   if (added === undefined || scheduled === undefined) throw new Error('no rows');
   await user.click(added);
   expect(await screen.findByRole('button', { name: 'Удалить урок' })).toBeInTheDocument();
