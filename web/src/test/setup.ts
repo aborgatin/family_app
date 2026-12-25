@@ -11,6 +11,7 @@ import { fakeCaches, installCacheStorage } from './cacheStorage';
 import { FakeEventSource } from './eventSource';
 import { installNearWindow } from './nearWindow';
 import { installNetwork, network } from './network';
+import { installPointerCapture, resetPointerCapture } from './pointerCapture';
 import { server } from './server';
 import { syncServer } from './syncServer';
 
@@ -28,6 +29,7 @@ beforeAll(() => {
 });
 // jsdom lays nothing out, so it has no scrolling and nothing resizes.
 Element.prototype.scrollIntoView = () => undefined;
+installPointerCapture();
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
@@ -55,6 +57,7 @@ afterEach(async () => {
   network.goOnline();
   FakeEventSource.reset();
   fakeCaches.reset();
+  resetPointerCapture();
   // Reachability is module state: a test that ended offline must not leave the next one offline.
   reportServerReachable(true);
   // So is the rejection on show: a test whose push was rejected must not show it in the next one.

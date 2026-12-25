@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { listIconOf, visibilityBadgeOf } from './listIcon';
-import { pickFromMoreMenu } from './navBar';
+import { findTitle, pickFromMoreMenu } from './navBar';
 
 /** Home «Разделы»: its tiles (`li`s), in order, once it shows. */
 export async function moduleTiles(): Promise<HTMLElement[]> {
@@ -47,7 +47,7 @@ export async function askToDeleteFromHome(user: UserEvent, name: string): Promis
   await user.click(
     await within(await pinnedSection()).findByRole('link', { name: new RegExp(name) }),
   );
-  await screen.findByRole('heading', { level: 1, name });
+  await findTitle(name);
   await pickFromMoreMenu(user, 'Удалить');
   return screen.findByRole('dialog');
 }
@@ -109,7 +109,7 @@ export async function tickToday(user: UserEvent, text: string): Promise<void> {
 /** Leaves Home for «Списки» and comes back: a tap on its tile, then on the back button. */
 export async function leaveHomeAndReturn(user: UserEvent): Promise<void> {
   await user.click(await moduleTile('Списки'));
-  await screen.findByRole('heading', { level: 1, name: 'Списки' });
+  await findTitle('Списки');
   await user.click(screen.getByRole('link', { name: 'Семья' }));
 }
 
@@ -123,7 +123,7 @@ export async function expectNoToday(pinned: string): Promise<void> {
 
 /** The rows of the list `name` («Блоки», «Разделы») on «Главный экран», in order, each «name on» or «name off». */
 export async function homeChoiceRows(name: string): Promise<string[]> {
-  await screen.findByRole('heading', { level: 1, name: 'Главный экран' });
+  await findTitle('Главный экран');
   const list = await screen.findByRole('list', { name });
   return within(list)
     .getAllByRole('listitem')

@@ -231,7 +231,8 @@ itself.
 **«Списки»** (`LISTS_PATH`, #213, a valid Announcement `url`) is a Module, opened from its tile on
 Home and going back there; the app has no tab bar. It shows the Lists of one List kind, chosen
 with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
-`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): one group by
+`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time). The segments
+are tabs, swiped between on touch (`SegmentedControl` `tabs`, #324). It shows one group by
 name, Shared and Private lists together, each List icon with its Visibility badge (a lock or two
 people, `ListLinkRow` `showVisibility`, as in «Закреплённые»; the row's name says «Личный» / «Общий»
 for VoiceOver); «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the
@@ -970,22 +971,23 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 ## Settings
 
 `/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
-phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its own, and a value on
-the right only ever shows a state, never a count. Top to bottom: the profile card (a `ListRow` with
-a large `Initials`, the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of
-«Уведомления» (value «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too),
-«Ассистенты» (value the connected Assistants' names, «Claude, ChatGPT», from
-`useConnectedAssistantNames()` of `features/assistants`, which loads `GET /api/assistants`; no value
-while loading, offline, failed or with none), «Команда «В Семью»» (#266: only while «Ссылки» is on,
-`useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while the Member has a Shortcut
-key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what Home shows and in what order,
-below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим» (`NewYearRow`, a `SwitchRow`, see
-"New Year" below) and «Видео на устройстве» (#297: only with videos saved on this device, value
-their size together, `useDeviceVideosSize()` of `features/links`); «Общее для семьи» with «Взрослые
-и дети» and «Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection`
-from `features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
-`IconSquare`: bell red, sparkles teal, link indigo, home green, sunMoon indigo, tree green, video
-indigo, shared blue, pill pink, gift orange.
+phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its
+own, and a value on the right only ever shows a state, never a count. Top to bottom: the profile
+card (a `ListRow` with a large `Initials`, the Member's name and «Имя, пароль, выход», to
+«Профиль»); an untitled group of «Уведомления» (value «Вкл.» / «Выкл.», the session's
+`member.notificationsEnabled`, so offline too), «Ассистенты» (value the connected Assistants' names,
+«Claude, ChatGPT», from `useConnectedAssistantNames()` of `features/assistants`, which loads `GET
+/api/assistants`; no value while loading, offline, failed or with none), «Команда «В Семью»» (#266:
+only while «Ссылки» is on, `useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while
+the Member has a Shortcut key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what
+Home shows and in what order, below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим»
+(`NewYearRow`, a `SwitchRow`, see "New Year" below) and «Видео на устройстве» (#297: only with
+videos saved on this device, value their size together, `useDeviceVideosSize()` of
+`features/links`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with
+the one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening
+`/whats-new`, see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal,
+link indigo, home green, sunMoon indigo, tree green, video indigo, shared blue, pill pink, gift
+orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
@@ -1843,7 +1845,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   none; the orange `Badge` «Ждёт ответа» while a question awaits an answer) opening the Idea;
   the footer about who sees them; then the `primary` «Предложить идею». Above them a
   `SegmentedControl` (`labelHidden`, in a `GroupedSection` of its own): «Новые · N», «В работе ·
-  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered); a row of
+  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered), swiped
+  between on touch (`tabs`, #324; with no segments a swipe right goes back); a row of
   a `discussing` or `declined` Idea has the `Badge` «Обсуждаем» / «Не будем» (`ListRow`'s
   `badges`). An empty segment: the `EmptyState` «Новых идей нет» / «В работе ничего нет» /
   «Закрытых пока нет». None at all yet: the `EmptyState` «Идей пока нет. Что хочется улучшить в
@@ -2278,7 +2281,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   two Ingredient names are compared, and in the search of Links (`findLinks`). The server's
   `ItemNames.key` runs the same cases (`shared/cases/ingredientNames.json`).
 - **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
-  «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
+  «Избранные», kept on the device (`recipesTab.ts`) and swiped between on touch (`tabs`, #324).
+  «Сохранённые» are `ListRow`s with the minutes;
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
   «Избранные» is a `PictureGrid`. Every picture, the rows' small ones too, is
   `RecipeCover`: the cover, else the kit's `DefaultCover` by the Recipe's id.
@@ -2498,7 +2502,9 @@ helper a second test file needs moves here.
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
-| `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `fakeTime(now?)`, `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout` and `Date`, from `now`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `swipe(target, { from, by, ms })`, `LEFT`, `touch(target, point, options)`, `backIndicator()`, `revealedDelete()` (`@/test/swipe`) | a finger on the screen, with a fake `setTimeout` and `Date`: a whole swipe right, or left with `LEFT`; one led step by step (`move`, `wait`, `lift`, `cancel`), or a second finger, a mouse or a pen; the circle of a swipe back, «none», «grey» or «blue»; «Удалить» of the row swiped open, or `null` |
+| `zoomPage(scale)` (`@/test/zoom`) | the page zoomed in with two fingers, `zoomTo(scale)` to change it; undone by `vi.unstubAllGlobals()` |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
 | `menuEntries()`, `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open menu; those of the List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
@@ -2518,7 +2524,7 @@ helper a second test file needs moves here.
 | `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
 | `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
-| `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `backLink()`, `findTitle(name)`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; the screen's large title, waited for; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |
 | `isAfter(later, earlier)`, `watchPage(look)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document; `look` called on every change of the page, for what shows only for a moment |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
@@ -2635,21 +2641,28 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `document.cookie = 'XSRF-TOKEN=…'` to check the CSRF header.
 - To test copying, stub `ClipboardItem` (`vi.stubGlobal`) and `navigator.clipboard` (`write`,
   `writeText`) after `userEvent.setup()`, which installs its own clipboard (`invites.test.tsx`).
-- jsdom lays nothing out: `test/setup.ts` stubs `scrollIntoView` (a no-op); a highlighted row is
-  checked by its `data-highlighted` (`reAdding.test.tsx`), the tint by screenshots; an overdue
-  Due date by its `data-tone="destructive"` (`dueDate.test.tsx`), the red by screenshots.
+- jsdom lays nothing out: `test/setup.ts` stubs `scrollIntoView` (a no-op) and `setPointerCapture`
+  (`test/pointerCapture.ts`, which `touch` follows); a
+  highlighted row is checked by its `data-highlighted` (`reAdding.test.tsx`), the tint by
+  screenshots; an overdue Due date by its `data-tone="destructive"` (`dueDate.test.tsx`), the red by
+  screenshots.
 - Right-click: `user.pointer({keys: '[MouseRight]', target})`, then the `menuitem`. jsdom has no
   `matchMedia`, so `RowContextMenu` treats the pointer as fine there. A long press: `[TouchA>]` on
   the row, 500 ms of fake time, `[/TouchA]` (`rowMenu.test.tsx`); what the browser makes of a held
   finger (scrolling, its own menu, where the tap lands) needs a real one: `rowMenu` in the
-  screenshots' `helpers.mjs`, and an iPhone. Swipes can't be tested in
-  jsdom (screenshots instead).
+  screenshots' `helpers.mjs`, and an iPhone.
+- A swipe's own rules (which touches go back, the circle, what is off) are tested in jsdom, with
+  `swipe` and `touch` and a fake clock (`app/swipeBack.test.tsx`; between tabs,
+  `app/swipeTabs.test.tsx`). What jsdom can't show, the
+  browser taking the touch over to scroll or to zoom, needs a real finger in Chrome:
+  `holdSwipeBack`, `swipeBackTo`, `swipeToTab`, `scrollWithFinger`, `closeRowWithFinger` and
+  `rowActions` in the screenshots' `helpers.mjs`, and an iPhone.
 
 ## Screenshots
 
-What jsdom can't check (layout, touch vs pointer, narrow vs wide, light vs dark, swipes) is checked
-by looking: `scripts/screenshot.sh --out <dir>` runs the app from this checkout and shoots every
-route in `scripts/screenshot/screens.mjs` at 390px touch and 1280px mouse, in light and dark. A
-change to a screen adds or updates its route there. `--gallery` adds `<out>/index.html` with every
+What jsdom can't check (layout, touch vs pointer, narrow vs wide, light vs dark, a real finger) is
+checked by looking: `scripts/screenshot.sh --out <dir>` runs the app from this checkout and shoots
+every route in `scripts/screenshot/screens.mjs` at 390px touch and 1280px mouse, in light and dark.
+A change to a screen adds or updates its route there. `--gallery` adds `<out>/index.html` with every
 shot; `--date YYYY-MM-DD` (or a route's `date`) shoots as if today were that day, on the device
 and the server alike. Options, seed data and route format: `scripts/screenshot/README.md`.

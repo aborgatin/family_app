@@ -21,6 +21,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditing } from './GroupedSection';
 import { Icon } from './Icon';
+import { OWN_SWIPES } from './swipeAreas';
 
 /** What a `SortableList` gives each row: pass it to the `EditableRow` or `SwitchRow` as `sortable`. */
 export interface SortableRow {
@@ -164,6 +165,7 @@ function SortableItem({
       ref={setActivatorNodeRef}
       {...attributes}
       {...listeners}
+      {...OWN_SWIPES}
       aria-label={t('ui.moveRow', { title })}
       className={
         'flex shrink-0 cursor-grab touch-none items-center justify-center self-stretch ' +

@@ -5,6 +5,7 @@ import { reloadPage } from '@/shared/browser';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { backIndicator, touch } from '@/test/swipe';
 import { updatingApp } from '@/test/updatingApp';
 
 // jsdom can't reload a page, so the reload itself is recorded here.
@@ -53,5 +54,16 @@ describe('a screen that throws', () => {
 
     expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(location()).toBe('/');
+  });
+
+  it('has no back button, so a swipe right does nothing', async () => {
+    const { location } = renderApp('/ideas');
+
+    const finger = touch(await screen.findByRole('alert'), [100, 300]).move(250, 300);
+    expect(backIndicator()).toBe('none');
+    finger.lift();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Что-то пошло не так');
+    expect(location()).toBe('/ideas');
   });
 });

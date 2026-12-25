@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BackLink } from './BackLink';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
-import { Link } from './Link';
 import { OfflineIndicator, useRegisterNavBar } from './OfflineIndicator';
 import type { PageBack } from './Page';
 
@@ -36,9 +36,7 @@ export function FileViewer({ title, back, actions, file, message }: FileViewerPr
       <header className="border-b border-separator bg-bar pt-bar backdrop-blur-xl">
         <div className="mx-auto grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 px-safe-2">
           <div className="flex min-w-0 justify-start">
-            <Link to={back.to} icon="back">
-              {back.title}
-            </Link>
+            <BackLink back={back} />
           </div>
           <h1 className="truncate text-body font-semibold">{title}</h1>
           <div className="flex min-w-0 items-center justify-end gap-1">

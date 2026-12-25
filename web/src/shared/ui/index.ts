@@ -21,6 +21,7 @@ export { SwitchRow } from './SwitchRow';
 export { CheckRow } from './CheckRow';
 export { SelectRow } from './SelectRow';
 export { Sections } from './Sections';
+export { TabContent } from './TabContent';
 export { ListRow, type RowCaptionPart } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';

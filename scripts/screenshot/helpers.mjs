@@ -323,12 +323,7 @@ export const rowActions = (sectionName, rowText) => async (page, ctx) => {
     return;
   }
   const y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  const at = (x) => [{ x, y }];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(box.x + 300) });
-  for (let x = 290; x >= 40; x -= 25)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(box.x + x) });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await (await drag(page, { x: box.x + 300, y }, [-260, 0])).lift();
   await page.waitForTimeout(400);
 };
 
@@ -346,13 +341,123 @@ export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
   if (!ctx.hasTouch) {
     await row.click({ button: 'right', position: at });
   } else {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: box.x + at.x, y: box.y + at.y }],
-    });
+    const finger = await drag(page, { x: box.x + at.x, y: box.y + at.y }, [0, 0]);
     await page.waitForTimeout(700);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await finger.lift();
   }
   await page.locator('role=menu').waitFor();
+};
+
+/** Where a finger goes down on `selector`: 100px (or `x`) from the left edge, in its middle. */
+async function startOn(page, selector, x = 100) {
+  const target = page.locator(selector).first();
+  await target.waitFor();
+  const box = await target.boundingBox();
+  return { x, y: box.y + box.height / 2 };
+}
+
+/**
+ * A real finger through CDP (Playwright has no swipe) put down and moved by `[dx, dy]`, at most 10px
+ * at a time; it stays on the screen until `lift`.
+ */
+async function drag(page, { x, y }, [dx, dy]) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', { x, y });
+  const count = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 10);
+  for (let i = 1; i <= count; i++) {
+    await send('touchMove', { x: x + (dx * i) / count, y: y + (dy * i) / count });
+    await page.waitForTimeout(16);
+  }
+  return { lift: () => send('touchEnd') };
+}
+
+/**
+ * A finger on `selector` swiping back by `by` px and still on the screen: the circle at the left
+ * edge must be `wanted`, `ready` (`accent`: letting go goes back) or `waiting` (grey). Mouse: nothing,
+ * there is no such gesture.
+ */
+export const holdSwipeBack = (selector, by, wanted) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  await drag(page, await startOn(page, selector), [by, 0]);
+  // Longer than a quick flick, after which only the distance counts.
+  await page.waitForTimeout(500);
+  const state = await page.locator('[data-swipe-back]').getAttribute('data-swipe-back', { timeout: 2000 });
+  if (state !== wanted) throw new Error(`swiped back by ${by}px: the circle is ${state}, not ${wanted}`);
+};
+
+/**
+ * A finger moved from the point `start` by `by` and lifted, which must neither show the circle of a swipe
+ * back nor leave the screen; `doing` names it in the error.
+ */
+async function dragWithoutGoingBack(page, start, by, doing) {
+  const address = page.url();
+  const finger = await drag(page, start, by);
+  if (await page.locator('[data-swipe-back]').count()) throw new Error(`${doing} shows the circle of a swipe back`);
+  await finger.lift();
+  await page.waitForTimeout(600);
+  if (page.url() !== address) throw new Error(`${doing} left the screen for ${page.url()}`);
+}
+
+/**
+ * Checks that a finger going up from `selector`, a little sideways too, scrolls the page and doesn't
+ * go back. Mouse: nothing.
+ */
+export const scrollWithFinger = (selector) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  await dragWithoutGoingBack(page, await startOn(page, selector), [100, -250], 'scrolling');
+  const scrolled = await page.evaluate(() => window.scrollY);
+  if (scrolled < 100) throw new Error(`the finger scrolled the page by ${scrolled}px only`);
+};
+
+/**
+ * Swipes the first row of a section open, then checks that a swipe right only closes it: one from
+ * `selector`, then, with the row open again, one from «Удалить» itself. Mouse: nothing.
+ */
+export const closeRowWithFinger = (sectionName, selector) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  const revealed = page.locator('role=button[name="Удалить"]');
+  const onDelete = async () => {
+    const box = await revealed.boundingBox();
+    return { x: box.x + 10, y: box.y + box.height / 2 };
+  };
+  for (const start of [() => startOn(page, selector), onDelete]) {
+    await rowActions(sectionName)(page, ctx);
+    await revealed.waitFor();
+    await dragWithoutGoingBack(page, await start(), [70, 0], 'closing a row');
+    await revealed.waitFor({ state: 'detached', timeout: 2000 });
+  }
+  if (await page.locator('role=dialog').count()) throw new Error('a swipe from «Удалить» asks to delete');
+};
+
+/**
+ * A swipe left from `selector`, lifted, on a screen with tabs: the tab labelled `label` must be chosen,
+ * with no circle on the way and the same screen still open. Mouse: a click on the tab.
+ */
+export const swipeToTab = (label, selector) => async (page, ctx) => {
+  if (ctx.hasTouch) {
+    await dragWithoutGoingBack(page, await startOn(page, selector, 300), [-150, 0], 'changing the tab');
+  } else {
+    await page.locator(`role=main >> label:has-text("${label}")`).click();
+  }
+  await page.locator(`role=radio[name="${label}"][checked=true]`).waitFor({ timeout: 2000 });
+};
+
+/**
+ * Holds a finger that went `by` px left from `selector` towards the tab `label`, which must light up:
+ * letting go turns to it. Mouse: nothing.
+ */
+export const holdTabSwipe = (label, selector, by) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  // The shots have reduced motion, with which nothing slides.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await drag(page, await startOn(page, selector, 300), [-by, 0]);
+  await page.locator(`role=main >> label:has-text("${label}") >> [data-turning-to]`).waitFor({ state: 'attached', timeout: 2000 });
+};
+
+/** A swipe back from `selector`, lifted: the screen titled `title` must open. Mouse: its back link. */
+export const swipeBackTo = (title, selector) => async (page, ctx) => {
+  if (ctx.hasTouch) await (await drag(page, await startOn(page, selector), [150, 0])).lift();
+  else await page.locator('role=banner >> role=link').first().click();
+  await page.locator(`role=heading[level=1][name="${title}"]`).waitFor({ timeout: 5000 });
 };

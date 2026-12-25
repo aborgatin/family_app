@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 import { useNearWindow } from './nearWindow';
 import { nameOf, usePictureMoves, type StripItem } from './pictureMoves';
 import { MoveButtons, Picture } from './PictureParts';
+import { OWN_SWIPES } from './swipeAreas';
 
 export type { StripItem };
 
@@ -43,7 +44,12 @@ export function PictureStrip({ items, onNear, onOpen }: PictureStripProps) {
   }
 
   return (
-    <div ref={frame} className="relative" onKeyDown={many ? onKeyDown : undefined}>
+    <div
+      ref={frame}
+      {...(many && OWN_SWIPES)}
+      className="relative"
+      onKeyDown={many ? onKeyDown : undefined}
+    >
       <div
         ref={scroller}
         role="group"

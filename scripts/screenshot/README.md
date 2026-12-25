@@ -154,6 +154,12 @@ or update its route there, so the next change shoots it too. A route has:
   the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
   `rowMenu(name, scope?)` (a List row's menu: a held finger on touch, right-click on mouse),
+  `holdSwipeBack(selector, by, wanted)` (a finger swiping back and still down, the circle `ready` or
+  `waiting`), `swipeBackTo(title,
+  selector)` (one lifted, which must open that screen; the back link on mouse),
+  `swipeToTab(label, selector)` (one to the left, which must choose that tab; a click on mouse),
+  `scrollWithFinger(selector)` (a finger that must scroll and not go back),
+  `closeRowWithFinger(section, selector)` (a row swiped open, which a swipe right must only close),
   `slowPut(prefix, ms)`, `connectAssistants(…{client, called})` (Анна's Assistant connections
   written in the database with each one's last call, minutes ago, for Settings «Ассистенты»; in an
   `isolate` route), `announcementsArrived(…{id, daysAgo})` (catalog Announcements recorded as
