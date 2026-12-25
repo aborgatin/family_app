@@ -5,15 +5,19 @@
 
 const OWN_SWIPES_MARK = 'data-own-swipes';
 const EDIT_MODE_MARK = 'data-edit-mode';
+const ROW_OPEN_MARK = 'data-row-open';
 
 /**
- * Spread onto an element that handles its own sideways swipes (a row with «Удалить», a drag
- * handle, a strip of pictures): a touch that starts in it never goes back.
+ * Spread onto an element that handles its own sideways swipes (a drag handle, a strip of pictures):
+ * a touch that starts in it never goes back.
  */
 export const OWN_SWIPES = { [OWN_SWIPES_MARK]: '' };
 
 /** Spread onto a list while its edit mode is on: swiping back is off on the whole screen. */
 export const IN_EDIT_MODE = { [EDIT_MODE_MARK]: '' };
+
+/** Spread onto a row while its «Удалить» is revealed: a touch anywhere on the screen only closes it. */
+export const ROW_OPEN = { [ROW_OPEN_MARK]: '' };
 
 /** Whether a touch that starts on `target` belongs to what is there: its own swipes, a video, text. */
 export function keepsTouch(target: EventTarget | null): boolean {
@@ -21,6 +25,14 @@ export function keepsTouch(target: EventTarget | null): boolean {
   if (target.closest(`[${OWN_SWIPES_MARK}], video`) !== null) return true;
   const field = focusedTextField();
   return field !== undefined && field === target;
+}
+
+/**
+ * Whether a row's «Удалить» is revealed. To ask as the finger goes down: the touch itself closes the
+ * row.
+ */
+export function isRowOpen(): boolean {
+  return document.querySelector(`[${ROW_OPEN_MARK}]`) !== null;
 }
 
 /**

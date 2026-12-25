@@ -8,7 +8,7 @@ import {
   swipeMoved,
   type SidewaysSwipe,
 } from './sidewaysSwipe';
-import { isZoomedIn, keepsTouch, pageKeepsTouches } from './swipeAreas';
+import { isRowOpen, isZoomedIn, keepsTouch, pageKeepsTouches } from './swipeAreas';
 
 /** The click a browser may make of a swipe comes within this time (ms) of lifting the finger. */
 const CLICK_MS = 500;
@@ -52,8 +52,9 @@ export function SwipeBack() {
     function down(event: PointerEvent) {
       clickIgnoredUntil = 0;
       if (event.pointerType !== 'touch') return;
-      // A second finger ends the swipe of the first, and starts none.
-      const starts = event.isPrimary && !keepsTouch(event.target);
+      // A second finger ends the swipe of the first, and starts none. Nor does a touch while
+      // a row is open: it only closes the row.
+      const starts = event.isPrimary && !keepsTouch(event.target) && !isRowOpen();
       follow(starts ? swipeFrom(event) : undefined);
     }
 

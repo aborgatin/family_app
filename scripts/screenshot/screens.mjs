@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {
   announcementsArrived,
   answerFetch,
+  closeRowWithFinger,
   connectAssistants,
   editIn,
   failClipboard,
@@ -2268,7 +2269,20 @@ export default {
       ],
     },
     {
-      // A finger that goes up scrolls the List and never goes back.
+      // The finger on a row that can be swiped to «Удалить» (#323): open, the row only closes, then
+      // the next swipe shows the circle.
+      name: "list-swipe-back-row",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Супермаркет/]" },
+        { waitFor: ITEM },
+        closeRowWithFinger("Товары", ITEM),
+        holdSwipeBack(ITEM, 120),
+      ],
+    },
+    {
+      // A finger that goes up scrolls the List and never goes back, also when it starts on a row.
       name: "list-swipe-back-scroll",
       path: "/",
       fullPage: false,
@@ -2282,7 +2296,7 @@ export default {
           { press: "Enter" },
           { waitFor: `role=textbox[name="Задача «${name}»"]` },
         ]),
-        scrollWithFinger('role=textbox[name="Новая задача"]'),
+        scrollWithFinger('role=textbox[name="Задача «Плита»"]'),
       ],
     },
     {

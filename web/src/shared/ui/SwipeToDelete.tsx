@@ -7,12 +7,11 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { OWN_SWIPES } from './swipeAreas';
+import { hasSetOut } from './sidewaysSwipe';
+import { ROW_OPEN } from './swipeAreas';
 
 /** How far the row slides to reveal «Удалить» (px); a longer swipe stops there. */
 const REVEAL = 88;
-/** A move shorter than this (px) is still a tap. */
-const SLOP = 8;
 
 interface Drag {
   pointerId: number;
@@ -20,8 +19,8 @@ interface Drag {
   y: number;
   /** The offset when the finger went down. */
   from: number;
-  /** Decided after the first move past `SLOP`: sideways is a swipe, up/down is scrolling. */
-  sideways?: boolean;
+  /** It set out sideways, to where the row can move: from then on the row follows it. */
+  taken: boolean;
 }
 
 type SwipeToDeleteProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
@@ -37,9 +36,10 @@ type SwipeToDeleteProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
 
 /**
  * Swipe a row left on a touch screen to reveal a red «Удалить» behind it, as on iOS. A full swipe
- * only reveals it: deleting is always a separate tap, which then asks. A swipe right, a tap on the
- * row or a tap anywhere else closes it. Touch only: mouse and pen do nothing (the Mac uses
- * right-click, keyboards use edit mode). Fills its row; the row's content goes inside.
+ * only reveals it: deleting is always a separate tap, which then asks. A swipe right anywhere, a tap
+ * on the row or a tap anywhere else closes it. On a closed row a swipe right goes back
+ * (`SwipeBack`). Touch only: mouse and pen do nothing (the Mac uses right-click, keyboards use edit
+ * mode). Fills its row; the row's content goes inside.
  */
 export function SwipeToDelete({
   label,
@@ -78,7 +78,13 @@ export function SwipeToDelete({
 
   function down(event: PointerEvent<HTMLDivElement>) {
     if (disabled || event.pointerType !== 'touch') return;
-    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, from: offset };
+    drag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      from: offset,
+      taken: false,
+    };
     swiped.current = false;
   }
 
@@ -87,13 +93,14 @@ export function SwipeToDelete({
     if (current?.pointerId !== event.pointerId) return;
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
-    if (current.sideways === undefined) {
-      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
-      current.sideways = Math.abs(dx) > Math.abs(dy);
-      if (!current.sideways) {
+    if (!current.taken) {
+      if (!hasSetOut(dx, dy)) return;
+      // Up and down is scrolling; to the right a closed row can't move, and `SwipeBack` goes back.
+      if (Math.abs(dx) <= Math.abs(dy) || (dx > 0 && current.from === 0)) {
         drag.current = null;
         return;
       }
+      current.taken = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       setDragging(true);
     }
@@ -111,7 +118,7 @@ export function SwipeToDelete({
   return (
     <div
       {...rest}
-      {...(!disabled && OWN_SWIPES)}
+      {...(open && ROW_OPEN)}
       ref={(element) => {
         root.current = element;
         if (typeof ref === 'function') ref(element);
