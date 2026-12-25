@@ -5,13 +5,8 @@ import { useNow } from '@/shared/clock';
 import { dayOf } from '@/shared/dates';
 import { byId, upsertRows, useRows, useTablePulled, type LocalLoad } from '@/shared/sync';
 import type { Weekday } from '@/shared/ui';
-import {
-  scheduleId,
-  scheduleOn,
-  type Course,
-  type CourseDetails,
-  type CourseSchedule,
-} from './courseRows';
+import { scheduleId, type Course, type CourseDetails, type CourseSchedule } from './courseRows';
+import { courseLessons, scheduleOn, type CourseLessons } from './courseLessons';
 
 /** Whose a new Course is: a Child or the Member themselves. */
 export type CoursePerson = { childId: string } | { memberId: string };
@@ -26,6 +21,8 @@ export interface NewCourse extends CourseDetails {
 export interface ShownCourse extends Course {
   /** The weekdays of the schedule in force today. */
   weekdays: readonly Weekday[];
+  /** Its count of paid Lessons left, its next and past Lessons, as they stand today. */
+  lessons: CourseLessons;
 }
 
 /** The Courses of one person; `child` is `undefined` for the Member's own. */
@@ -68,14 +65,14 @@ export function useCourses() {
     const shown = (belongs: (course: Course) => boolean): ShownCourse[] =>
       courses
         .filter(belongs)
-        .map((course) => ({
-          ...course,
-          weekdays:
-            scheduleOn(
-              schedules.filter(({ courseId }) => courseId === course.id),
-              today,
-            )?.weekdays ?? [],
-        }))
+        .map((course) => {
+          const versions = schedules.filter(({ courseId }) => courseId === course.id);
+          return {
+            ...course,
+            weekdays: scheduleOn(versions, today)?.weekdays ?? [],
+            lessons: courseLessons({ ...course, schedules: versions }, today),
+          };
+        })
         .sort((a, b) => byName.compare(a.name, b.name) || byId(a, b));
     const groups = [
       ...children.value.map((child) => ({

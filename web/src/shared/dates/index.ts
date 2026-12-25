@@ -79,6 +79,18 @@ export function dayOf(date: Date): string {
   return `${String(date.getFullYear())}-${month}-${day}`;
 }
 
+/** The day `days` days after `day` (before it when negative), both `YYYY-MM-DD`. */
+export function addDays(day: string, days: number): string {
+  const { year, month, day: date } = dayParts(day);
+  return dayOf(new Date(year, month - 1, date + days));
+}
+
+/** The weekday of `day` (`YYYY-MM-DD`) as its ISO number: Monday is 1, Sunday 7. */
+export function weekdayOf(day: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
+  // getDay(): 0 is Sunday.
+  return ([7, 1, 2, 3, 4, 5, 6] as const)[localDay(day).getDay()] ?? 7;
+}
+
 /** The time of day `date` is at, written `HH:MM` (local time). */
 export function timeOf(date: Date): string {
   const hours = String(date.getHours()).padStart(2, '0');

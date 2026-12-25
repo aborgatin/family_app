@@ -58,18 +58,6 @@ export function scheduleId(courseId: string, appliesFrom: string): string {
   return nameBasedId(courseId, appliesFrom);
 }
 
-/**
- * The version in force on `day`: the latest that applies by then. Before the first one's day (made
- * on a device whose calendar is a day ahead) it is that first one; `undefined` without any.
- */
-export function scheduleOn(
-  versions: readonly CourseSchedule[],
-  day: string,
-): CourseSchedule | undefined {
-  const sorted = [...versions].sort((a, b) => (a.appliesFrom < b.appliesFrom ? -1 : 1));
-  return sorted.filter(({ appliesFrom }) => appliesFrom <= day).at(-1) ?? sorted[0];
-}
-
 /** «пн, ср, пт», or «без расписания» without any weekday. */
 export function scheduleText(t: TFunction, weekdays: readonly Weekday[]): string {
   return weekdays.length === 0 ? t('lessons.noSchedule') : weekdaysText(t, weekdays);

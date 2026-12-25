@@ -21,7 +21,7 @@ import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { nameBasedId } from '@/shared/sync';
 
 // «Занятия» (spec #330, ticket #332): the tile on Home, the list `/lessons`, «Новое занятие» and a
-// Course's screen `/lessons/:courseId`. The count of paid Lessons comes with a later ticket.
+// Course's screen `/lessons/:courseId`. The count of paid Lessons: lessonsCount.test.tsx.
 
 const FRIDAY = new Date(2026, 11, 25, 12, 0);
 
