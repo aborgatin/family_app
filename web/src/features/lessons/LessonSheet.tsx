@@ -16,7 +16,8 @@ import {
 import { hasScheduledLesson, type Lesson } from './courseLessons';
 import { lessonDayError } from './lessonLimits';
 import { nextLessonDay, pastDay } from './lessonTexts';
-import type { LessonOutcome, ShownCourse } from './useCourses';
+import type { LessonOutcome } from './lessonChange';
+import type { ShownCourse } from './useCourses';
 
 interface LessonSheetProps {
   course: ShownCourse;

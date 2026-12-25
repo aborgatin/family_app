@@ -1954,6 +1954,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are run by
   the server's copy of the rule too (backend.md "`lessons`"); a new kind of record or answer is a
   new optional field there, as the file's `_about` says, and the older cases stay as they are.
+  `courseLessonsRandom.test.ts` holds the rule beyond them, over random Courses that are the same in
+  every run: the server gives the web's answers (`courseLessonsRandom.json`, rewritten with
+  `vitest run -u` after a change to the rule), and what a Member says of a Lesson
+  (`lessonChangeRows`) changes that one and loses or doubles none.
 - **Due a Payment** (`isDue(records, lessons, today)` in `courseLessons.ts`, pure; #338): the latest
   day up to today with a Lesson that isn't cancelled decides. The count on its morning is at most
   `DUE_AT_LEFT` of the Course's `dueAt` (0, or 1 for `LAST_PAID`), no Payment is dated that day or

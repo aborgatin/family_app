@@ -18,9 +18,13 @@ Everything the workflow needs is in the repo, except accounts and tools:
 2. Install and log in: Claude Code (claude.ai account), `gh` 2.94 or newer (`gh auth login`;
    native sub-issues and blocking need it), Docker, Java 21, Node 22 (Homebrew `node@22` is
    keg-only; `scripts/check.sh` finds it).
-3. Run `scripts/check.sh` once. It builds and tests backend and web; when it is green the laptop
+3. Connect the app's own MCP server, so the skills can read an Idea and keep its status: type
+   `! claude mcp add --transport http --scope user family-app https://<DOMAIN>/mcp` in Claude Code,
+   start a new session, then log in with `/mcp`. The repo is public: the domain stays in your own
+   settings.
+4. Run `scripts/check.sh` once. It builds and tests backend and web; when it is green the laptop
    is ready. Local development: [`docs/architecture/`](../architecture/).
-4. Personal copies of these skills in `~/.claude/skills/` take precedence over the repo's. Keep
+5. Personal copies of these skills in `~/.claude/skills/` take precedence over the repo's. Keep
    none there, or edits made in the repo won't take effect on that laptop. The plugin
    `mattpocock-skills` has skills of the same names without what this repo added, so
    `.claude/settings.json` turns it off here, even when your own settings turn it on. To use one of
@@ -108,7 +112,8 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
 - creates the integration branch, and a draft PR after the first merge that closes the spec and
   its tickets;
 - gives each ticket on the frontier (all blockers merged) a fresh implementer agent in its own
-  worktree, built test-first with `/tdd`, run in the background so tickets run in parallel;
+  worktree, built test-first with `/tdd`, run in the background so tickets run in parallel; it
+  runs the quick checks and its own area's tests, the full check is the merge gate's;
 - merges each finished ticket through a merger agent, which checks the diff against the ticket's
   acceptance criteria and the spec's user stories in the files it touches, runs the Standards
   review, and ends with `scripts/merge-gate.sh`: one merge at a time, checked and pushed in one turn

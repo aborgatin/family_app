@@ -9,7 +9,8 @@
 // every route in 4 variants (390x844 touch / 1280x800 mouse x light / dark), tears everything down.
 // `--date` (or a route's `date`) shifts the backend's clock and the browser's to that day at 10:00
 // Europe/Berlin; `--gallery` writes <out>/index.html with every shot. Each shot also gets a preview
-// at half its pixel size in <out>/previews/, the one an agent reads (a quarter of the pixels).
+// at half its pixel size in <out>/previews/, the one an agent reads (a quarter of the pixels), and
+// <out>/sheets/ has the previews of each variant side by side (sheets.mjs).
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import { checkDate, localDate, localDateTime, runsByDate, setShotDate, shotClock
 import { changedRoutes } from './changed.mjs';
 import { publishedPort } from './docker.mjs';
 import { writeGallery } from './gallery.mjs';
+import { planSheets, sheetHtml, sheetPath } from './sheets.mjs';
 import { collectLayout, layoutProblems } from './layout.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -982,6 +984,22 @@ async function writePreview(browser, png, file) {
   fs.writeFileSync(file, Buffer.from(half, 'base64'));
 }
 
+/** Writes the run's contact sheets (sheets.mjs) and returns their paths. */
+async function writeSheets(browser, results) {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const src = (file) => `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+  const files = [];
+  for (const sheet of planSheets(results)) {
+    await page.setContent(sheetHtml(sheet, src), { waitUntil: 'load' });
+    const file = sheetPath(outDir, sheet);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    await page.locator('body').screenshot({ path: file });
+    files.push(file);
+  }
+  await page.close();
+  return files;
+}
+
 // ---------- main -------------------------------------------------------------------------------
 let exitCode = 0;
 try {
@@ -1054,6 +1072,7 @@ try {
     await shootRun(run.routes);
   }
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify(results, null, 2));
+  for (const file of await writeSheets(browser, results)) log(`sheet: ${file}`);
   if (args.gallery) {
     const file = writeGallery(outDir, routes, results, { date: args.date });
     log(`gallery: ${file}`);

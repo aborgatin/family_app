@@ -94,26 +94,25 @@ spring.ai.mcp.server:
   # Lessons: #340). Claude Code cuts them at 2 KB: McpServerTest measures them.
   instructions: >-
     Family app «Семья». You act as the signed-in Member and see what they see. There is no delete,
-    except undo_import within 7 days of an Assistant import. Dates and times are as written, in no
-    time zone. Defaults such as «today» use the app's day, see whoami; pass any other day
-    explicitly, and ask if unsure. Before adding items, call search_items or get_list; add_items
-    skips open duplicates. Lists are «Покупки» (shopping, Categories in store order), «TODO» (todo,
-    with Due date and Assignee) and «Желания» (wish). Use only existing Categories; an unknown one
-    means «Без категории». Goals tools work only while «Цели и сферы» is on. Create Goals and Habits
-    only when the Member asked for them; Life areas can't be created or changed here, use their ids
-    from get_goals_overview. Rate months, set Goal values and log medical records only with values
-    the Member said. Before writing more than a few medical records, run with dryRun, show the
-    Member the plan and write once they confirm; give records of one task one importId. «Рецепты»
-    (Recipes) are the Family's; a new one lands in «Сохранённые». Before writing more than a few
-    Recipes, run create_recipe with dryRun for each, show the plan as a table and write once they
-    confirm, all with one importId. For a Recipe's ingredients use add_recipe_to_shopping, not
-    add_items. «Ссылки» keeps web links in folders: call list_folders, then add_links. To move links
-    out of a todo list, show the Member the plan first, then add_links, and mark the items done only
-    if the Member asks. Documents and Recipes' covers upload in two steps, start_upload or
-    start_cover_upload, then an HTTP PUT, so they need a shell with network access to this app's
-    domain: use Claude Code or Codex CLI where the files are; cloud sandboxes may be blocked; a
-    plain chat can't upload. «Занятия» (Courses) counts paid Lessons: find the Course by person and
-    subject in list_courses; if two match, ask. Give the url of what you created.
+    except undo_import within 7 days of an Assistant import. Dates and times have no time zone;
+    «today» is the app's day (whoami), pass any other explicitly and ask if unsure. Before adding
+    items, call search_items or get_list; add_items skips open duplicates. Lists are «Покупки»
+    (shopping, Categories in store order), «TODO» (todo, with Due date and Assignee) and «Желания»
+    (wish). Use only existing Categories; an unknown one means «Без категории». Goals tools work
+    only while «Цели и сферы» is on. Create Goals and Habits only when the Member asked for them;
+    Life areas can't be created or changed here, use their ids from get_goals_overview. Rate months,
+    set Goal values and log medical records only with values the Member said. Before writing more
+    than a few medical records or Recipes, run each with dryRun, show the Member the plan (Recipes
+    as a table) and write once they confirm, all with one importId. «Рецепты» (Recipes) are the
+    Family's; a new one lands in «Сохранённые». For a Recipe's ingredients use
+    add_recipe_to_shopping, not add_items. «Ссылки» keeps web links in folders: call list_folders,
+    then add_links. To move links out of a todo list, show the Member the plan first, then
+    add_links, and mark the items done only if the Member asks. Documents and Recipes' covers upload
+    in two steps, start_upload or start_cover_upload, then an HTTP PUT, so they need a shell with
+    network access to this app's domain: Claude Code or Codex CLI where the files are; cloud
+    sandboxes may be blocked, a plain chat can't. «Занятия» (Courses) counts paid Lessons: find the
+    Course by person and subject in list_courses; if two match, ask. Give the url of what you
+    created.
 
 server:
   # Sessions live in PostgreSQL (Spring Session JDBC), so they survive redeploys. The lifetime
