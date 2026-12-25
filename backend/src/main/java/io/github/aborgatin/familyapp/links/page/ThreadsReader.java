@@ -3,9 +3,11 @@ package io.github.aborgatin.familyapp.links.page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.links.page.Sources.Reading.Found;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.FetchedPage;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
+import io.github.aborgatin.familyapp.links.preview.PageFetch.Reason;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,8 +43,6 @@ class ThreadsReader implements SourceReader {
   /** Short forms, which redirect to the post's own. */
   private static final Pattern SHARED = Pattern.compile("/(t|share)/[^/]+(/.*)?");
 
-  private static final Pattern LOGIN = Pattern.compile("/login(/.*)?");
-
   /** The most posts above its own that a page has. */
   private static final int MAX_ABOVE = 15;
 
@@ -75,7 +75,7 @@ class ThreadsReader implements SourceReader {
   }
 
   @Override
-  public Optional<KeptContent> read(URI address, PageFetch pages) throws NotReadException {
+  public Optional<Found> read(URI address, PageFetch pages) throws NotReadException {
     Optional<PostPage> saved = open(address, pages);
     return saved.isEmpty() ? Optional.empty() : Optional.of(wholeThread(saved.get(), pages));
   }
@@ -85,7 +85,7 @@ class ThreadsReader implements SourceReader {
     FetchedPage page = pages.get(address);
     String path = page.address().getPath();
     Matcher post = POST.matcher(path);
-    if (!isThreads(page.address()) || LOGIN.matcher(path).matches()) {
+    if (!isThreads(page.address())) {
       throw NotReadException.refusal("led away from the post");
     }
     if (!post.matches()) {
@@ -96,37 +96,44 @@ class ThreadsReader implements SourceReader {
 
   /**
    * The thread the post is in, as its first post's page has it. When that page isn't got, or leaves
-   * out the saved post or the end: what the pages on the way there had.
+   * out the saved post or the end: what the pages on the way there had, and what stopped it there.
    */
-  private KeptContent wholeThread(PostPage saved, PageFetch pages) {
+  private Found wholeThread(PostPage saved, PageFetch pages) {
     List<JsonNode> found = joined(saved.above(), saved.thread());
     PostPage highest = saved;
+    Reason stopped = null;
     for (int step = 0; step < MAX_STEPS_UP && !highest.above().isEmpty(); step++) {
-      Optional<PostPage> next = pageOf(found.get(0), saved.author(), pages);
+      Optional<PostPage> next;
+      try {
+        next = pageOf(found.get(0), saved.author(), pages);
+      } catch (NotReadException e) {
+        stopped = e.reason();
+        break;
+      }
       if (next.isEmpty()) {
         break;
       }
       highest = next.get();
       if (highest.above().isEmpty() && highest.endKnown() && highest.has(saved.code())) {
-        return content(
-            highest.author(), highest.thread(), highest.startKnown(), highest.endKnown());
+        return new Found(
+            content(highest.author(), highest.thread(), highest.startKnown(), highest.endKnown()),
+            null);
       }
       found = joined(highest.above(), found);
     }
-    return content(saved.author(), found, highest.startKnown(), saved.endKnown());
+    KeptContent content = content(saved.author(), found, highest.startKnown(), saved.endKnown());
+    // A page that fails when nothing is missing is no loss.
+    return new Found(content, content.incomplete() ? stopped : null);
   }
 
-  /** The page of a post another page named; empty when it isn't got, for whatever reason. */
-  private Optional<PostPage> pageOf(JsonNode post, String author, PageFetch pages) {
+  /** The page of a post another page named; empty when it is no longer that author's post. */
+  private Optional<PostPage> pageOf(JsonNode post, String author, PageFetch pages)
+      throws NotReadException {
     Optional<URI> address =
         PageFetch.address("https://www.threads.com/@" + author + "/post/" + codeOf(post));
-    try {
-      return address.isPresent() && knows(address.get())
-          ? open(address.get(), pages).filter(page -> page.author().equals(author))
-          : Optional.empty();
-    } catch (NotReadException e) {
-      return Optional.empty();
-    }
+    return address.isPresent() && knows(address.get())
+        ? open(address.get(), pages).filter(page -> page.author().equals(author))
+        : Optional.empty();
   }
 
   private static List<JsonNode> joined(List<JsonNode> above, List<JsonNode> below) {

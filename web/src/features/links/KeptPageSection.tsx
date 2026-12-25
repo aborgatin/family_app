@@ -5,7 +5,7 @@ import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
 import { PostMedia } from './PostMedia';
 import { useAsking } from './useAsking';
-import { keepingState, keptPageHeading, useKeptPage } from './useKeptPage';
+import { keepingState, keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
 /** A longer post, and any thread, is read whole on its own screen. */
@@ -13,10 +13,10 @@ const LINES = 8;
 
 /**
  * The Link's Kept page on its screen: the pictures of its first post (those of later ones show only
- * where it is read), without the Link's video, which is on top; who wrote it and that post's text, whole when it is short and alone, else its
- * start and «Читать полностью» (`LinkReadingPage`); under it that it isn't complete. While there is
- * none, that the server is keeping it, or that it failed («Попробовать ещё раз»); of anything else,
- * nothing.
+ * where it is read), without the Link's video, which is on top; who wrote it and that post's text,
+ * whole when it is short and alone, else its start and «Читать полностью» (`LinkReadingPage`); under
+ * it that it isn't complete. While there is none, that the server is keeping it, or that it failed
+ * («Попробовать ещё раз»); of anything else, nothing.
  */
 export function KeptPageSection({
   link,
@@ -37,10 +37,7 @@ export function KeptPageSection({
   return (
     <>
       <PostMedia link={link} post={first} videoElsewhere />
-      <GroupedSection
-        label={heading}
-        messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-      >
+      <GroupedSection label={heading} messages={keptPageMessages(link, t)}>
         <CutText
           heading={heading}
           text={first?.text ?? ''}

@@ -136,6 +136,9 @@ class PostVideoGetting {
       case Reading.Found found -> {
         List<Optional<PageVideo>> all = found.content().videos();
         if (video.video() == null) {
+          if (all.isEmpty() && found.mayGoOn()) {
+            throw new IOException("the page was read in part, without a video");
+          }
           yield all.stream().findFirst().flatMap(first -> first);
         }
         yield Optional.of(

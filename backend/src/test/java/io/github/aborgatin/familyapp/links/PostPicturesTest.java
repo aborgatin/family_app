@@ -402,13 +402,105 @@ class PostPicturesTest extends PreviewTest {
     assertThat(field(film, "pageState")).isEqualTo("SAVING");
 
     clock.later(Duration.ofMinutes(1));
-    UUID other = UUID.randomUUID();
-    String next = ThreadsPage.address("olga.hike", 5);
-    internet.page(next, ThreadsPage.at("olga.hike", 5, "Другой").html());
-    pushApplied(anna, link(other, cinema, next));
+    pagesRead();
 
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
     assertThat(sizes()).containsExactly(List.of("PICTURE 300×200", "PICTURE 30×20"));
     awaitStored(pictureIds());
+  }
+
+  /** The page of this post of a thread of 18: it has at most 15 of those above. */
+  static ThreadsPage ofLong(int number) {
+    return ThreadsPage.within("olga.hike", number, KeptPagesTest.numbered(18));
+  }
+
+  /** «film», saved at the last post of that thread: kept from the 3rd on, whose page isn't got. */
+  void savedInPart(ThreadsPage last) throws Exception {
+    internet.answers(ThreadsPage.address("olga.hike", 3), 503, "text/html", new byte[0]);
+    String address = ThreadsPage.address("olga.hike", 18);
+    internet.page(address, last.html());
+    save(address);
+    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    assertThat(media()).hasSize(16);
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+  }
+
+  /** The page of «film» is read again, and gives this. */
+  void readAgain(ThreadsPage last) throws Exception {
+    internet.page(ThreadsPage.address("olga.hike", 18), last.html());
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+  }
+
+  @Test
+  void aThreadKeptInPartAndThenWholeShowsAllItsPicturesAndLeavesNoneOfTheOld() throws Exception {
+    ThreadsPage last = ofLong(18).shows(3, sized(300, 200)).shows(18, sized(200, 300), sized(9, 9));
+    savedInPart(last);
+    assertThat(sizes().get(0)).containsExactly("PICTURE 300×200");
+    assertThat(sizes().get(15)).containsExactly("PICTURE 200×300", "PICTURE 9×9");
+    List<String> old = pictureIds();
+    awaitStored(old);
+    internet.page(ThreadsPage.address("olga.hike", 3), ofLong(3).html());
+    internet.page(
+        POST,
+        ofLong(1)
+            .shows(1, sized(100, 100))
+            .shows(3, sized(300, 200))
+            .shows(18, sized(200, 300), sized(9, 9))
+            .html());
+
+    readAgain(last);
+
+    assertThat(sizes()).hasSize(18);
+    assertThat(sizes().get(0)).containsExactly("PICTURE 100×100");
+    assertThat(sizes().get(2)).containsExactly("PICTURE 300×200");
+    assertThat(sizes().get(17)).containsExactly("PICTURE 200×300", "PICTURE 9×9");
+    assertThat(field(film, "keptPosts")).isEqualTo(18);
+    assertThat(field(film, "keptPictures")).isEqualTo(4);
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+    awaitStored(pictureIds());
+    for (String id : pictureIds()) {
+      assertThat(get(boris, id).getStatus()).isEqualTo(200);
+    }
+    for (String id : old) {
+      assertThat(get(boris, id).getStatus()).isEqualTo(404);
+    }
+  }
+
+  @Test
+  void aLaterTryThatFindsAsManyPostsAndMorePicturesReplacesWhatWasFound() throws Exception {
+    String late = "http://pictures.example/late.jpg?e=1";
+    ThreadsPage last = ofLong(18).shows(18, sized(300, 200), picture(late));
+    savedInPart(last);
+    assertThat(sizes().get(15)).containsExactly("PICTURE 300×200");
+    internet.answers(late, 200, "image/jpeg", Photos.jpeg(30, 20));
+
+    readAgain(last);
+
+    assertThat(sizes().get(15)).containsExactly("PICTURE 300×200", "PICTURE 30×20");
+    assertThat(field(film, "keptPictures")).isEqualTo(2);
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+    awaitStored(pictureIds());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"as much", "more pictures of fewer posts"})
+  void aLaterTryThatFindsNoMoreLeavesWhatWasFoundAndNoPicturesOfItsOwn(String found)
+      throws Exception {
+    ThreadsPage last = ofLong(18).shows(18, sized(300, 200));
+    savedInPart(last);
+    List<String> old = pictureIds();
+
+    String again = sized(30, 20);
+    readAgain(
+        found.equals("as much")
+            ? ofLong(18).shows(18, again)
+            : ofLong(18).withoutThoseAbove().shows(18, again, again));
+
+    assertThat(internet.requests("http://pictures.example/30x20.jpg?e=1")).isPositive();
+    assertThat(pictureIds()).isEqualTo(old);
+    assertThat(field(film, "keptPosts")).isEqualTo(16);
+    assertThat(field(film, "keptPictures")).isEqualTo(1);
+    awaitStored(old);
+    assertThat(get(boris, old.get(0)).getStatus()).isEqualTo(200);
   }
 }

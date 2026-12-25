@@ -449,16 +449,45 @@ class PostVideoTest extends PreviewTest {
             .shows(2, videoAt(earlier, VideoFiles.HEVC))
             .shows(23, shown)
             .html());
-    pushApplied(boris, SyncRequests.delete("kept_page", keptPageId(boris, film)));
-    ask("kept-pages");
-    LockWaits.waitUntil(() -> Integer.valueOf(25).equals(field(film, "keptPosts")));
+    clock.later(Duration.ofMinutes(1));
     othersTried();
 
+    assertThat(field(film, "keptPosts")).isEqualTo(25);
     assertThat(places()).containsExactly("23/1");
     assertThat(field(film, "videoId")).isEqualTo(deleted ? null : videoId);
     assertThat(field(film, "videoState")).isNull();
     assertThat(internet.requests(FILE)).isEqualTo(1);
     assertThat(internet.requests(earlier)).isZero();
+  }
+
+  /** Until the rest is read nobody can say that there is no video, also when a Member asks. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aVideoInTheRestOfAThreadIsGotOnceThatIsRead(boolean asked) throws Exception {
+    String[] texts =
+        IntStream.rangeClosed(1, 25).mapToObj(i -> i + "/ Совет").toArray(String[]::new);
+    String saved = ThreadsPage.address("olga.hike", 22);
+    internet.page(saved, ThreadsPage.within("olga.hike", 22, texts).html());
+    internet.answers(ThreadsPage.address("olga.hike", 7), 503, "text/html", new byte[0]);
+    save(saved);
+    awaitState("NOT_VIDEO");
+    if (asked) {
+      ask("videos/downloads");
+      othersTried();
+      assertThat(field(film, "videoState")).isEqualTo("CHECKING");
+    }
+
+    internet.page(
+        ThreadsPage.address("olga.hike", 7), ThreadsPage.within("olga.hike", 7, texts).html());
+    internet.page(
+        POST,
+        ThreadsPage.within("olga.hike", 1, texts).shows(2, videoAt(FILE, VideoFiles.H264)).html());
+    clock.later(Duration.ofMinutes(1));
+    othersTried();
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(places()).containsExactly("2/1");
+    assertThat(internet.requests(FILE)).isEqualTo(1);
   }
 
   /** As Members could until #307: a Threads Link with a video from a phone. */

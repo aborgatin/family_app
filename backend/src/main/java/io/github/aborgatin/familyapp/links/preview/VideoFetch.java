@@ -29,6 +29,6 @@ public class VideoFetch {
 
   /** An {@link IOException} when the site doesn't give the file, or it breaks off. */
   public void get(URI address, Use use) throws IOException {
-    fetch.stream(address, "video/mp4,video/*;q=0.8", PageFetch.AGENT, use);
+    fetch.stream(address, "video/mp4,video/*;q=0.8", SafeFetch.APP, use);
   }
 }

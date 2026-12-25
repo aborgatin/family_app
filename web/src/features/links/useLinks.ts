@@ -3,15 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
 import { ingredientKey } from '@/shared/ingredientNames';
-import {
-  byId,
-  deleteRow,
-  flushOutbox,
-  requestSync,
-  upsertRow,
-  useRows,
-  type LocalLoad,
-} from '@/shared/sync';
+import { byId, deleteRow, onServer, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
@@ -287,40 +279,28 @@ export function useLinks() {
     [],
   );
 
-  /**
-   * Uploads a video as a new Link into the Folder: online only, unlike the rest; the next pull
-   * brings it. What was changed offline goes first, so the Folder is there.
-   */
+  /** Uploads a video as a new Link into the Folder. */
   const addWithVideo = useCallback(
-    async (
+    (
       id: string,
       folderId: string,
       { title, note }: LinkTexts,
       file: File,
       options: UploadOptions,
-    ) => {
-      await flushOutbox();
-      await uploadVideo(
-        { linkId: id, folderId, title: trimmedOrNone(title), note: trimmedOrNone(note) },
-        file,
-        options,
-      );
-      requestSync();
-    },
+    ) =>
+      onServer(() =>
+        uploadVideo(
+          { linkId: id, folderId, title: trimmedOrNone(title), note: trimmedOrNone(note) },
+          file,
+          options,
+        ),
+      ),
     [],
   );
-  /** Has the server get the Link's video from its source: online only, as `addWithVideo`. */
-  const askForVideo = useCallback(async (id: string) => {
-    await flushOutbox();
-    await requestDownload(id);
-    requestSync();
-  }, []);
-  /** Has the server read the Link's page again, to keep it: online only, as `askForVideo`. */
-  const askForPage = useCallback(async (id: string) => {
-    await flushOutbox();
-    await requestKeptPage(id);
-    requestSync();
-  }, []);
+  /** Has the server get the Link's video from its source. */
+  const askForVideo = useCallback((id: string) => onServer(() => requestDownload(id)), []);
+  /** Has the server read the Link's page again, to keep it. */
+  const askForPage = useCallback((id: string) => onServer(() => requestKeptPage(id)), []);
   /** Deletes the video only; the Link, which must have an address, stays. */
   const removeVideo = useCallback(
     (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),

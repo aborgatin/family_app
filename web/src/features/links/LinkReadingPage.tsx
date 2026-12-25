@@ -3,15 +3,15 @@ import { useLocation, useParams } from 'react-router';
 import { GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
-import { keptPageHeading, useKeptPage } from './useKeptPage';
 import { PostMedia } from './PostMedia';
+import { keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import { useLinks, type Link } from './useLinks';
 
 /**
  * A Link's Kept page to read (`/links/:linkId/read`), titled with who wrote it and how many posts
- * there are: every post whole, in order, a line between, its pictures under its text, and whether
- * the page is complete; back to the Link. The texts are in the local store, so they need no
- * connection; the pictures do. One that goes while open, or its Link, says so.
+ * there are: every post whole, in order, a line between, its pictures and the Link's Kept video
+ * under its text, and whether the page is complete; back to the Link. The texts are in the local
+ * store, so they need no connection; the pictures and the video do. One that goes while open, or its Link, says so.
  */
 export function LinkReadingPage() {
   const { t } = useTranslation();
@@ -38,10 +38,8 @@ function Reading({ link }: { link: Link }) {
       ) : (
         <Page title={keptPageHeading(page, t)} back={back}>
           <Sections>
-            <GroupedSection
-              messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-            >
-              {/* A post never moves in its Kept page, so its place is its key. */}
+            <GroupedSection messages={keptPageMessages(link, t)}>
+              {/* Posts have no ids. One moves only when the thread's start is got later. */}
               {page.posts.map(
                 (post, place) =>
                   (post.text !== '' || post.media.length > 0) && (

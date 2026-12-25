@@ -657,18 +657,19 @@ const addVideoTo = (link) => [
 const addVideo = addVideoTo("11c00000-0000-4000-8000-000000000001");
 /** The «+» of «Ссылки» and of a Folder. */
 const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
-/** Steps that choose this file in «Новая ссылка» and send it. */
-const sendVideo = (file) => [
+/** Steps that choose this file in «Новая ссылка», fill in the rest by `more` steps and send it. */
+const sendVideo = (file, ...more) => [
   NEW_LINK,
   (page) => page.getByLabel("Видео с телефона").setInputFiles(file),
+  ...more,
   { click: 'role=dialog >> role=button[name="Готово"]' },
 ];
 /** Steps on a Folder's screen that save a video there as a Link without an address. */
 const videoFromPhone = [
-  NEW_LINK,
-  (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
-  { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
-  { click: 'role=dialog >> role=button[name="Готово"]' },
+  ...sendVideo(VIDEO_FILE, {
+    fill: 'role=dialog >> role=textbox[name="Заметка"]',
+    value: "Утренник, 20 декабря",
+  }),
   { waitFor: "role=link[name=/С телефона/]" },
 ];
 /** Plays Device copies (#290) in the blocked service worker's place. */

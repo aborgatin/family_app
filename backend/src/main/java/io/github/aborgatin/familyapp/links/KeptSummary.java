@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import io.github.aborgatin.familyapp.links.page.KeptMedia;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import org.springframework.lang.Nullable;
 
 /** What a Link's row says of its Kept page, so that no list reads the text (ticket #308). */
 @Embeddable
@@ -19,5 +20,18 @@ record KeptSummary(
             .filter(media -> media.kind() == KeptMedia.Kind.PICTURE)
             .count();
     return new KeptSummary(draft.parts().size(), (int) pictures, draft.incomplete());
+  }
+
+  /**
+   * Whether it is to take the place of the Kept page there is: a complete one always, an incomplete
+   * one only of an incomplete one with fewer posts, or as many posts and fewer pictures.
+   */
+  boolean improves(@Nullable KeptSummary there) {
+    return there == null || !incomplete || (there.incomplete && hasMoreThan(there));
+  }
+
+  private boolean hasMoreThan(KeptSummary there) {
+    int morePosts = posts.compareTo(there.posts);
+    return morePosts > 0 || (morePosts == 0 && pictures > there.pictures);
   }
 }

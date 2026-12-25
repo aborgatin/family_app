@@ -38,8 +38,11 @@ final class ThreadsPage {
   private boolean reply;
   private boolean continued = true;
 
-  /** The posts above the page's own, as its data has them, the earliest first. */
+  /** The texts of the account's posts right above the page's own, the earliest first. */
   private List<String> above = List.of();
+
+  /** Whose posts are above those, the first of them first. */
+  private List<String> accountsAbove = List.of();
 
   private ThreadsPage(String account, int first, List<String> thread) {
     this.account = account;
@@ -61,25 +64,20 @@ final class ThreadsPage {
   static ThreadsPage within(String account, int number, String... thread) {
     List<String> texts = List.of(thread);
     ThreadsPage page = new ThreadsPage(account, number, texts.subList(number - 1, texts.size()));
-    page.above =
-        IntStream.range(Math.max(1, number - 15), number)
-            .mapToObj(n -> post(account, n, texts.get(n - 1), n > 1))
-            .toList();
+    page.above = texts.subList(Math.max(0, number - 16), number - 1);
     return page;
   }
 
   /** The same page with a post of each of these accounts over it all, the start of it first. */
   ThreadsPage under(String... accounts) {
-    Stream<String> posts =
-        IntStream.range(0, accounts.length)
-            .mapToObj(i -> post(accounts[i], 601 + i, "Пост выше", i > 0));
-    above = Stream.concat(posts, above.stream()).toList();
+    accountsAbove = List.of(accounts);
     return this;
   }
 
   /** The page's post answers another, and the page doesn't say which. */
   ThreadsPage withoutThoseAbove() {
     above = List.of();
+    accountsAbove = List.of();
     reply = true;
     return this;
   }
@@ -172,7 +170,8 @@ final class ThreadsPage {
 
   String html() {
     List<String> all = new ArrayList<>(blocks);
-    all.add(block("\"media\":" + own(first, thread.get(0), reply || !above.isEmpty())));
+    List<String> allAbove = allAbove();
+    all.add(block("\"media\":" + own(first, thread.get(0), reply || !allAbove.isEmpty())));
     List<String> rest = new ArrayList<>();
     for (int i = 1; i < thread.size(); i++) {
       rest.add(own(first + i, thread.get(i), true));
@@ -181,13 +180,25 @@ final class ThreadsPage {
     if (continued) {
       all.add(media("\"self_thread\":{\"posts\":" + posts(rest, more) + "}"));
     }
-    all.add(media("\"containing_thread\":{\"posts\":" + posts(above, false) + "}"));
+    all.add(media("\"containing_thread\":{\"posts\":" + posts(allAbove, false) + "}"));
     return "<html><head><title>Threads</title></head><body>"
         + "<script type=\"application/json\" data-sjs>{\"require\":[[\"nothing\",null]]}</script>"
         + all.stream()
             .map(json -> "<script type=\"application/json\" data-sjs>" + json + "</script>")
             .collect(Collectors.joining("\n"))
         + "</body></html>";
+  }
+
+  /** The posts above the page's own, as its data has them, the earliest first. */
+  private List<String> allAbove() {
+    Stream<String> others =
+        IntStream.range(0, accountsAbove.size())
+            .mapToObj(i -> post(accountsAbove.get(i), 601 + i, "Пост выше", i > 0));
+    int earliest = first - above.size();
+    Stream<String> owns =
+        IntStream.range(0, above.size())
+            .mapToObj(i -> own(earliest + i, above.get(i), earliest + i > 1));
+    return Stream.concat(others, owns).toList();
   }
 
   /** What another block says of the page's own post: only its id and this. */
