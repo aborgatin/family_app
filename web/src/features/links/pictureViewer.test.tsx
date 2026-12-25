@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedFrom } from '@/shared/ui';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, keptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
@@ -65,11 +66,20 @@ describe('A post’s picture', () => {
     expect(app.location()).toBe(LINK);
     expect(screen.getByText('2/4')).toBeInTheDocument();
     expect(await picture('Фото 2 из 4')).toHaveFocus();
-    // The Link still goes back to where it was opened from.
-    expect(screen.getByRole('link', { name: 'Кино' })).toHaveAttribute(
-      'href',
-      `/links/folders/${cinema.id}`,
+  });
+
+  it('leaves the screen under it as it was: its way back still leads to where it was opened from', async () => {
+    seedKept({ text: 'Раз', media: [keptPicture('a')] });
+    const user = userEvent.setup();
+    const app = renderApp('/links');
+    await act(() =>
+      app.router.navigate(LINK, { state: openedFrom({ to: '/links?q=снег', title: 'Поиск' }) }),
     );
+
+    await user.click(await picture('Фото'));
+
+    await viewer('Фото');
+    expect(screen.getByRole('link', { name: 'Поиск', hidden: true })).toBeInTheDocument();
   });
 
   it('is left by the browser’s back, on the reading screen too', async () => {

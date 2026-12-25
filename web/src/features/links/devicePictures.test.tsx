@@ -158,12 +158,12 @@ describe('A picture of a post', () => {
 describe('The pictures kept on the device', () => {
   /** The Link's pictures seen, then another screen. */
   async function seePictures() {
-    postPicturesServer();
+    const pictures = postPicturesServer();
     const page = seedPost('p1', 'p2');
     const app = renderApp(LINK);
     await shown('p1', 'p2');
     await app.router.navigate('/settings');
-    return { app, page };
+    return { app, page, pictures };
   }
 
   it.each<[string, (pageId: string) => void]>([
@@ -212,7 +212,7 @@ describe('The pictures kept on the device', () => {
   });
 
   it('stay until a pull has said which Links there are', async () => {
-    const { app } = await seePictures();
+    const { app, pictures } = await seePictures();
     app.unmount();
     await wipeLocalStore();
     const release = syncServer.holdPulls();
@@ -224,7 +224,8 @@ describe('The pictures kept on the device', () => {
     await again.router.navigate(LINK);
 
     await shown('p1', 'p2');
-    expect(keptPostPictures()).toEqual(['p1', 'p2']);
+    // From the device still, not asked for again.
+    expect(pictures.requests).toEqual(['p1', 'p2']);
   });
 
   it('go on logout', async () => {
