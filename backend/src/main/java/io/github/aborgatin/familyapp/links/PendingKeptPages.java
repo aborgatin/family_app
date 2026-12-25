@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -97,14 +98,14 @@ class PendingKeptPages {
   @Transactional
   Optional<Pending> takeDue() {
     Timestamp now = Timestamp.from(clock.instant());
-    boolean savedBeforeToo = pace.allows(false);
+    boolean savedBeforeToo = pace.allows(Downloader.SERVER);
     Optional<DueRow> due = longestDue(now, savedBeforeToo);
     while (due.isPresent() && due.get().savedBefore() && !sources.know(due.get().address())) {
       forget(due.get().linkId());
       due = longestDue(now, savedBeforeToo);
     }
     if (due.isPresent() && due.get().savedBefore()) {
-      pace.begun(false);
+      pace.begun(Downloader.SERVER);
     }
     beingRead = due.map(DueRow::linkId).orElse(null);
     due.ifPresent(
@@ -129,8 +130,9 @@ class PendingKeptPages {
             SELECT link_id, address, attempts, saved_at IS NOT NULL AS saved_before
             FROM pending_kept_page
             WHERE NOT for_home AND due_at <= ? AND (saved_at IS NULL OR ?)
-            ORDER BY saved_at DESC NULLS FIRST, due_at, link_id LIMIT 1 FOR UPDATE
-            """,
+            ORDER BY %s LIMIT 1 FOR UPDATE
+            """
+                .formatted(SavedLinksPace.ORDER),
             (row, i) ->
                 new DueRow(
                     row.getObject("link_id", UUID.class),

@@ -251,18 +251,11 @@ class SavedLinksRedoneTest {
     UUID article = installation.link(ARTICLE, ARTICLE_STORED, null);
     installation.jdbc.update("UPDATE link SET title = 'Наше', note = 'На ужин'");
     UUID own = installation.folder("Моё", "PRIVATE");
-    installation.jdbc.update(
-        "INSERT INTO last_folder (id, member_id, folder_id) VALUES (?, ?, ?)",
-        UUID.randomUUID(),
-        installation.annaId,
-        own);
+    installation.lastFolder(own);
     UUID deleted = installation.link(SOUP + "?deleted", SOUP_STORED, null);
-    installation.jdbc.update("UPDATE link SET deleted = true WHERE id = ?", deleted);
+    installation.delete(deleted);
     UUID video = installation.link(SOUP + "?video", null, null);
-    installation.jdbc.update(
-        "UPDATE link SET address = NULL, video_id = gen_random_uuid(), video_size = 1,"
-            + " video_chunk_size = 1, video_type = 'video/mp4' WHERE id = ?",
-        video);
+    installation.onlyVideo(video);
     UUID last = last();
     long before = installation.version();
 

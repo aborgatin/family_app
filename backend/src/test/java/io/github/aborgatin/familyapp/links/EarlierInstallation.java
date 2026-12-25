@@ -96,6 +96,35 @@ final class EarlierInstallation {
     return id;
   }
 
+  /** The Folder Anna saved into last. */
+  void lastFolder(UUID folder) {
+    jdbc.update(
+        "INSERT INTO last_folder (id, member_id, folder_id) VALUES (?, ?, ?)",
+        UUID.randomUUID(),
+        annaId,
+        folder);
+  }
+
+  void delete(UUID link) {
+    jdbc.update("UPDATE link SET deleted = true WHERE id = ?", link);
+  }
+
+  /** The Link has a Kept video. */
+  void video(UUID link) {
+    jdbc.update(
+        """
+        UPDATE link SET video_id = gen_random_uuid(), video_size = 1, video_chunk_size = 1,
+          video_type = 'video/mp4' WHERE id = ?
+        """,
+        link);
+  }
+
+  /** The Link has only a Kept video, no address. */
+  void onlyVideo(UUID link) {
+    video(link);
+    jdbc.update("UPDATE link SET address = NULL WHERE id = ?", link);
+  }
+
   /** A Link whose page is still to be read, after so many attempts, a minute before the start. */
   UUID waitingLink(String address, int attempts) {
     UUID id = link(address, null, null);
