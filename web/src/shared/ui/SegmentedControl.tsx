@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { ROW_CLASSES, useSectionRow } from './GroupedSection';
+import type { Direction } from './sidewaysSwipe';
 import { Spinner } from './Spinner';
 
 interface SegmentedControlProps<T extends string> {
@@ -94,7 +95,7 @@ export function hasTabs(): boolean {
 }
 
 /** The tab next to the chosen one on the screen on show, if there is one: pressing it chooses it. */
-export function tabBeside(side: 'left' | 'right'): HTMLElement | undefined {
+export function tabBeside(side: Direction): HTMLElement | undefined {
   const tabs = [...document.querySelectorAll<HTMLInputElement>(`[${TABS_MARK}] input`)];
   return tabs[tabs.findIndex((tab) => tab.checked) + (side === 'left' ? -1 : 1)];
 }

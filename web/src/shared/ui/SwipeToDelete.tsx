@@ -98,7 +98,7 @@ export function SwipeToDelete({
     const dy = event.clientY - current.y;
     if (!current.taken) {
       if (!hasSetOut(dx, dy)) return;
-      // Up and down is scrolling; to the right a closed row can't move, and `SwipeBack` goes back.
+      // Up and down is scrolling; to the right a closed row can't move: that swipe is `SwipeBack`'s.
       if (Math.abs(dx) <= Math.abs(dy) || (dx > 0 && current.from === 0)) {
         drag.current = null;
         return;

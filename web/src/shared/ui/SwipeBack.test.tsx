@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTime } from '@/test/fakeTime';
-import { backIndicator, revealedDelete, swipe, touch } from '@/test/swipe';
+import { backIndicator, LEFT, revealedDelete, swipe, touch } from '@/test/swipe';
 import { AppShell } from './AppShell';
 import { GroupedSection } from './GroupedSection';
 import { Page } from './Page';
@@ -78,8 +78,6 @@ describe('An area that handles its own sideways swipes', () => {
 });
 
 describe('A row with «Удалить» on a screen with tabs', () => {
-  const LEFT = { from: [300, 300], by: [-150, 0] } as const;
-
   function Tabs({ rowDisabled = false }: { rowDisabled?: boolean }) {
     const [tab, setTab] = useState('first');
     return (

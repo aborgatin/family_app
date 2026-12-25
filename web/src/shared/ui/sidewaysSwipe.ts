@@ -13,7 +13,7 @@ const SWIPE = {
   flickMs: 300,
 } as const;
 
-type Direction = 'left' | 'right';
+export type Direction = 'left' | 'right';
 
 /** A finger on the screen that may be swiping sideways. */
 export interface SidewaysSwipe {
@@ -24,13 +24,13 @@ export interface SidewaysSwipe {
   x: number;
   y: number;
   /** Whether a swipe to the left does anything where it began; if not, it is no swipe. */
-  leftToo: boolean;
+  allowsLeft: boolean;
   /** Where it set out: from then on it is a swipe that way, until it is lifted. */
   direction: Direction | undefined;
 }
 
 /** The swipe a touch may become, or `undefined` for one at the left edge. */
-export function swipeFrom(event: PointerEvent, leftToo: boolean): SidewaysSwipe | undefined {
+export function swipeFrom(event: PointerEvent, allowsLeft: boolean): SidewaysSwipe | undefined {
   const { pointerId, clientX: x, clientY: y } = event;
   if (x < SWIPE.edge) return undefined;
   return {
@@ -40,7 +40,7 @@ export function swipeFrom(event: PointerEvent, leftToo: boolean): SidewaysSwipe 
     startedAt: Date.now(),
     x,
     y,
-    leftToo,
+    allowsLeft,
     direction: undefined,
   };
 }
@@ -51,7 +51,7 @@ export function swipeMoved(swipe: SidewaysSwipe, event: PointerEvent): SidewaysS
   if (moved.direction !== undefined) return moved;
   if (!hasSetOut(moved.x - moved.startX, moved.y - moved.startY)) return moved;
   if (distance(moved, 'right') > 0) return { ...moved, direction: 'right' };
-  if (moved.leftToo && distance(moved, 'left') > 0) return { ...moved, direction: 'left' };
+  if (moved.allowsLeft && distance(moved, 'left') > 0) return { ...moved, direction: 'left' };
   return undefined;
 }
 
@@ -63,7 +63,7 @@ export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;
 }
 
-/** Whether lifting the finger now goes back, or to the next tab. */
+/** Whether lifting the finger now goes back, or to another tab. */
 export function isFarEnough(swipe: SidewaysSwipe): boolean {
   if (swipe.direction === undefined) return false;
   const gone = distance(swipe, swipe.direction);

@@ -28,7 +28,7 @@ export function SwipeBack() {
   useEffect(() => {
     let swipe: SidewaysSwipe | undefined;
     /** Whether the swipe goes back, not to a tab: settled as it sets out, whatever changes later. */
-    let goesBack = false;
+    let goesBack: boolean | undefined;
     let flickEnd: number | undefined;
     /** Until then a click is the end of a swipe, not a tap. */
     let clickIgnoredUntil = 0;
@@ -37,14 +37,14 @@ export function SwipeBack() {
     function follow(next: SidewaysSwipe | undefined): SidewaysSwipe | undefined {
       // Also once it has begun: since then a long press may have opened a menu, or another screen,
       // one without a back button, may have opened.
-      const hadSetOut = swipe?.direction !== undefined;
       swipe = shownBackLink() === null || pageKeepsTouches() ? undefined : next;
       window.clearTimeout(flickEnd);
       if (swipe?.direction === undefined) {
+        goesBack = undefined;
         setCircle(undefined);
         return swipe;
       }
-      if (!hadSetOut) goesBack = swipe.direction === 'right' && tabBeside('left') === undefined;
+      goesBack ??= swipe.direction === 'right' && tabBeside('left') === undefined;
       setCircle(goesBack ? { y: swipe.y, ready: isFarEnough(swipe) } : undefined);
       // A finger that stays where it is stops being a flick too.
       const left = flickTimeLeft(swipe);
@@ -72,12 +72,15 @@ export function SwipeBack() {
     function up(event: PointerEvent) {
       if (swipe?.pointerId !== event.pointerId) return;
       const last = follow(swipeMoved(swipe, event));
-      follow(undefined);
-      if (last?.direction === undefined) return;
-      if (isFarEnough(last)) {
-        press(goesBack ? shownBackLink() : tabBeside(last.direction === 'left' ? 'right' : 'left'));
+      if (last?.direction !== undefined) {
+        if (isFarEnough(last)) {
+          press(
+            goesBack ? shownBackLink() : tabBeside(last.direction === 'left' ? 'right' : 'left'),
+          );
+        }
+        clickIgnoredUntil = Date.now() + CLICK_MS;
       }
-      clickIgnoredUntil = Date.now() + CLICK_MS;
+      follow(undefined);
     }
 
     function cancel(event: PointerEvent) {

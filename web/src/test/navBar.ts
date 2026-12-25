@@ -8,6 +8,11 @@ export function backLink(): HTMLElement {
   return link;
 }
 
+/** The large title `name` of a screen, once that screen is on show. */
+export function findTitle(name: string): Promise<HTMLElement> {
+  return screen.findByRole('heading', { level: 1, name });
+}
+
 /** The button named `name` in the nav bar of the screen on show. */
 export function navBarButton(name: string): HTMLElement {
   return within(screen.getByRole('banner')).getByRole('button', { name });

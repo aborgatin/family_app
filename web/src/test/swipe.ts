@@ -55,6 +55,9 @@ export function touch(
   return finger;
 }
 
+/** For `swipe`: a slow one far to the left. */
+export const LEFT = { from: [300, 300], by: [-150, 0] } as const;
+
 /**
  * A swipe with one finger that began on `target`, by default a slow one far to the right. Needs
  * fake `setTimeout` and `Date`.

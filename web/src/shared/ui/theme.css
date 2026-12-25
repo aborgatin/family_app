@@ -243,7 +243,7 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     /* The browser takes only up and down (and two fingers) for itself: a sideways swipe goes back
-       (SwipeBack). An element that scrolls sideways still does. */
+       or changes the tab (SwipeBack). An element that scrolls sideways still does. */
     touch-action: pan-y pinch-zoom;
   }
 

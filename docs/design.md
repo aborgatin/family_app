@@ -856,10 +856,10 @@ deleting is a separate tap, which then asks. Swiping right anywhere on the scree
 or tapping anywhere else closes it; edit mode closes it too. A vertical move scrolls the page as
 usual. Touch only (`pointerType === 'touch'`): mouse and pen never move the row. Not reachable by
 keyboard (edit mode is). A closed row takes only a finger that sets out to the left, for the whole
-touch: one to the right goes back, as anywhere else (`SwipeBack`). On a screen with tabs a swipe
-left on the row stays the row's (`OWN_LEFT_SWIPES`). While «Удалить» is revealed the
-row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or elsewhere; the next
-one goes back. The row follows the first finger only.
+touch: one to the right is the screen's, as anywhere else (`SwipeBack`: back, or the tab before). On
+a screen with tabs a swipe left on the row stays the row's (`OWN_LEFT_SWIPES`). While «Удалить» is
+revealed the row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or
+elsewhere; the next one is the screen's again. The row follows the first finger only.
 
 ### MenuChip
 

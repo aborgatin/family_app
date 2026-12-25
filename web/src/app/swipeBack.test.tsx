@@ -6,7 +6,7 @@ import { bringToForeground } from '@/test/foreground';
 import { homeChoiceSwitch, pinnedSection } from '@/test/home';
 import { annasFolder, linkRow } from '@/test/links';
 import { documentRow, documentsServer, medicineRow } from '@/test/medical';
-import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
+import { backLink, findTitle, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -28,10 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function findTitle(name: string) {
-  return screen.findByRole('heading', { level: 1, name });
-}
 
 describe('A swipe right', () => {
   it('goes where the back button leads', async () => {

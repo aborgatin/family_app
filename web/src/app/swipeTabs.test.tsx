@@ -4,11 +4,11 @@ import { anna, listRow, sessionHandler } from '@/test/fixtures';
 import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
 import { ideaRow } from '@/test/ideas';
 import { annasFolder } from '@/test/links';
-import { findNavBarButton } from '@/test/navBar';
+import { findNavBarButton, findTitle } from '@/test/navBar';
 import { recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { backIndicator, swipe, touch, type Point } from '@/test/swipe';
+import { backIndicator, LEFT, swipe, touch, type Point } from '@/test/swipe';
 import { syncServer } from '@/test/syncServer';
 
 // Changing tabs with a swipe (spec #321, ticket #324): on «Списки», «Рецепты» and «Идеи» a swipe
@@ -24,10 +24,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A slow swipe far to the left. */
-const LEFT = { from: [300, 300], by: [-150, 0] } as const;
-
-const findTitle = (name: string) => screen.findByRole('heading', { level: 1, name });
 const findTab = (name: string | RegExp) => screen.findByRole('radio', { name });
 const tab = (name: string | RegExp) => screen.getByRole('radio', { name });
 
@@ -114,6 +110,18 @@ describe('A swipe on «Списки»', () => {
     // Some browsers make a click of it all the same.
     fireEvent.click(wishes);
 
+    expect(tab('TODO')).toBeChecked();
+  });
+
+  it('can start on a button, which it does not press', async () => {
+    renderApp('/lists');
+    const add = await findNavBarButton('Новый список покупок');
+
+    swipe(add, LEFT);
+    fireEvent.click(add);
+
+    await pass(100);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(tab('TODO')).toBeChecked();
   });
 
