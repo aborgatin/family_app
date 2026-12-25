@@ -2008,6 +2008,20 @@ the cards the Member may see (their own and the Children's); the client still fi
     and «Удалить сохранённое», which asks. `removePage` deletes it through the Outbox, so also
     offline, and clears the Link's summary here at once (the delete's `records`). Getting is online
     only (`useAskForPage`).
+  - **An article** (#319, `isArticle`) is what a Link has or may have when its site is no source's
+    (`isAtSource`); a kept one has no posts. «Сохранить текст» in «⋯» (`canAskForArticle`) is there
+    only while the server has the trial on: `useKeepsArticles`, from `GET /api/links/kept-pages`,
+    kept on the device for offline as `useHasDownloader` is (`useServerOffer`). Without it «Скачать
+    заново» and «Попробовать ещё раз» of an article aren't there either; reading, searching and
+    deleting stay. The states have words of their own («Сохраняем текст…»), and a row says «статья»,
+    never its pictures.
+    - «Не нашли здесь статью» (`noArticle` of `useAskForPage`) shows only for an answer that came
+      while the Link's screen was open, so it is gone with the next visit.
+    - The Link's screen has the start of its text, without the title and pictures, and always
+      «Читать полностью»; the reading screen has it whole in the kit's `ArticleRow`, without lines
+      between its parts.
+    - Tested by `keptArticles.test.tsx` (`keptArticle`, `keepsArticles` in `@/test/links`) and
+      `shared/ui/ArticleRow.test.tsx`.
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's

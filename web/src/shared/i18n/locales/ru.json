@@ -1045,6 +1045,18 @@
       "readAll": "Читать полностью",
       "notFound": "Сохранённого поста нет"
     },
+    "article": {
+      "save": "Сохранить текст",
+      "saving": "Сохраняем текст…",
+      "rowSaving": "сохраняем текст",
+      "waitingForHome": "Текст сохранится позже",
+      "rowWaitingForHome": "текст позже",
+      "rowFailed": "текст не скачался",
+      "nothing": "Не нашли здесь статью",
+      "needsInternet": "Чтобы сохранить текст, нужен интернет",
+      "kept": "статья",
+      "notFound": "Сохранённого текста нет"
+    },
     "addedBy": "Добавлено: {{name}}, {{day}}",
     "addedBy_masculine": "Добавил {{name}}, {{day}}",
     "addedBy_feminine": "Добавила {{name}}, {{day}}",

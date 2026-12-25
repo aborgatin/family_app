@@ -118,6 +118,27 @@ export function keptPage(
   };
 }
 
+/** A part of a kept article: a heading, a paragraph, or a picture with its caption (#319). */
+export interface ArticlePartSeed {
+  kind: 'HEADING' | 'PARAGRAPH' | 'PICTURE';
+  text: string;
+  media?: KeptMediaRow[];
+}
+
+/** `keptPage` of an article, which has no posts (#319). */
+export function keptArticle(link: { id: string }, author: string, parts: ArticlePartSeed[]) {
+  const { page, summary } = keptPage(link, author, []);
+  return {
+    page: { ...page, parts },
+    summary: { ...summary, keptPictures: parts.filter(({ kind }) => kind === 'PICTURE').length },
+  };
+}
+
+/** Whether the server has the trial of keeping articles on (#319). */
+export function keepsArticles(articles = true): void {
+  server.use(http.get('/api/links/kept-pages', () => HttpResponse.json({ articles })));
+}
+
 /**
  * The server takes what a Member asks it to get for a Link, at `path`: the Links asked for. Each
  * then changes by `change` of its row, for the next pull.

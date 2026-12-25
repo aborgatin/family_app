@@ -1,18 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router';
-import { GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
+import { ArticleRow, GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
 import { PostMedia } from './PostMedia';
-import { keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
+import { isArticle, keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import { useLinks, type Link } from './useLinks';
 
 /**
  * A Link's Kept page to read (`/links/:linkId/read`), titled with who wrote it and how many posts
  * there are: every post whole, in order, a line between, its pictures and the Link's Kept video
- * under its text, and whether the page is complete; back to the Link. The texts are in the local
- * store, so they need no connection; the pictures and the video do. One that goes while open, or its
- * Link, says so.
+ * under its text, and whether the page is complete; an article (#319) as one text; back to the Link.
+ * The texts are in the local store, so they need no connection; the pictures and the video do. One
+ * that goes while open, or its Link, says so.
  */
 export function LinkReadingPage() {
   const { t } = useTranslation();
@@ -35,7 +35,11 @@ function Reading({ link }: { link: Link }) {
     // The Link gets back where it was opened from.
     <LinkStateScope state={from} covers={(to) => to === path}>
       {page === undefined || page === null ? (
-        <LinksMissing loading={page === undefined} text={t('links.page.notFound')} back={back} />
+        <LinksMissing
+          loading={page === undefined}
+          text={t(isArticle(link) ? 'links.article.notFound' : 'links.page.notFound')}
+          back={back}
+        />
       ) : (
         <Page title={keptPageHeading(page, t)} back={back}>
           <Sections>
@@ -50,6 +54,17 @@ function Reading({ link }: { link: Link }) {
                       below={<PostMedia link={link} post={post} />}
                     />
                   ),
+              )}
+              {page.article.length > 0 && (
+                <ArticleRow
+                  parts={page.article.map(({ kind, text, media }) => ({
+                    heading: kind === 'HEADING',
+                    text,
+                    ...(media.length > 0 && {
+                      picture: <PostMedia link={link} post={{ text, media }} />,
+                    }),
+                  }))}
+                />
               )}
             </GroupedSection>
           </Sections>

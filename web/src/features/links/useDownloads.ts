@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useServerReachable } from '@/shared/api';
+import { useCallback, useState } from 'react';
 import { deviceValue } from '@/shared/deviceStorage';
 import { linkSource } from './linkAddress';
 import { useAsking } from './useAsking';
 import { hasKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
+import { useServerOffer } from './useServerOffer';
 import { downloadsVideos } from './videosApi';
 
 /*
@@ -67,28 +67,11 @@ export function canAskForVideo(link: Link, hasDownloader: boolean): boolean {
   );
 }
 
-/** What the server said last, so that offline the states show as they were. */
 const stored = deviceValue('family-app.link-downloads');
 
 /** Whether the server has a downloader; without one a Link says nothing of downloads (`canGetVideo`). */
 export function useHasDownloader(): boolean {
-  const reachable = useServerReachable();
-  const [has, setHas] = useState(() => stored.read() === 'on');
-  useEffect(() => {
-    if (!reachable) return;
-    let left = false;
-    downloadsVideos()
-      .then((downloads) => {
-        stored.write(downloads ? 'on' : null);
-        if (!left) setHas(downloads);
-      })
-      // As it was: without a connection nobody can say otherwise.
-      .catch(() => undefined);
-    return () => {
-      left = true;
-    };
-  }, [reachable]);
-  return has;
+  return useServerOffer(stored, downloadsVideos);
 }
 
 /**

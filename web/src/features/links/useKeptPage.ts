@@ -1,9 +1,13 @@
 import type { TFunction } from 'i18next';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { deviceValue } from '@/shared/deviceStorage';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { useRows, useRowsWith, type Row } from '@/shared/sync';
+import { keepsArticles } from './keptPagesApi';
+import { isAtSource } from './linkAddress';
 import { useAsking } from './useAsking';
 import type { Link, Links } from './useLinks';
+import { useServerOffer } from './useServerOffer';
 
 /*
  * What the server keeps of a Link's page (spec #305, #308): the Kept page's own row, with its text,
@@ -28,11 +32,18 @@ export interface KeptPost {
   media: KeptMedia[];
 }
 
-/** A Kept page as the screens show it. */
+/** A part of an article; a picture's `text` is its caption, and `media` is it alone. */
+export interface ArticlePart extends KeptPost {
+  kind: 'HEADING' | 'PARAGRAPH' | 'PICTURE';
+}
+
+/** A Kept page as the screens show it: a post or thread, or an article, which has no posts. */
 export interface KeptPage {
   id: string;
   author: string;
   posts: KeptPost[];
+  /** In order, its title first; none of a post. */
+  article: ArticlePart[];
 }
 
 /** A Kept page as the local store keeps it (the fields the sync pull sends). */
@@ -50,6 +61,10 @@ function isKnown(media: MediaRow): media is KeptMedia {
   return media.kind === 'PICTURE' || media.kind === 'VIDEO';
 }
 
+function isOfArticle(part: KeptPost & { kind: string }): part is ArticlePart {
+  return part.kind === 'HEADING' || part.kind === 'PARAGRAPH' || part.kind === 'PICTURE';
+}
+
 /** The Link's Kept page: `null` without one, `undefined` until the local store is read. */
 export function useKeptPage(linkId: string): KeptPage | null | undefined {
   const rows = useRowsWith('kept_page', 'linkId', linkId) as unknown as KeptPageRow[] | undefined;
@@ -57,12 +72,16 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
     if (rows === undefined) return undefined;
     const [row] = rows;
     if (row === undefined) return null;
+    const parts = row.parts.map(({ kind, text = '', media = [] }) => ({
+      kind,
+      text,
+      media: media.filter(isKnown),
+    }));
     return {
       id: row.id,
       author: row.author,
-      posts: row.parts
-        .filter(({ kind }) => kind === 'POST')
-        .map(({ text = '', media = [] }) => ({ text, media: media.filter(isKnown) })),
+      posts: parts.filter(({ kind }) => kind === 'POST'),
+      article: parts.filter(isOfArticle),
     };
   }, [rows]);
 }
@@ -74,8 +93,9 @@ const NONE: Row[] = [];
 
 /**
  * The author and the texts of every Kept page, for `findLinks`; `undefined` until the local store
- * is read, none if it can't be: the search then goes by the Links alone. They may be megabytes, so mount it only while there is a search: the texts are read and
- * made keys once then, not at every letter typed.
+ * is read, none if it can't be: the search then goes by the Links alone. They may be megabytes, so
+ * mount it only while there is a search: the texts are read and made keys once then, not at every
+ * letter typed.
  */
 export function useKeptPageKeys(): KeptPageKeys | undefined {
   const rows = useRows('kept_page', NONE) as unknown as KeptPageRow[] | undefined;
@@ -97,7 +117,15 @@ export function hasKeptPage({ keptPosts }: Link): boolean {
   return typeof keptPosts === 'number';
 }
 
-/** «olga.hike · 25 постов»; a single post's author alone. */
+/**
+ * Whether what the Link has or may have is an article, not a post: by the site, as the server does,
+ * and a kept one by having no posts (its `KeptSummary`).
+ */
+export function isArticle(link: Link): boolean {
+  return hasKeptPage(link) ? link.keptPosts === 0 : !isAtSource(link.address);
+}
+
+/** «olga.hike · 25 постов»; a single post's author alone, and an article's. */
 export function keptPageHeading({ author, posts }: KeptPage, t: TFunction): string {
   return posts.length > 1
     ? `${author} · ${t('links.page.posts', { count: posts.length })}`
@@ -111,7 +139,7 @@ export function keptPageMessages({ keptIncomplete }: Link, t: TFunction) {
 
 /**
  * What there is to say of a page that isn't kept, and under one that is, of getting it `again`; of
- * any other state, nothing.
+ * any other state, nothing. An article (#319) has words of its own for some.
  */
 const STATES = {
   SAVING: {
@@ -119,32 +147,48 @@ const STATES = {
     row: 'links.page.rowSaving',
     retry: false,
     again: 'links.page.saving',
+    article: {
+      title: 'links.article.saving',
+      row: 'links.article.rowSaving',
+      again: 'links.article.saving',
+    },
   },
   WAITING_FOR_HOME: {
     title: 'links.page.waitingForHome',
     row: 'links.page.rowWaitingForHome',
     retry: false,
     again: 'links.page.waitingForHome',
+    article: {
+      title: 'links.article.waitingForHome',
+      row: 'links.article.rowWaitingForHome',
+      again: 'links.article.waitingForHome',
+    },
   },
   FAILED: {
     title: 'links.page.failed',
     row: 'links.page.rowFailed',
     retry: true,
     again: 'links.page.againFailed',
+    article: { row: 'links.article.rowFailed' },
   },
 } as const;
-type KeepingState = (typeof STATES)[keyof typeof STATES];
+type OwnState = (typeof STATES)[keyof typeof STATES];
 
-const byName = new Map<string, KeepingState>(Object.entries(STATES));
+const byName = new Map<string, OwnState>(Object.entries(STATES));
+
+function stateOf(link: Link) {
+  const state = byName.get(link.pageState ?? '');
+  return state && { ...state, ...(isArticle(link) && state.article) };
+}
 
 /** How far keeping the page is, while there is no Kept page. */
-export function keepingState(link: Link): KeepingState | undefined {
-  return hasKeptPage(link) ? undefined : byName.get(link.pageState ?? '');
+export function keepingState(link: Link) {
+  return hasKeptPage(link) ? undefined : stateOf(link);
 }
 
 /** What stands under a Kept page of getting it again («Скачать заново»): under way, later, or failed. */
-export function gettingAgainMessage({ pageState }: Link, t: TFunction) {
-  const state = byName.get(pageState ?? '');
+export function gettingAgainMessage(link: Link, t: TFunction) {
+  const state = stateOf(link);
   return state && { text: t(state.again), announce: true };
 }
 
@@ -153,21 +197,68 @@ export function canAskForPage(link: Link): boolean {
   return link.pageReadable === true && !hasKeptPage(link) && typeof link.pageState !== 'string';
 }
 
-/** Asks for the Link's page to be kept, or got again; `failure` is why asking didn't work. */
-export function useAskForPage({ id }: Link, askForPage: Links['askForPage']) {
-  return useAsking(
-    useCallback(() => askForPage(id), [id, askForPage]),
-    'links.page.needsInternet',
+const storedArticles = deviceValue('family-app.link-articles');
+
+/** Whether the server has the trial of keeping articles on. */
+export function useKeepsArticles(): boolean {
+  return useServerOffer(storedArticles, keepsArticles);
+}
+
+/**
+ * Whether «⋯» offers to keep the article («Сохранить текст»): none is there or on its way, and the
+ * trial is on. One that wasn't found or failed may be tried again.
+ */
+export function canAskForArticle(link: Link, trial: boolean): boolean {
+  return (
+    trial &&
+    link.address !== null &&
+    link.version !== undefined &&
+    isArticle(link) &&
+    !hasKeptPage(link) &&
+    !isUnderWay(link)
   );
+}
+
+/** Whether the server takes asking again for what the Link has or failed to get. */
+export function canAskAgain(link: Link, trial: boolean): boolean {
+  return trial || !isArticle(link);
+}
+
+function isUnderWay({ pageState }: Link): boolean {
+  return pageState === 'SAVING' || pageState === 'WAITING_FOR_HOME';
+}
+
+/**
+ * Asks for the Link's page to be kept, or got again; `failure` is why asking didn't work.
+ * `noArticle`: the page the server read since this screen was opened has none, which the next visit
+ * doesn't say again.
+ */
+export function useAskForPage(link: Link, askForPage: Links['askForPage']) {
+  const { id, version, pageState } = link;
+  const [awaited, setAwaited] = useState(isUnderWay(link));
+  if (!awaited && isUnderWay(link)) setAwaited(true);
+  /** The Link as it was when asked last: its answer may be there with the very next pull. */
+  const [askedAt, setAskedAt] = useState<number>();
+  const send = useCallback(async () => {
+    await askForPage(id);
+    setAskedAt(version);
+  }, [id, version, askForPage]);
+  const asking = useAsking(
+    send,
+    isArticle(link) ? 'links.article.needsInternet' : 'links.page.needsInternet',
+  );
+  const answered = awaited || (askedAt !== undefined && askedAt !== version);
+  return { ...asking, noArticle: answered && pageState === 'NOTHING' && isArticle(link) };
 }
 
 export type AskingForPage = ReturnType<typeof useAskForPage>;
 
 /**
- * What the Link's row says of its page: how many posts a thread has, how many pictures a single
- * post, or how far keeping it is.
+ * What the Link's row says of its page: that it is an article, how many posts a thread has, how many
+ * pictures a single post, or how far keeping it is.
  */
 export function keptPageMark(link: Link, t: TFunction): string | undefined {
+  if (hasKeptPage(link) && isArticle(link)) return t('links.article.kept');
   const count = link.keptPosts ?? 0;
   if (count > 1) return t('links.page.posts', { count });
   const pictures = link.keptPictures ?? 0;

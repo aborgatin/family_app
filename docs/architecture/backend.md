@@ -89,6 +89,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VIDEOS_MAX_SIZE` (`links.videos.max-size`)                         | `1GB`             | the largest video taken (`KeptVideos`). The multipart limit of 20 MB stays for every other upload |
 | `DOWNLOADER_SERVER_KEY` (`links.downloader.server-key`)             | none: no downloads | the key of the downloader on the server (`DownloaderKeys`), at least 32 characters, or the app doesn't start |
 | `DOWNLOADER_HOME_KEY` (`links.downloader.home-key`)                 | none: the server's refusal is final | the key of the home downloader (#269), as long, and another one than the server's; alone it turns nothing on |
+| `ARTICLES_ENABLED` (`links.articles.enabled`)                       | `false`           | the trial of keeping articles, «Сохранить текст» (`ArticleReader`, #319) |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
@@ -1384,6 +1385,28 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `pageReadable` tells the client whether `Sources` knows the address, so it has no list of its
     own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before only
     when they change or are pulled in full.
+  - **Articles** (#319), a trial, off unless `links.articles.enabled`. A page of a site that is no
+    source's (`SourceReader.isAtSource`) is read as an article only when a Member asks, by the same
+    `POST`; everything after that is as for a post: the queue, the tries, home, the pictures, the
+    limits. `Sources.know`, and so `pageReadable`, stays `false` for it: nothing is read by itself,
+    neither for a new Link nor for one saved before. `GET /api/links/kept-pages` → `{articles}`
+    tells the client whether the trial is on. Off, asking is `link.source_unknown`, and a page still
+    queued is refused (`Sources.read`).
+    - `page.ArticleReader` is no `SourceReader`. The author is the page's `author`, else the site's
+      name, else its host. Under 400 characters of paragraphs, or a file that is no page, is
+      `NOTHING`.
+    - `page.ArticleText` knows no site. It takes out what isn't the text (scripts, menus, what a
+      `style` or an attribute hides, blocks whose class or id says ads, comments, «related»), then
+      goes to the innermost element with nearly all of the sentences outside links, and cuts it into
+      parts: `HEADING` (the title first), `PARAGRAPH` (a whole list or table is one, a line an entry
+      or a row) and `PICTURE` with its caption. A paragraph or a list of nearly only links is left
+      out, with the heading over it. What only a style sheet hides can't be told.
+    - A page that needs scripts to show its text has none here. A page of teasers, not an article,
+      may be taken for one.
+    - An article has no posts: `kept_posts` is 0, which is how a client tells it. The limit of 100
+      posts doesn't count its parts.
+    - Tested by `links.ArticlesTest` (pages by `links.ArticlePage`), `links.ArticlesOffTest` and
+      `links.PostsOfSavedLinksTest`.
   - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
     get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
     One kept in part stays shown as it is, with no state, while its rest waits there, and asking
@@ -1855,7 +1878,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
 | 404    | `link.not_found`                                  | `POST /api/links/videos` again for a Link deleted since, `POST /api/links/videos/downloads` for one the Member doesn't see (`params.linkId`); `folder.not_found` for an upload's Folder |
-| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose site no reader knows (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
+| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose site no reader knows, while the trial of articles is off (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos/downloads`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |

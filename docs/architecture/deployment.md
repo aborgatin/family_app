@@ -36,6 +36,8 @@ step with the headings).
   turning it on and off, its log, updating yt-dlp
 - [The home downloader](#the-home-downloader): the same program on a Mac at home, for what sites
   refuse the server: setting it up, checking it, its log, updating, removing it
+- [The trial of articles](#the-trial-of-articles): the setting that lets Members keep the text of
+  any page, off by default
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
   mirror, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
@@ -260,6 +262,7 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `VIDEOS_MAX_SIZE`                                                   | `1GB`                                      | app: the largest video taken                                           |
 | `DOWNLOADER_SERVER_KEY`                                             | blank: off; `openssl rand -hex 32`         | app and `downloader`: the key of [the downloader](#the-downloader)     |
 | `DOWNLOADER_HOME_KEY`                                               | blank: none; `openssl rand -hex 32`        | app: the key of [the home downloader](#the-home-downloader)            |
+| `ARTICLES_ENABLED`                                                  | `false`                                    | app: `true` turns on [the trial of articles](#the-trial-of-articles)   |
 | `COMPOSE_PROFILES`                                                  | none; `downloader`                         | Compose: starts the optional service                                   |
 | `TZ`                                                                | `Europe/Berlin`                            | all containers; the host must use the same zone for cron               |
 | `BACKUP_REMOTES`                                                    | `"b2:<bucket> r2:<bucket>"` (required)     | `backup.sh`, `restore.sh`: rclone targets, space-separated             |
@@ -645,6 +648,19 @@ All it has is that folder, which only you can open, and
 `~/Library/LaunchAgents/io.github.aborgatin.family-downloader.plist`, without the key. The files of
 a job are deleted when it ends, and after a crash at the next start. There is no container around it
 here; what it keeps to instead: [`backend.md`](backend.md) `links`, "The program".
+
+## The trial of articles
+
+«Сохранить текст» on a Link (spec #305, #319) is a trial, off until the operator turns it on:
+whether articles come out well enough differs from site to site.
+
+- **On**: `ARTICLES_ENABLED=true` in `.env`, then `docker compose up -d`. A phone learns of it the
+  next time a Link is opened with a connection.
+- **Off**: `ARTICLES_ENABLED=false` (or no line), the same command. Nothing offers it any more and
+  the server refuses it; articles kept already stay, to read, to search and to delete. One still to
+  be read then ends as «Не получилось скачать».
+- No other setting: the pages are read as those of posts are, a refused one by
+  [the home downloader](#the-home-downloader) too, and the pictures are in the Documents bucket.
 
 ## Backups
 

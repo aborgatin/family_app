@@ -26,7 +26,7 @@ import { VideoDownload } from './VideoDownload';
 import { LinkMenu } from './LinkMenu';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
-import { hasKeptPage, useAskForPage, useKeptPage } from './useKeptPage';
+import { hasKeptPage, useAskForPage, useKeepsArticles, useKeptPage } from './useKeptPage';
 import {
   foldersFor,
   shownText,
@@ -65,6 +65,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
   const from = openedFromBack(useLocation().state);
   const askingForVideo = useAskForVideo(link, links.askForVideo);
   const askingForPage = useAskForPage(link, links.askForPage);
+  const articles = useKeepsArticles();
   const page = useKeptPage(link.id);
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
@@ -80,6 +81,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
           page={page}
           askingForVideo={askingForVideo}
           askingForPage={askingForPage}
+          articles={articles}
         />
       }
     >
@@ -88,7 +90,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
           <VideoSection key={link.videoId} link={link} videoId={link.videoId} />
         )}
         <VideoDownload link={link} asking={askingForVideo} />
-        <KeptPageSection link={link} page={page} asking={askingForPage} />
+        <KeptPageSection link={link} page={page} asking={askingForPage} articles={articles} />
         <GroupedSection>
           {link.address === null ? (
             <ListRow title={t('links.source')} value={t('links.fromPhone')} leading={picture} />

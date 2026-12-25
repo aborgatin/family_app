@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionSheet, NavMenu, type NavMenuItem } from '@/shared/ui';
 import { canAskForVideo, type AskingForVideo } from './useDownloads';
-import { canAskForPage, type AskingForPage, type KeptPage } from './useKeptPage';
+import {
+  canAskAgain,
+  canAskForArticle,
+  canAskForPage,
+  type AskingForPage,
+  type KeptPage,
+} from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
 interface LinkMenuProps {
@@ -12,15 +18,24 @@ interface LinkMenuProps {
   page: KeptPage | null | undefined;
   askingForVideo: AskingForVideo;
   askingForPage: AskingForPage;
+  /** Whether the server keeps articles (`useKeepsArticles`). */
+  articles: boolean;
 }
 
 /**
  * «⋯» of a Link: «Скачать», for its video and its post, whichever the server never tried (a Threads
- * video comes with its post, `canAskForVideo`); with a
- * Kept page «Скачать заново», and «Удалить сохранённое», which asks. Not there without an entry.
+ * video comes with its post, `canAskForVideo`); «Сохранить текст» for an article, and with a Kept page
+ * «Скачать заново», both while the server takes that; «Удалить сохранённое», which asks. Not there without an entry.
  * How asking goes stands where the video and the post do (`VideoDownload`, `KeptPageSection`).
  */
-export function LinkMenu({ link, links, page, askingForVideo, askingForPage }: LinkMenuProps) {
+export function LinkMenu({
+  link,
+  links,
+  page,
+  askingForVideo,
+  askingForPage,
+  articles,
+}: LinkMenuProps) {
   const { t } = useTranslation();
   /** The Kept page the question is about: one that comes after it went isn't asked about. */
   const [deleting, setDeleting] = useState<string>();
@@ -37,9 +52,14 @@ export function LinkMenu({ link, links, page, askingForVideo, askingForPage }: L
 
   const items: NavMenuItem[] = [
     ...(video || post ? [{ label: t('links.download'), onSelect: () => void download() }] : []),
+    ...(canAskForArticle(link, articles)
+      ? [{ label: t('links.article.save'), onSelect: () => void askingForPage.ask() }]
+      : []),
+    ...(kept !== undefined && canAskAgain(link, articles)
+      ? [{ label: t('links.page.again'), onSelect: () => void askingForPage.ask() }]
+      : []),
     ...(kept !== undefined
       ? [
-          { label: t('links.page.again'), onSelect: () => void askingForPage.ask() },
           {
             label: t('links.page.delete'),
             destructive: true,

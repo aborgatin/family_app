@@ -28,8 +28,8 @@ step with the headings).
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, CutText, ProgressRow, VideoPlayer, PictureStrip,
-  Toast, Spinner
+  CoverHeader, DefaultCover, StepperRow, TextRow, ArticleRow, CutText, ProgressRow, VideoPlayer,
+  PictureStrip, Toast, Spinner
 
 ## Tokens
 
@@ -1213,6 +1213,13 @@ addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` pu
 before it, semibold in `secondary-label` (a Recipe's steps). `below` is what belongs to it, 10px
 under it in the same row, without a line between (a post's `PictureStrip`); an empty text takes no
 room.
+
+### ArticleRow
+
+An article to read, whole in one row of a `GroupedSection`, so without lines between its parts (a
+Link's kept article, #319), 12px apart: headings (`h2`) semibold, 20px under what is before them;
+paragraphs as in `TextRow`; a picture (a `PictureStrip` of one) with its caption under it, 13px in
+`secondary-label`.
 
 ### CutText
 

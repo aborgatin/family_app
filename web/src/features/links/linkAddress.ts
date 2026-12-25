@@ -73,6 +73,14 @@ const NAMES: Partial<Record<LinkSourceKind, ParseKeys>> = {
   threads: 'links.threads',
 };
 
+/**
+ * Whether the address is on the site of a source whose posts the server keeps; on any other a page
+ * may have an article (#319).
+ */
+export function isAtSource(address: string | null): boolean {
+  return NAMES[linkSource(address).kind] !== undefined;
+}
+
 /** What a Link's source is called: its name, else its host. */
 export function sourceName(address: string | null, t: TFunction): string {
   const { kind, host } = linkSource(address);

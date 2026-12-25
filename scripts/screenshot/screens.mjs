@@ -939,6 +939,99 @@ const postPictures = async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("role=link[name=/^Каток во дворе/]");
 };
+/**
+ * Links to made-up articles in «Кино» (#319), while the trial of them is on: one kept, with a picture
+ * drawn here, one nobody asked for, whose page turns out to have none, one being kept and one failed.
+ */
+const keptArticles = async (page, { sql }) => {
+  const drawn = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [1600, 900];
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#cfe6dc";
+    g.fillRect(0, 0, 1600, 900);
+    g.strokeStyle = "#4a2f5e";
+    g.lineWidth = 24;
+    for (const x of [500, 1100]) {
+      g.beginPath();
+      g.arc(x, 560, 200, 0, 2 * Math.PI);
+      g.stroke();
+    }
+    return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  await page.route("**/api/links/kept-pages/pictures/*", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn, "base64") }),
+  );
+  await page.route("**/api/links/kept-pages", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { articles: true } });
+    await sql("UPDATE link SET page_state = 'NOTHING' WHERE address = 'https://dvor.example/gorka';");
+    return route.fulfill({ status: 204 });
+  });
+  const picture = {
+    kind: "PICTURE",
+    pictureId: "91c00000-0000-4000-8000-000000000009",
+    width: 1600,
+    height: 900,
+  };
+  const parts = [
+    { kind: "HEADING", text: "Как выбрать детский велосипед" },
+    {
+      kind: "PARAGRAPH",
+      text: "Чаще всего велосипед берут на вырост, и ребёнок полгода боится на него сесть. "
+        + "Разбираемся, что важнее возраста и на чём можно сэкономить.",
+    },
+    { kind: "PICTURE", text: "Колёса на 14 дюймов: ноги достают до земли", media: [picture] },
+    { kind: "HEADING", text: "Рост, а не возраст" },
+    {
+      kind: "PARAGRAPH",
+      text: "Поставьте ребёнка над рамой: до неё должно оставаться несколько сантиметров. Таблица "
+        + "размеров есть у каждого магазина, например https://velo.example/razmery.",
+    },
+    {
+      kind: "PARAGRAPH",
+      text: "• 95–110 см: колёса 12–14 дюймов\n• 110–120 см: 16 дюймов\n• 120–135 см: 20 дюймов",
+    },
+    { kind: "HEADING", text: "На чём сэкономить" },
+    { kind: "PARAGRAPH", text: "Скорости до шести лет не нужны. Лёгкая рама нужнее." },
+  ];
+  await sql(`
+    INSERT INTO link (id, folder_id, creator_id, address, page_title, page_state, created_at)
+    SELECT l.id::uuid, 'f01de000-0000-4000-8000-000000000001', m.id, 'https://' || l.address,
+      l.title, l.state, now() - l.n * interval '1 second'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000031', 1, 'velo.example/kak-vybrat',
+        'Как выбрать детский велосипед', NULL),
+      ('11c00000-0000-4000-8000-000000000032', 2, 'dvor.example/gorka',
+        'Горка во дворе своими руками', NULL),
+      ('11c00000-0000-4000-8000-000000000033', 3, 'sad.example/rassada',
+        'Рассада на подоконнике', 'SAVING'),
+      ('11c00000-0000-4000-8000-000000000034', 4, 'kuhnya.example/blin',
+        'Почему первый блин комом', 'FAILED')
+    ) AS l (id, n, address, title, state)
+    JOIN member m ON m.email = 'anna@example.com';
+    INSERT INTO kept_page (id, link_id, author, parts)
+    VALUES (gen_random_uuid(), '11c00000-0000-4000-8000-000000000031', 'Вера Колесова',
+      $json$${JSON.stringify(parts)}$json$);
+    UPDATE link SET kept_posts = 0, kept_pictures = 1, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000031';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Как выбрать/]");
+};
+/** The screen of one Link of `keptArticles`, by its row's name; `then`: more steps on it. */
+const articleLink = (name, row, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    keptArticles,
+    { click: `role=link[name=${row}]` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
+  ],
+});
+const SAVE_ARTICLE = 'role=menuitem[name="Сохранить текст"]';
 /** `addVideoTo` the Link of `postPictures` with this number. */
 const addPostVideo = (n) => addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
 /** Opens the reading screen of the Link on show, which may not offer it. */
@@ -5723,6 +5816,33 @@ export default {
       { click: 'role=link[name="Читать полностью"]' },
       { waitFor: 'role=heading[level=1][name="olga.hike · 3 поста"]' },
       picturesDrawn,
+    ),
+    // Articles (#319): in rows, «⋯» of one nobody asked for, on the Link's screen and to read, being
+    // kept, failed, and a page without one.
+    {
+      name: "folder-kept-articles",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, keptArticles],
+    },
+    articleLink("link-article-menu", "/^Горка/", LIST_MENU, { waitFor: SAVE_ARTICLE }),
+    articleLink("link-article", "/^Как выбрать/", { waitFor: "text=Читать полностью" }),
+    articleLink(
+      "link-article-reading",
+      "/^Как выбрать/",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="Вера Колесова"]' },
+      picturesDrawn,
+    ),
+    articleLink("link-article-saving", "/^Рассада/", { waitFor: "text=Сохраняем текст…" }),
+    articleLink("link-article-failed", "/^Почему первый/", { waitFor: "text=Попробовать ещё раз" }),
+    articleLink(
+      "link-article-nothing",
+      "/^Горка/",
+      LIST_MENU,
+      { click: SAVE_ARTICLE },
+      { waitFor: "text=Не нашли здесь статью" },
     ),
     // The video of a Threads post (#314): on top of the Link's screen, at its post to read, alone
     // and among pictures; and while the server still gets it.
