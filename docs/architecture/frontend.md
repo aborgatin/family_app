@@ -2015,7 +2015,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   занятие» asks, then goes where the back link does.
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия», or to the Child page it was
   opened from): the whole name, and under it whose it is and its weekdays; «Осталось уроков»; the
-  primary «Отметить оплату»; `NextLessonsSection` «Ближайшие уроки», which ends with «Добавить
+  primary «Добавить оплату»; `NextLessonsSection` «Ближайшие уроки», which ends with «Добавить
   урок», its only row without Lessons; «Перерыв»; `HistorySection` «История», the
   last 10 entries and «Показать все», which opens the rest in place. An empty history is not on
   the screen. A finished Course says «завершено» after its weekdays and has neither «Добавить урок»

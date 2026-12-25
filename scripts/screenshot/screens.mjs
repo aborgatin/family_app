@@ -865,7 +865,7 @@ const openNewPaidCourse = (name, sum) => [
 ];
 /** Steps on a Course's screen that open «Оплата» for a new Payment (#334). */
 const openPayment = [
-  { click: 'role=button[name="Отметить оплату"]' },
+  { click: 'role=button[name="Добавить оплату"]' },
   { waitFor: 'role=dialog >> role=group[name="Уроков"]' },
   { wait: 300 },
 ];
