@@ -22,14 +22,12 @@ import org.springframework.lang.Nullable;
  */
 class InstagramPostsTest extends PreviewTest {
 
-  static final String CODE = "Cpost1-_";
-  static final String POST = "http://www.instagram.com/p/Cpost1-_/";
-  static final String PAGE = InstagramPage.address(CODE);
+  static final String POST = "http://www.instagram.com/p/" + InstagramPage.CODE + "/";
+  static final String PAGE = InstagramPage.address(InstagramPage.CODE);
 
   /** The text of the one part of the Kept page of «film». */
-  @SuppressWarnings("unchecked")
   Object text() {
-    List<Map<String, Object>> parts = (List<Map<String, Object>>) kept(boris, film).get("parts");
+    List<Map<String, Object>> parts = parts(kept(boris, film));
     assertThat(parts).hasSize(1);
     return parts.get(0).get("text");
   }
@@ -102,17 +100,16 @@ class InstagramPostsTest extends PreviewTest {
     assertThat(field(film, "keptIncomplete")).isEqualTo(false);
   }
 
-  @Test
-  void aCarouselWhosePageDoesNotGiveItsSlidesIsKeptInPart() throws Exception {
-    internet.page(
-        PAGE,
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aCarouselWhosePageDoesNotGiveItsSlidesIsKeptInPart(boolean broken) throws Exception {
+    InstagramPage page =
         InstagramPage.carousel(
-                "anna.kino",
-                "Зимние мультфильмы",
-                picture(pictureAt(300, 200)),
-                picture(pictureAt(200, 300)))
-            .withoutData()
-            .html());
+            "anna.kino",
+            "Зимние мультфильмы",
+            picture(pictureAt(300, 200)),
+            picture(pictureAt(200, 300)));
+    internet.page(PAGE, (broken ? page.withBrokenData() : page.withoutData()).html());
 
     save(POST);
     awaitKept();
@@ -122,14 +119,21 @@ class InstagramPostsTest extends PreviewTest {
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
   }
 
-  @Test
-  void aPostThatIsOnlyAVideoHasNothingToKeep() throws Exception {
+  /** A Reel saved by its address as a post is one too. */
+  @ParameterizedTest
+  @ValueSource(strings = {"p", "reel"})
+  void aPostThatIsOnlyAVideoHasNothingToKeepForGood(String form) throws Exception {
     internet.page(
-        PAGE, InstagramPage.onlyVideo("anna.kino", "На катке", pictureAt(200, 300)).html());
+        PAGE,
+        InstagramPage.onlyVideo("anna.kino", "На катке", pictureAt(200, 300)).named(form).html());
 
     save(POST);
 
     awaitState("NOTHING");
+    clock.later(Duration.ofHours(2));
+    pagesRead();
+    assertThat(state()).isEqualTo("NOTHING");
+    assertThat(internet.requests(PAGE)).isEqualTo(1);
     assertThat(kept(boris, film)).isNull();
     assertThat(field(film, "keptPosts")).isNull();
   }
@@ -161,7 +165,7 @@ class InstagramPostsTest extends PreviewTest {
         Arguments.of(
             "another post",
             InstagramPage.single("anna.kino", "Другой", "http://pictures.example/1.jpg")
-                .of("Cother")
+                .withCode("Cother")
                 .html()),
         Arguments.of(
             "a post without its author",
@@ -177,7 +181,7 @@ class InstagramPostsTest extends PreviewTest {
 
     save(POST);
 
-    refusedToTheEnd();
+    triedInVainToTheEnd();
   }
 
   @Test
@@ -187,19 +191,7 @@ class InstagramPostsTest extends PreviewTest {
 
     save(POST);
 
-    refusedToTheEnd();
-  }
-
-  /** «film» is asked for again, and after the last try has failed. */
-  void refusedToTheEnd() throws Exception {
-    pagesRead();
-    assertThat(state()).isEqualTo("SAVING");
-    clock.later(Duration.ofMinutes(1));
-    pagesRead();
-    clock.later(Duration.ofHours(1));
-    pagesRead();
-    assertThat(state()).isEqualTo("FAILED");
-    assertThat(kept(boris, film)).isNull();
+    triedInVainToTheEnd();
   }
 
   /** The page of the post is there, with one picture. */
@@ -278,7 +270,7 @@ class InstagramPostsTest extends PreviewTest {
 
     save(shared);
 
-    refusedToTheEnd();
+    triedInVainToTheEnd();
   }
 
   @ParameterizedTest

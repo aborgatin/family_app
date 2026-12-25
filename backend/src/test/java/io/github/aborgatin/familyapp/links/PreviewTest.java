@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
@@ -139,13 +140,18 @@ abstract class PreviewTest {
     return at(width + "x" + height, Photos.jpeg(width, height));
   }
 
+  /** The posts of a Kept page, in order. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
+  static List<Map<String, Object>> parts(Map<String, Object> kept) {
+    return (List<Map<String, Object>>) kept.get("parts");
+  }
+
   /** What each post of the Kept page of «film» shows, in order. */
   @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
   List<List<Map<String, Object>>> media() {
-    return ((List<Map<String, Object>>) kept(boris, film).get("parts"))
-        .stream()
-            .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
-            .toList();
+    return parts(kept(boris, film)).stream()
+        .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
+        .toList();
   }
 
   /** {@link #media}, each as «PICTURE 300×200». */
@@ -196,6 +202,19 @@ abstract class PreviewTest {
 
   void awaitState(@Nullable String state) throws Exception {
     LockWaits.waitUntil(() -> Objects.equals(state(), state));
+  }
+
+  /** The page of «film» is asked for again, and after the last try getting it has failed. */
+  void triedInVainToTheEnd() throws Exception {
+    pagesRead();
+    assertThat(state()).isEqualTo("SAVING");
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+    assertThat(state()).isEqualTo("SAVING");
+    clock.later(Duration.ofHours(1));
+    pagesRead();
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(kept(boris, film)).isNull();
   }
 
   /**

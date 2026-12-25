@@ -10,9 +10,7 @@ import static io.github.aborgatin.familyapp.links.TelegramPage.videoAlone;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
-import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -230,9 +228,9 @@ class TelegramPostsTest extends PreviewTest {
   void anAddressThatIsNoPublicPostsShowsNothing(String address) throws Exception {
     save(address);
 
-    assertThat(field(film, "pageState")).isNull();
+    assertThat(state()).isNull();
     previewsRead();
-    assertThat(field(film, "pageState")).isNull();
+    assertThat(state()).isNull();
     assertThat(kept(boris, film)).isNull();
     assertThat(internet.requests()).noneMatch(asked -> asked.contains("embed"));
   }
@@ -254,15 +252,9 @@ class TelegramPostsTest extends PreviewTest {
     internet.page(embed(7), page);
 
     save(address(7));
-    for (int tries = 1; tries <= 3; tries++) {
-      assertThat(field(film, "pageState")).isEqualTo("SAVING");
-      pagesRead();
-      assertThat(internet.requests(embed(7))).isEqualTo(tries);
-      clock.later(Duration.ofHours(1));
-    }
 
-    assertThat(field(film, "pageState")).isEqualTo("FAILED");
-    assertThat(kept(boris, film)).isNull();
+    triedInVainToTheEnd();
+    assertThat(internet.requests(embed(7))).isEqualTo(3);
   }
 
   @Test
@@ -271,7 +263,7 @@ class TelegramPostsTest extends PreviewTest {
 
     save(address(7));
 
-    LockWaits.waitUntil(() -> "NOTHING".equals(field(film, "pageState")));
+    awaitState("NOTHING");
     assertThat(kept(boris, film)).isNull();
   }
 }

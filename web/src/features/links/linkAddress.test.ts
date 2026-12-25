@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addressProblem, fullAddress, linkSource } from './linkAddress';
+import { i18n } from '@/shared/i18n';
+import { addressProblem, fullAddress, linkSource, sourceName } from './linkAddress';
 
 // What the app takes for a web address (the server's `LinkDetails` checks the same) and the source
 // a Link's row names (#262).
@@ -75,5 +76,19 @@ describe('A Link’s source', () => {
     ['https://youtube.com.example/a', 'web', 'youtube.com.example'],
   ])('%s is %s, «%s»', (address, kind, host) => {
     expect(linkSource(address)).toEqual({ kind, host });
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/abc', 'Instagram'],
+    ['https://instagr.am/p/abc', 'Instagram'],
+    ['https://t.me/channel/1', 'Telegram'],
+    ['https://telegram.me/channel/1', 'Telegram'],
+    ['https://threads.com/share/abc', 'Threads'],
+    ['https://www.threads.net/t/abc', 'Threads'],
+    ['https://www.youtube.com/watch?v=abc', 'youtube.com'],
+    ['https://example.com/a', 'example.com'],
+    [null, 'С телефона'],
+  ])('%s is called «%s»', (address, name) => {
+    expect(sourceName(address, i18n.t)).toBe(name);
   });
 });

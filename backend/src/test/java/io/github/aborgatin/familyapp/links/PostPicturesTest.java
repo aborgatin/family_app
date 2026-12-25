@@ -372,7 +372,7 @@ class PostPicturesTest extends PreviewTest {
         POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200), sized(30, 20)).html());
     save(POST);
     LockWaits.waitUntil(() -> puts.size() == 2 && stored().isEmpty());
-    assertThat(field(film, "pageState")).isEqualTo("SAVING");
+    assertThat(state()).isEqualTo("SAVING");
 
     clock.later(Duration.ofMinutes(1));
     pagesRead();

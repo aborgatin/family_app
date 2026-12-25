@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.links.page.Sources.Reading.Found;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
+import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +27,6 @@ import org.springframework.stereotype.Component;
 @Component
 class InstagramReader implements SourceReader {
 
-  private static final Pattern HOST =
-      Pattern.compile("((www|m)\\.)?instagram\\.com|(www\\.)?instagr\\.am");
-
   /** Maybe after its account's name. */
   private static final Pattern POST = Pattern.compile("(/[^/]+)?/p/([\\w-]+)(/.*)?");
 
@@ -40,9 +38,14 @@ class InstagramReader implements SourceReader {
   private static final Pattern SHARED = Pattern.compile("/share/(p/)?[\\w-]+(/.*)?");
 
   /** What the data comes after, in a script. */
-  private static final String DATA = "\"contextJSON\":";
+  private static final String BEFORE_DATA = "\"contextJSON\":";
+
+  /** Where the main element says what kind of post it is. */
+  private static final String KIND = "data-media-type";
 
   private static final String CAROUSEL = "GraphSidecar";
+
+  private static final String ONLY_VIDEO = "GraphVideo";
 
   private final ObjectMapper json;
 
@@ -58,7 +61,7 @@ class InstagramReader implements SourceReader {
   }
 
   private static boolean isInstagram(URI address) {
-    return SourceReader.isOn(HOST, address);
+    return PageTexts.isInstagram(address.toString());
   }
 
   /** Nothing is asked about a Reel, so that no failure is told of what has nothing to keep. */
@@ -86,14 +89,14 @@ class InstagramReader implements SourceReader {
   private Optional<KeptContent> post(String code, PageFetch pages) throws NotReadException {
     URI page = URI.create("https://www.instagram.com/p/" + code + "/embed/captioned/");
     Document html = pages.get(page).html();
-    Element post = html.selectFirst(".Embed[data-media-type]");
+    Element post = html.selectFirst(".Embed[" + KIND + "]");
     if (post == null || !post.attr("data-permalink").contains("/" + code + "/")) {
       throw NotReadException.refusal("a page without the post");
     }
-    if (post.attr("data-media-type").equals("GraphVideo")) {
+    if (post.attr(KIND).equals(ONLY_VIDEO)) {
       return Optional.empty();
     }
-    JsonNode data = data(html);
+    JsonNode data = dataOfPost(html);
     List<PageMedia> slides = slides(data);
     KeptContent content = slides.isEmpty() ? shown(post) : content(data, slides);
     if (content.author().isBlank()) {
@@ -103,15 +106,15 @@ class InstagramReader implements SourceReader {
   }
 
   /** What the page's data says of the post; a missing node when it has none. */
-  private JsonNode data(Document html) {
+  private JsonNode dataOfPost(Document html) {
     for (Element script : html.select("script")) {
       String code = script.data();
-      int start = code.indexOf(DATA);
+      int start = code.indexOf(BEFORE_DATA);
       if (start >= 0) {
         try {
           // The script goes on after the string, which ends the reading of it.
-          String data = json.readTree(code.substring(start + DATA.length())).asText();
-          return json.readTree(data).path("gql_data").path("shortcode_media");
+          String written = json.readTree(code.substring(start + BEFORE_DATA.length())).asText();
+          return json.readTree(written).path("gql_data").path("shortcode_media");
         } catch (JsonProcessingException e) {
           break; // As if there were none: the page still shows something.
         }
@@ -150,15 +153,20 @@ class InstagramReader implements SourceReader {
     if (picture.picture().isEmpty()) {
       throw NotReadException.refusal("a post without its picture");
     }
-    Element caption = post.selectFirst(".Caption");
-    String text = "";
-    if (caption != null) {
-      caption.select(".CaptionUsername, .CaptionComments").remove();
-      text = caption.wholeText();
-    }
     return new KeptContent(
         post.select(".Header .UsernameText").text(),
-        List.of(PagePart.post(text, List.of(picture))),
-        post.attr("data-media-type").equals(CAROUSEL));
+        List.of(PagePart.post(shownCaption(post), List.of(picture))),
+        post.attr(KIND).equals(CAROUSEL));
+  }
+
+  /** The caption without the account's name before it and the link to the comments after. */
+  private static String shownCaption(Element post) {
+    Element caption = post.selectFirst(".Caption");
+    if (caption == null) {
+      return "";
+    }
+    Element text = caption.clone();
+    text.select(".CaptionUsername, .CaptionComments").remove();
+    return text.wholeText();
   }
 }
