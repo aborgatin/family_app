@@ -202,9 +202,8 @@ tasks.withType<Test>().configureEach {
   }
 }
 
-// The Dockerfile runs it in a layer of its own, which source changes reuse. The `dependencies`
-// report
-// downloads only the libraries' descriptions, not the libraries.
+// The Dockerfile runs it in a layer of its own, which source changes reuse. The report of
+// `dependencies` downloads only the libraries' descriptions, not the libraries.
 tasks.register("downloadLibraries") {
   description = "Downloads every library bootJar needs."
   val libraries =
