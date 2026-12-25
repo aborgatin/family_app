@@ -178,11 +178,11 @@ describe('A Link’s row', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки').map((row) => row.replace(/^.*№\d \| /, ''))).toEqual([
-        'threads.com · 16 фото',
-        'threads.com · 1 фото',
-        'threads.com · 3 фото, видео',
-        'threads.com · 25 постов',
-        'threads.com',
+        'Threads · 16 фото',
+        'Threads · 1 фото',
+        'Threads · 3 фото, видео',
+        'Threads · 25 постов',
+        'Threads',
       ]);
     });
   });
