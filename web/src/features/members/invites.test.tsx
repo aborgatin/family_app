@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
 import {
   anna,
   boris,
@@ -132,6 +133,7 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   Reflect.deleteProperty(navigator, 'clipboard');
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('Inviting a new Member from «+»', () => {
@@ -173,7 +175,8 @@ describe('Inviting a new Member from «+»', () => {
 
   it('stops saying the link was copied after a few seconds', async () => {
     createdWithUrl();
-    const user = userEvent.setup();
+    fakeTime();
+    const user = fakeTimeUser();
     browserClipboard();
 
     renderApp('/settings/family');
@@ -183,13 +186,10 @@ describe('Inviting a new Member from «+»', () => {
       'Ссылка скопирована',
     );
 
-    await waitFor(
-      () => {
-        expect(within(membersSection).queryByText('Ссылка скопирована')).not.toBeInTheDocument();
-      },
-      { timeout: 5000 },
-    );
-  }, 10_000);
+    await pass(3000);
+
+    expect(within(membersSection).queryByText('Ссылка скопирована')).not.toBeInTheDocument();
+  });
 
   it('shows the new link with «Скопировать» when copying fails', async () => {
     createdWithUrl();
