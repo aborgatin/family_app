@@ -37,9 +37,21 @@ public class PostgresTestcontainer {
 
   /** A new, empty database on the run's server, for a test that starts the app itself. */
   public static JdbcConnectionDetails newDatabase() {
+    return create("");
+  }
+
+  /**
+   * A new database that starts as this one of {@link #newDatabase} is, which nobody may be
+   * connected to: far quicker than to prepare one more in the same way.
+   */
+  public static JdbcConnectionDetails copyOf(JdbcConnectionDetails prepared) {
+    return create(" TEMPLATE " + ((Database) prepared).name());
+  }
+
+  private static JdbcConnectionDetails create(String like) {
     PostgreSQLContainer<?> server = Server.STARTED;
     String name = "test_" + databases.incrementAndGet();
-    execute("CREATE DATABASE " + name);
+    execute("CREATE DATABASE " + name + like);
     return new Database(
         name,
         "jdbc:postgresql://%s:%d/%s".formatted(server.getHost(), server.getFirstMappedPort(), name),

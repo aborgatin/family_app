@@ -21,6 +21,29 @@ How to run things, so the worktree guard lets every call through:
 - **Every new or changed web test file passes `scripts/repeat-test.sh <file>`** (10 runs): a race
   shows up here, not at the merger. It ends with the names of the failed tests and the file that
   keeps their output.
+- **Measure what your tests cost.** CI runs a test about 3 times slower than this Mac, at
+  worst 6, against the same limits (Vitest 5 s a test, `LockWaits` 10 s), so a slow test here is a
+  red `main` later.
+  1. Time every test file you add or change, before and after (a new one from zero), run by itself:
+     - web: `npx vitest run <file> --reporter=verbose`, which prints each slow test's time;
+     - backend: `./gradlew test --rerun --tests '*<Class>'`, then
+       `grep -ho '<test[^>]* time="[^"]*"' build/test-results/test/*<Class>.xml`.
+  2. Find the reason when one test takes over **0.5 s (web) or 2 s (backend)**, or your files
+     together grew by over **3 s (web) or 10 s (backend)**. A CPU profile or the timestamps in the
+     XML's log show it; the usual ones, each with its cure:
+     - a real wait: move `TestClock` (backend) or `fakeTime()` and `pass(ms)` (web) on. It stays
+       real only where a real limit is what is tested (`links.previews.time-limit`);
+     - another Spring context: every new set of `properties` or `@Import`s starts the app once more
+       (about 1 s), and only 8 are kept. Reuse the set of a neighbouring class;
+     - a restart of the app (about 0.7 s, plus the login): only for what a start does;
+     - the same preparation again: work out what doesn't change once, outside the loop; copy a
+       prepared database (`PostgresTestcontainer.copyOf`);
+     - thousands of `expect`s in a loop: one `expect` over an object with all the values;
+     - app code that slows down with the square of its input: fix the app, the test is right.
+  3. Make it faster before the merge, with the same cases and conditions, and see it fail on broken
+     code again. A longer limit or fewer cases is the last resort, with the reason in the PR.
+  4. Write one line in the PR's description: `Tests: +<n>, +<seconds> s on a Mac`, and for each one
+     still over a threshold, why.
 - **One full check per ticket, the last one.** A ticket that goes to an integration branch gets it
   in the merge gate: its implementer, after merging the integration tip, has
   `scripts/quick-check.sh` green and the tests of what the diff touches: the web feature folders and
