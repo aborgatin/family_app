@@ -107,11 +107,12 @@ merge untested.
   `scripts/image-smoke-test.sh`, `scripts/deploy-stack-test.sh`, `scripts/backup-restore-test.sh`.
 - **image-arm64**: builds the linux/arm64 image natively on an ARM runner (`ubuntu-24.04-arm`) and
   runs `scripts/image-smoke-test.sh` on it. The VPS is ARM64.
-- **publish**: only on push to `main`, after `image`, `image-arm64` and `downloader` pass. Logs in
-  to GHCR with `GITHUB_TOKEN` (`packages: write`) and pushes one multi-platform image (linux/amd64
-  and linux/arm64) under both tags; `docker compose pull` picks the server's platform. Only the
-  runtime stage is built for arm64 here, under QEMU (see [Image](#image)). Then the downloader's
-  image as `ghcr.io/aborgatin/family_app-downloader`, under the same tags.
+- **publish**: only on push to `main`, after every other job but `changes` passes: a red test leaves
+  `latest` at the build before. When the test only flaked, `gh run rerun <run id> --failed`
+  publishes. Logs in to GHCR with `GITHUB_TOKEN` (`packages: write`) and pushes one multi-platform
+  image (linux/amd64 and linux/arm64) under both tags; `docker compose pull` picks the server's
+  platform. Only the runtime stage is built for arm64 here, under QEMU (see [Image](#image)). Then
+  the downloader's image as `ghcr.io/aborgatin/family_app-downloader`, under the same tags.
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
 backend build, the web tests and build, the update-flow test and the downloader's tests in one
