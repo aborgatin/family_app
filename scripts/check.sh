@@ -15,7 +15,8 @@
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
 #      clicks), and the self-tests of screenshot.sh, dev.sh, check-queue.sh, worktree-lock.sh,
 #      merge-gate.sh, changed-parts.sh, the time limit, with-toolchain.sh, lib-source.sh and the agent hooks
-#      (.claude/hooks/no-pattern-kill.sh, behind-main.sh);
+#      (.claude/hooks/no-pattern-kill.sh, behind-main.sh, no-waiting-subagent.sh) and of implement-spec's
+#      watch-stalls.py;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
@@ -197,6 +198,8 @@ guard_shell() {
   "$root/scripts/check-shell.sh"
   self_test .claude/hooks/no-pattern-kill-test.sh
   self_test .claude/hooks/behind-main-test.sh
+  self_test .claude/hooks/no-waiting-subagent-test.sh
+  self_test .claude/skills/implement-spec/watch-stalls-test.sh
 }
 guard_doc_index() { self_test scripts/check-doc-index-test.sh && "$root/scripts/check-doc-index.sh"; }
 guard_doc_width() { self_test scripts/check-doc-width-test.sh && "$root/scripts/check-doc-width.sh"; }

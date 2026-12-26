@@ -49,6 +49,8 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | `RussianCopyTest` | `/backend/src/main` | Russian in a Java string literal, or in another file, outside the files allowed to hold it (I1) |
 | `scripts/check-error-codes.sh` (mcp) | `/backend` `mcp` | an error code written as a bare string in the `mcp` module instead of a `ToolErrors` constant |
 | `scripts/check-doc-width.sh` | `docs/**/*.md` | a prose line over 100 characters |
+| `scripts/check-doc-index.sh` | `docs/architecture/*.md`, `docs/design.md` | an index that differs from the headings, a part over 15 KB, a section over 15 KB whose subheadings aren't in the index |
+| Vitest `src/test/unhandledRequests.ts` | `/web` tests | a request without an MSW handler |
 | `WebBundleServingTest` | `/backend` tests | a test's real server listening beyond `127.0.0.1` (`server.address` in the test config, #180) |
 | ArchUnit `WebOnlyBeansTest` | `/backend` | a `@RestController` or `@Controller` without `@ConditionalOnWebApplication` (operator commands start without a web server) |
 | ArchUnit `ModulePublicApiTest` | `/backend` | a public type in a module's root package that the module's `package-info.java` does not name (M1) |
@@ -159,8 +161,10 @@ because they need the server's answer immediately. So does a Document upload (`P
 out at once and tells the server when it can (pending logout, `frontend.md`).
 
 **S5 — Migrations are append-only.** A change to a Flyway migration file already merged to `main` is a
-finding; the fix is a new migration. A migration that exists only on an unmerged branch (e.g. an
-integration branch) may still be fixed in place. `scripts/check-migrations.sh` enforces this in CI.
+finding; the fix is a new migration. A migration that exists only on a ticket's
+branch may still be fixed in place; on an integration branch it is only renumbered, once `main` has a
+version as high as its own (`scripts/merge-gate.sh` checks that).
+`scripts/check-migrations.sh` enforces this in CI.
 
 **S6 — One family, no tenancy.** Code assumes exactly one `Family` row (ADR-0004). Tenant-scoping
 logic (`familyId` filters, per-family caches, multi-tenant config) is unneeded complexity.

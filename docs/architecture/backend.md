@@ -2388,7 +2388,9 @@ it creates.
   `scripts/check.sh`) fails on a changed, deleted or renamed merged migration and on a new version
   that is not higher; its self-test is `scripts/check-migrations-test.sh`. It also warns when a new
   version is new on another fetched branch too (`origin/*`): whichever merges second renumbers, and
-  a dev database that ran the other file needs `scripts/dev.sh --fresh-db`.
+  a dev database that ran the other file needs `scripts/dev.sh --fresh-db`. On an integration
+  branch, `scripts/merge-gate.sh` holds the branch's own migrations to the same rule, but lets them
+  be renumbered once `main` has a version as high as theirs (the guard's header).
 - **Defaults** are inserted by the same migration that creates their table, so they are written
   exactly once per installation and never come back after a Member edits or removes them. The
   exception is the Default Shopping lists: a List needs an Owner, so they come from the first
@@ -2755,7 +2757,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   and say every minute which worktree they wait for (`scripts/lib/check-queue.sh`;
   `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
   <integration branch>` merges into that branch within one turn, so the branch doesn't move under a
-  merge being checked (its header).
+  merge being checked; it guards the migrations before it waits (its header).
 
 ## Local development
 

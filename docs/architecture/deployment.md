@@ -93,9 +93,10 @@ merge untested.
   `scripts/check-error-codes.sh` (every server error code has a client message, I3, its text in
   `ru.errors.json`), the CI filter guard (`scripts/check-ci-filters.sh`), the shell guard, and the
   self-tests of the agent hooks: the one that refuses `pkill` and `killall`
-  (`.claude/hooks/no-pattern-kill.sh`) and the one that says when a session's branch is behind
-  `main` (`.claude/hooks/behind-main.sh`). The job always runs, since a new code can come from
-  either folder.
+  (`.claude/hooks/no-pattern-kill.sh`), the one that says when a session's branch is behind
+  `main` (`.claude/hooks/behind-main.sh`) and the one that denies a subagent's permission prompt
+  (`.claude/hooks/no-waiting-subagent.sh`), and of `implement-spec`'s stall watcher. The job always
+  runs, since a new code can come from either folder.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
   (Testcontainers, Modulith).
 - **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.

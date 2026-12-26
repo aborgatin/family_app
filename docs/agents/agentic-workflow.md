@@ -118,6 +118,7 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
   acceptance criteria and the spec's user stories in the files it touches, runs the Standards
   review, and ends with `scripts/merge-gate.sh`: one merge at a time, checked and pushed in one turn
   of the check queue;
+- waits for the draft PR's CI after each merge, and looks into a red run before the next one;
 - starts newly unblocked tickets as soon as their blockers merge;
 - takes a **gated ticket** (a production check before the rest) to `main` in its own PR with a QA
   checklist for the human, then merges `main` back into the integration branch; the ticket stays
@@ -128,6 +129,9 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
 **Usage budget** (from the M1 retro): a run takes hours and the claude.ai 5-hour usage limit
 stops every running agent at once. The skill:
 
+- runs `watch-stalls.py`, which ends when a subagent's tool call has had no result for 6 minutes, so
+  a hung agent is stopped and resumed; a subagent's permission prompt is denied at once by a hook
+  (`.claude/hooks/no-waiting-subagent.sh`);
 - runs `caffeinate` so the Mac doesn't sleep while unattended;
 - checks usage with `.claude/skills/implement-spec/usage.sh` before every agent it starts (it
   reads the Claude Code OAuth token from the macOS Keychain; macOS only, never prints the token).
