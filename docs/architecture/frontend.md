@@ -2478,7 +2478,14 @@ a Vite native-config-loader warning).
 - Install on iPhone: open `https://<DOMAIN>` in Safari → Share → «На экран „Домой“» → Add. It
   opens full-screen with the name «Семья».
 - Install on a Mac: Safari → File → Add to Dock.
-- HTTPS is required for install, the service worker and `crypto.randomUUID()`.
+- HTTPS is required for install, the service worker and `crypto.randomUUID()`. A phone on `dev.sh`'s
+  network URL (`http://192.168…`) has none of them, nor `navigator.clipboard` or push:
+  `vite.config.ts` fills in `randomUUID` there, the rest is tried on the real address.
+- A gesture that has set out sideways cancels `touchmove` (a listener with `passive: false`), or
+  Safari may start scrolling when the finger drifts down, take the touch over and send
+  `touchcancel`. On an iPhone the swipe back worked about one time in five before `SwipeBack` did
+  so, with every test and Chrome's touches green. The cause is inferred from the fix: no events were
+  recorded on the phone.
 
 ## Testing
 
