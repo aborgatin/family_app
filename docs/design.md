@@ -669,7 +669,8 @@ shown: what a picture in the row says (a List's Visibility badge).
 
 `valueTone` colours the `value`: `attention` orange (`attention`: something is near: a Course has as
 few paid Lessons left as make it due a Payment, none or, if it is set so, one, and isn't finished),
-`danger` red (`destructive`: it has happened, a debt); without it the value is grey. The words say
+`danger` red (`destructive`: it has happened, a debt), `positive` green (it is settled: an upcoming
+Lesson that is paid for, «оплачен»); without it the value is grey. The words say
 it too («долг 1»), since a colour alone isn't read out.
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { useNow } from '@/shared/clock';
+import { dayOf } from '@/shared/dates';
 import { capitalized } from '@/shared/text';
 import {
   Button,
@@ -14,7 +16,7 @@ import {
 import { AddLessonSheet } from './AddLessonSheet';
 import { BreakSheet } from './BreakSheet';
 import { courseHistory } from './courseHistory';
-import type { Lesson } from './courseLessons';
+import { upcomingLessons, type Lesson } from './courseLessons';
 import { scheduleText, type CourseBreak, type CoursePayment } from './courseRows';
 import { EditCourseSheet } from './EditCourseSheet';
 import { HistorySection } from './HistorySection';
@@ -24,6 +26,10 @@ import { breakText, countNumber } from './lessonTexts';
 import { NextLessonsSection } from './NextLessonsSection';
 import { PaymentSheet } from './PaymentSheet';
 import { newBreakId, newLessonId, newPaymentId, useCourses } from './useCourses';
+
+/** How many of the nearest Lessons the screen opens with, and how many more a tap shows. */
+const LESSONS_AT_FIRST = 3;
+const LESSONS_MORE = 5;
 
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses, or to the Child page it was opened
@@ -59,6 +65,9 @@ export function CoursePage() {
   // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
   const [paying, setPaying] = useState<{ id: string; payment?: CoursePayment }>();
   const [openLesson, setOpenLesson] = useState<Lesson>();
+  // How many of the nearest Lessons are on the screen; «Показать ещё» adds to it.
+  const [lessonsShown, setLessonsShown] = useState(LESSONS_AT_FIRST);
+  const today = dayOf(useNow());
   // «Добавить урок», while it is open: the id made for the Lesson.
   const [addingId, setAddingId] = useState<string>();
   // The sheet «Перерыв», while it is open: a new Break, under the id made for it, or the one there is.
@@ -84,6 +93,7 @@ export function CoursePage() {
 
   const { currentBreak } = course;
   const isFinished = course.finishedDay !== null;
+  const upcoming = upcomingLessons(course, today, lessonsShown);
   const schedule = [
     scheduleText(t, course.weekdays),
     ...(isFinished ? [t('lessons.finishedMark')] : []),
@@ -119,7 +129,14 @@ export function CoursePage() {
         </Button>
         {(!isFinished || course.standing.next.length > 0) && (
           <NextLessonsSection
-            lessons={course.standing.next}
+            lessons={upcoming.lessons}
+            onShowMore={
+              upcoming.more
+                ? () => {
+                    setLessonsShown(lessonsShown + LESSONS_MORE);
+                  }
+                : undefined
+            }
             onOpenLesson={setOpenLesson}
             onAdd={
               isFinished
