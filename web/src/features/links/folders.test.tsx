@@ -121,7 +121,7 @@ describe('«Новая папка»', () => {
     // Not a field: a phone's keyboard stays closed until one is tapped.
     expect(sheet).toHaveFocus();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Кино ');
-    await user.click(within(sheet).getByRole('radio', { name: 'Личная' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'Общая' }));
     await user.click(within(sheet).getByRole('button', { name: 'Иконка' }));
     await user.click(await screen.findByRole('radio', { name: 'Звезда' }));
     await user.click(
@@ -133,11 +133,29 @@ describe('«Новая папка»', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('folder')).toMatchObject([
-        { op: 'upsert', fields: { name: 'Кино', visibility: 'PRIVATE', icon: 'star' } },
+        { op: 'upsert', fields: { name: 'Кино', visibility: 'SHARED', icon: 'star' } },
       ]);
     });
     expect(syncServer.operations('folder')[0]?.fields).not.toHaveProperty('iconColor');
-    expect(folderRows('Папки')).toContain('star/indigo+private · Кино, Личная0');
+    expect(folderRows('Папки')).toContain('star/indigo+shared · Кино, Общая0');
+  });
+
+  it('makes a Private Folder unless «Общая» is chosen', async () => {
+    syncServer.seed('folder', [annasFolder]);
+    const user = userEvent.setup();
+    renderApp('/links');
+
+    await user.click(await screen.findByRole('button', { name: 'Новая папка' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Новая папка' });
+    expect(within(sheet).getByRole('radio', { name: 'Личная' })).toBeChecked();
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Кино');
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('folder')).toMatchObject([
+        { op: 'upsert', fields: { name: 'Кино', visibility: 'PRIVATE' } },
+      ]);
+    });
   });
 
   it('needs a name', async () => {
@@ -332,7 +350,7 @@ describe('Offline', () => {
 
     renderApp('/links', { offline: true });
     await waitFor(() => {
-      expect(folderRows('Закреплённые')).toEqual(['bookmark/indigo+shared · Кино дома, Общая0']);
+      expect(folderRows('Закреплённые')).toEqual(['bookmark/indigo+private · Кино дома, Личная0']);
     });
     expect(syncServer.operations('folder')).toEqual([]);
 
