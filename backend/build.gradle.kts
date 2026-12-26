@@ -178,6 +178,15 @@ tasks.withType<Test>().configureEach {
   // Test classes run in several JVMs at once, each with a PostgreSQL of its own: two on CI's four
   // cores. More than three gain little and take a laptop's memory from the other worktrees.
   maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
+  // -PtestPart: CI runs the tests in two jobs side by side. `links` has over half of their time;
+  // `rest` is whatever `links` leaves out, so no test can be in neither.
+  val links = "io.github.aborgatin.familyapp.links.*"
+  when (val part = providers.gradleProperty("testPart").orNull) {
+    null -> {}
+    "links" -> filter.includeTestsMatching(links)
+    "rest" -> filter.excludeTestsMatching(links)
+    else -> throw GradleException("testPart is `links` or `rest`, not `$part`")
+  }
   // What a test reads from disk, not from the classpath: without this a change to it alone leaves
   // the tests up to date. ModulePublicApiTest reads the Javadoc of the package-info files,
   // GlossaryNamesTest the web's list of avoid-words.

@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.TestClock;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -122,11 +124,12 @@ class LoginLimitsTest {
   @SpringBootTest(
       properties = {"LOGIN_LIMIT_PER_EMAIL=2", "LOGIN_LIMIT_PER_IP=100", "LOGIN_LIMIT_WINDOW=2s"})
   @AutoConfigureMockMvc
-  @Import(PostgresTestcontainer.class)
+  @Import({PostgresTestcontainer.class, TestClock.Config.class})
   class WithAShortWindow {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TestClock clock;
 
     @BeforeEach
     void freshInstallation() {
@@ -142,8 +145,10 @@ class LoginLimitsTest {
       phone.openApp();
       expectTooManyAttempts(phone.postJson("/api/auth/login", login(email, PASSWORD)), 2);
 
-      Thread.sleep(2_100);
+      clock.later(Duration.ofMillis(1_999));
+      expectTooManyAttempts(phone.postJson("/api/auth/login", login(email, PASSWORD)), 1);
 
+      clock.later(Duration.ofMillis(1));
       phone.postJson("/api/auth/login", login(email, PASSWORD)).andExpect(status().isOk());
     }
   }

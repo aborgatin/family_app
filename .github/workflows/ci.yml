@@ -166,10 +166,16 @@ jobs:
       - name: Time limit self-test (check.sh, with-time-limit.sh)
         run: scripts/with-time-limit-test.sh
 
-  backend:
-    name: backend
+  # Its tests in two halves side by side; `backend` below stands for both.
+  backend-part:
+    name: backend (${{ matrix.part }})
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.backend != 'false') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parts of `testPart` in backend/build.gradle.kts.
+        part: [links, rest]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -182,20 +188,39 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Spotless check
+        if: matrix.part == 'rest' # Once is enough.
         run: ./gradlew spotlessCheck
       - name: Compile with Error Prone
         run: ./gradlew compileJava compileTestJava
       - name: Tests (Testcontainers, Modulith)
-        run: ./gradlew test
+        run: ./gradlew test -PtestPart=${{ matrix.part }}
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-test-reports
+          name: backend-test-reports-${{ matrix.part }}
           path: backend/build/reports/tests
 
-  web:
-    name: web
+  # The check a pull request needs (the ruleset of `main` names it): red unless every job it needs
+  # passed, or was skipped by the path filter.
+  backend:
+    name: backend
+    needs: [backend-part]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success || "$result" == skipped ]] || exit 1
+          done
+
+  # `web` below stands for this job and the next.
+  web-checks:
+    name: web (checks)
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
     runs-on: ubuntu-latest
@@ -228,10 +253,45 @@ jobs:
         run: npm run typecheck
       - name: Vitest
         run: npm test
-      - name: Vitest with the clock a year ahead
-        run: npm run test:next-year
       - name: Production build
         run: npm run build
+
+  # The same tests again, side by side with the first time.
+  web-next-year:
+    name: web (next year)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Vitest with the clock a year ahead
+        run: npm run test:next-year
+
+  # The check a pull request needs (the ruleset of `main` names it): red unless every job it needs
+  # passed, or was skipped by the path filter.
+  web:
+    name: web
+    needs: [web-checks, web-next-year]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success || "$result" == skipped ]] || exit 1
+          done
 
   # An installed app takes a new version, in the runner's own Google Chrome.
   update-flow:
