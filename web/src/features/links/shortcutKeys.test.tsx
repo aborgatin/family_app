@@ -114,7 +114,7 @@ describe('Settings «Команда «В Семью»»', () => {
 
     // Left and opened again: the key is in the list, its text nowhere.
     await user.click(backLink());
-    await user.click(await screen.findByRole('link', { name: TITLE }));
+    await user.click(await screen.findByRole('link', { name: /^Подключения/ }));
     expect(
       await within(await keysGroup()).findByRole('button', { name: /^iPad/ }),
     ).toBeInTheDocument();
