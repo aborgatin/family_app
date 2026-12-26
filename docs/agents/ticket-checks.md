@@ -26,8 +26,8 @@ How to run things, so the worktree guard lets every call through:
   red `main` later.
   1. Time every test file you add or change, before and after (a new one from zero), run by itself:
      - web: `npx vitest run <file> --reporter=verbose`, which prints each slow test's time;
-     - backend: `./gradlew test --rerun --tests '*<Class>'`, then
-       `grep -ho '<test[^>]* time="[^"]*"' build/test-results/test/*<Class>.xml`.
+     - backend: `./gradlew test --rerun --tests '*<Class>'`, then `scripts/slowest-tests.sh`. CI
+       lists its slowest ones on the run's summary page.
   2. Find the reason when one test takes over **0.5 s (web) or 2 s (backend)**, or your files
      together grew by over **3 s (web) or 10 s (backend)**. A CPU profile or the timestamps in the
      XML's log show it; the usual ones, each with its cure:

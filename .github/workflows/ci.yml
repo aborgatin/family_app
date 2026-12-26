@@ -58,6 +58,8 @@ jobs:
               - web/src/serviceWorker/fixtures/**
               # GlossaryNamesTest reads the avoid-words from the web's lint config (N1).
               - web/eslint.config.js
+              # The job lists its slowest tests with it.
+              - scripts/slowest-tests.sh
             web:
               - *workflow
               - web/**
@@ -165,6 +167,8 @@ jobs:
         run: scripts/changed-parts-test.sh
       - name: Time limit self-test (check.sh, with-time-limit.sh)
         run: scripts/with-time-limit-test.sh
+      - name: Slowest tests list self-test
+        run: scripts/slowest-tests-test.sh
 
   # Its tests in two halves side by side; `backend` below stands for both.
   backend-part:
@@ -193,7 +197,11 @@ jobs:
       - name: Compile with Error Prone
         run: ./gradlew compileJava compileTestJava
       - name: Tests (Testcontainers, Modulith)
+        id: tests
         run: ./gradlew test -PtestPart=${{ matrix.part }}
+      - name: Slowest tests
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: ../scripts/slowest-tests.sh
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
