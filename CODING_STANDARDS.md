@@ -56,6 +56,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | eslint-plugin-testing-library (async rules) | `/web` tests | an un-awaited async query or util, `waitFor` around a `getBy`, side effects or several assertions in `waitFor` |
 | ESLint `reuse/store-versions-in-older-store` | `/web` tests | a test declaring the local store's versions instead of `upgradeStoreFrom` (`@/test/olderStore`) |
 | ESLint `reuse/list-layout-from-sortable` | `/web` tests | a test faking `getBoundingClientRect` instead of `layOutRows` (`@/test/sortable`) |
+| ESLint `reuse/sideways-scroll-has-own-swipes` | `/web/src` `.tsx` | a sideways scroller (`overflow-x-auto`, `overflow-x-scroll`, `snap-x`) in a file that spreads no `OWN_SWIPES`: a swipe right in it would also go back |
 | ESLint `@typescript-eslint/no-restricted-imports` (`data-access/components-use-hooks`) | `/web/src` `.tsx` | components importing `@/shared/sync` writers or internals, or Dexie (frontend.md "Data access") |
 
 ## Modules and boundaries

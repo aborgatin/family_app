@@ -994,7 +994,8 @@ open; while a list is in edit mode (`GroupedSection` marks itself; not one that 
 touch that starts while a row's «Удалить» is revealed: a swipe right then only closes it
 (`SwipeToDelete`); for a touch that starts on a video, in the field being edited, or in an area with
 sideways swipes of its own. Such an area spreads `OWN_SWIPES` on its element: a drag handle and a
-`PictureStrip` do.
+`PictureStrip` do. ESLint asks for it in a file with a sideways scroller
+(`reuse/sideways-scroll-has-own-swipes`).
 
 ### Initials
 
