@@ -119,6 +119,7 @@ describe('Home «Разделы»', () => {
     expect(screen.queryByRole('link', { name: 'Изменить' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Оформление' }));
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
     await user.click(await homeChoiceSwitch('Идеи'));
     await app.router.navigate('/');
@@ -157,9 +158,9 @@ describe('The Modules on the screen «Главный экран»', () => {
     expect(app.location()).toBe('/');
   });
 
-  it('opens from its row in Settings, or by its address, and goes back to Settings', async () => {
+  it('opens from its row in Settings, or by its address, and goes back to «Оформление»', async () => {
     const user = userEvent.setup();
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/appearance');
 
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
 
@@ -167,9 +168,9 @@ describe('The Modules on the screen «Главный экран»', () => {
       await screen.findByRole('heading', { level: 1, name: 'Главный экран' }),
     ).toBeInTheDocument();
     expect(app.location()).toBe(PATH);
-    expect(backLink()).toHaveAccessibleName('Настройки');
+    expect(backLink()).toHaveAccessibleName('Оформление');
     await user.click(backLink());
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings/appearance');
   });
 
   it('marks an upcoming Module «Скоро» and the trial ones «Пробуем», and only those', async () => {

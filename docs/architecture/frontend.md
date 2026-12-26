@@ -181,7 +181,8 @@ frame around every screen.
 | `/settings/profile`      | `ProfilePage`       | logged in                      |
 | `/settings/password`     | `PasswordPage`      | logged in                      |
 | `/settings/notifications` | `NotificationsPage` | logged in                     |
-| `/settings/assistants`   | `AssistantsPage`    | logged in                      |
+| `/settings/appearance`   | `AppearancePage`    | logged in                      |
+| `/settings/assistants`   | `ConnectionsPage` («Подключения») | logged in        |
 | `/settings/assistants/actions` | `AssistantActionsPage` (the Assistant actions log) | logged in |
 | `/settings/family`       | `FamilyPage` («Взрослые и дети») | logged in         |
 | `/settings/family/fields` | `ChildFieldsPage` («Поля профиля») | logged in        |
@@ -971,37 +972,37 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 ## Settings
 
 `/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
-phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its
-own, and a value on the right only ever shows a state, never a count. Top to bottom: the profile
-card (a `ListRow` with a large `Initials`, the Member's name and «Имя, пароль, выход», to
-«Профиль»); an untitled group of «Уведомления» (value «Вкл.» / «Выкл.», the session's
-`member.notificationsEnabled`, so offline too), «Ассистенты» (value the connected Assistants' names,
-«Claude, ChatGPT», from `useConnectedAssistantNames()` of `features/assistants`, which loads `GET
-/api/assistants`; no value while loading, offline, failed or with none), «Команда «В Семью»» (#266:
-only while «Ссылки» is on, `useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while
-the Member has a Shortcut key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what
-Home shows and in what order, below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим»
-(`NewYearRow`, a `SwitchRow`, see "New Year" below) and «Видео на устройстве» (#297: only with
-videos saved on this device, value their size together, `useDeviceVideosSize()` of
-`features/links`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with
-the one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening
-`/whats-new`, see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal,
-link indigo, home green, sunMoon indigo, tree green, video indigo, shared blue, pill pink, gift
-orange.
+phone screen; each row opens a screen of its own, and a value on the right only ever shows a
+state, never a count. Top to bottom: the profile card (a `ListRow` with a large `Initials`, the
+Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of «Уведомления» (value
+«Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Оформление» and
+«Подключения» (value the connected Assistants' names, «Claude, ChatGPT», from
+`useConnectedAssistantNames()` of `features/assistants`, which loads `GET /api/assistants`; no value
+while loading, offline, failed or with none); «Общее для семьи» with «Взрослые и дети» and
+«Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection` from
+`features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
+`IconSquare`: bell red, sunMoon indigo, link teal, shared blue, pill pink, gift orange.
+
+«Оформление» (`AppearancePage`) is one group: «Главный экран» (what Home shows and in what order,
+below; home green), «Тема» (`ThemeRow`, a `SelectRow`; sunMoon indigo) and «Новогодний режим»
+(`NewYearRow`, a `SwitchRow`, see "New Year" below; tree green). «Подключения» (`ConnectionsPage`)
+is the Assistants' sections and then «Команда «В Семью»» (#266: only while «Ссылки» is on,
+`useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while the Member has a Shortcut
+key).
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
 | «Профиль» | `/settings/profile` | `ProfilePage` (`settings`): `ProfileSettings` (`members`), `LogoutSection` (`auth`) | «Настройки» |
 | «Изменить пароль» | `/settings/password` | `PasswordPage` (`members`) | «Профиль» |
 | «Уведомления» | `/settings/notifications` | `NotificationsPage` (`settings`): `NotificationsSection` (`notifications`), `NewIdeasSection` (`ideas`) | «Настройки» |
-| «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
-| «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
-| «Команда «В Семью»» | `/settings/shortcut` | `ShortcutKeysPage` (`links`) | «Настройки» |
-| «Видео на устройстве» | `/settings/videos` | `DeviceVideosPage` (`links`) | «Настройки» |
+| «Оформление» | `/settings/appearance` | `AppearancePage` (`settings`) | «Настройки» |
+| «Подключения» | `/settings/assistants` | `ConnectionsPage` (`settings`): `AssistantsSections` (`assistants`), `ShortcutKeysSections` (`links`) | «Настройки» |
+| «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Подключения» |
+| «Видео на устройстве» | `/links/videos` | `DeviceVideosPage` (`links`), from the last row of «Ссылки» | «Ссылки» |
 | «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
-| «Главный экран» | `/settings/modules` | `HomeChoicesPage` (`home`) | Home from its «Изменить», else «Настройки» |
+| «Главный экран» | `/settings/modules` | `HomeChoicesPage` (`home`) | Home from its «Изменить», else «Оформление» |
 | «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
 
 `app/routes.tsx` passes the paths a feature can't import (`homePath`, `homeChoicesPath`,
@@ -1073,15 +1074,15 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   ignored; the server deletes a session's subscriptions when it ends. The device keeps its own
   subscription; the next login re-sends it (and the server moves it to that Member).
 
-«Ассистенты» (`AssistantsPage`, `ASSISTANTS_SETTINGS_PATH`, `features/assistants`, spec #167,
-#172; a screen since #222) is online only (S4 exception): it loads `GET /api/assistants`
-(`fetchAssistants`) when it opens, a group with `LoadingRow` meanwhile, and without the server a
-group with only the failure footer and «Повторить». Loaded: first an untitled group of the connected
-Assistants, one `ListRow` each (`ASSISTANT_TEXTS` names it; every client of it is one row), its
-value the last call: «Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from
-`@/shared/dates`, the day by `dayText` as a Due date's). A connected Assistant that has not called
-yet shows no value, by design. When the Member's Assistant actions log has a row (`hasActions` of
-`GET /api/assistants`), the group's last row is «Действия ассистентов ›», opening
+The Assistants' part of «Подключения» (`AssistantsSections`, `ASSISTANTS_SETTINGS_PATH`,
+`features/assistants`, spec #167, #172; a screen since #222) is online only (S4 exception): it loads
+`GET /api/assistants` (`fetchAssistants`) when it opens, a group with `LoadingRow` meanwhile, and
+without the server a group with only the failure footer and «Повторить». Loaded: first an untitled
+group of the connected Assistants, one `ListRow` each (`ASSISTANT_TEXTS` names it; every client of
+it is one row), its value the last call: «Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05»
+(`dayAndTime` from `@/shared/dates`, the day by `dayText` as a Due date's). A connected Assistant
+that has not called yet shows no value, by design. When the Member's Assistant actions log has a row
+(`hasActions` of `GET /api/assistants`), the group's last row is «Действия ассистентов ›», opening
 `/settings/assistants/actions` (#174). With no Assistant and no log the group is not shown. Then
 «Подключить ещё» («Подключить» with none connected): the row «Адрес» with the address
 (`<issuer>/mcp`, from the server) as its subtitle and a «Скопировать» `Button` (`useCopy()`; the
@@ -1105,7 +1106,7 @@ without the server, the failure footer with «Повторить». Both the sec
 are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
 `assistants.actions.at`).
 
-«Команда «В Семью»» (`ShortcutKeysPage`, `SHORTCUT_SETTINGS_PATH`, `features/links`, #266), online
+«Команда «В Семью»» in «Подключения» (`ShortcutKeysSections`, `features/links`, #266), online
 only like «Ассистенты»: «Ключи», the Member's Shortcut keys from `GET /api/shortcut-keys`, one per
 phone, each with «Создан 12 дек. · использован вчера в 12:05» or «· ещё не использован»; a tap (a
 swipe, a right-click) asks «Отозвать ключ „iPhone“?», and the last row is «Новый ключ». Its sheet
@@ -1862,7 +1863,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   Assistant connection, «Или голосом в Claude: «Добавь идею в семейное приложение: …» — она
   появится здесь же.» (the first connection's Assistant: `assistants.useConnectedAssistant()`, on
   `GET /api/assistants`, online only); to one without, a footer `SectionLink` «Подключить
-  ассистента» to `ASSISTANTS_SETTINGS_PATH` (`/settings/assistants`, Settings «Ассистенты»);
+  ассистента» to `ASSISTANTS_SETTINGS_PATH` (`/settings/assistants`, Settings «Подключения»);
   offline (unknown), neither. Going anywhere, Settings itself too, closes
   the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title, `Page`'s

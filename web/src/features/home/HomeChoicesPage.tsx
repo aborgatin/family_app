@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import { SETTINGS_PATH } from '@/features/settings';
+import { SETTINGS_APPEARANCE_PATH } from '@/features/settings';
 import {
   GroupedSection,
   IconSquare,
@@ -29,13 +29,13 @@ import { useHomeLayout } from './useHomeLayout';
  * handle, its place there; an upcoming Module is marked «Скоро», a trial one «Пробуем». The footers
  * say why «Разделы» isn't on Home: every Module is hidden, or the block is; and why a switch is
  * disabled: it is the last way to the Lists (`useHomeLayout`). Opened from «Изменить»
- * on Home, back goes there; otherwise to Settings.
+ * on Home, back goes there; otherwise to «Оформление».
  */
 export function HomeChoicesPage() {
   const { t } = useTranslation();
   const back = openedFromBack(useLocation().state) ?? {
-    to: SETTINGS_PATH,
-    title: t('settings.title'),
+    to: SETTINGS_APPEARANCE_PATH,
+    title: t('settings.appearance.title'),
   };
   const { blocks, modules } = useHomeLayout();
   const modulesBlock = blocks.items?.find((block) => block.id === 'modules');

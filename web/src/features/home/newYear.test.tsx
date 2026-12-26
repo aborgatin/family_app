@@ -90,11 +90,13 @@ describe('Home at New Year', () => {
     await openHome(new Date(2026, 11, 23, 12, 0));
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Оформление' }));
     const on = await screen.findByRole('switch', { name: 'Новогодний режим' });
     expect(on).toBeChecked();
     await user.click(on);
     expect(on).not.toBeChecked();
-    await user.click(screen.getByRole('link', { name: 'Семья' }));
+    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Семья' }));
 
     const child = await screen.findByRole('link', { name: /Маша/ });
     expect((await moduleTiles()).map(snowCapsOn)).toEqual([0, 0, 0, 0, 0, 0]);
@@ -103,10 +105,12 @@ describe('Home at New Year', () => {
     expect(screen.queryByText(/Нов(ого|ым) год/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Оформление' }));
     const off = await screen.findByRole('switch', { name: 'Новогодний режим' });
     expect(off).not.toBeChecked();
     await user.click(off);
-    await user.click(screen.getByRole('link', { name: 'Семья' }));
+    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Семья' }));
 
     expect(await screen.findByText('До Нового года 9 дней')).toBeInTheDocument();
     expect(snow()).toBeInTheDocument();
@@ -115,7 +119,7 @@ describe('Home at New Year', () => {
   /** Flips «Новогодний режим» in Settings on this day, then closes the app. */
   async function flipOn(now: Date) {
     vi.setSystemTime(now);
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/appearance');
     await userEvent.setup().click(await screen.findByRole('switch', { name: 'Новогодний режим' }));
     app.unmount();
   }
@@ -152,7 +156,7 @@ describe('Home at New Year', () => {
 
   it('turns its switch off by itself on 15 January', async () => {
     vi.setSystemTime(new Date(2027, 0, 14, 23, 0));
-    renderApp('/settings');
+    renderApp('/settings/appearance');
     const mode = await screen.findByRole('switch', { name: 'Новогодний режим' });
     expect(mode).toBeChecked();
 

@@ -137,7 +137,10 @@ const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "З
 const BLOCKS = ["Разделы", "Сегодня"];
 /** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
 const switchIn = (list, checked) => (name) => async (page) => {
-  await page.getByRole("list", { name: list }).getByText(name, { exact: true }).click();
+  await page
+    .getByRole("list", { name: list })
+    .getByText(name, { exact: true })
+    .click();
   await page.getByRole("switch", { name, checked }).waitFor();
 };
 const hideModule = switchIn("Разделы", false);
@@ -195,7 +198,10 @@ const turnOffSheet = [
   { waitFor: 'role=dialog[name="Выключить цели и сферы?"]' },
 ];
 /** Steps on the hub: the sheet's «Выключить» (#224). */
-const turnOff = [...turnOffSheet, { click: 'role=dialog >> role=button[name="Выключить"]' }];
+const turnOff = [
+  ...turnOffSheet,
+  { click: 'role=dialog >> role=button[name="Выключить"]' },
+];
 /**
  * Opens the Monthly review of the month `back` months before the current one by its address
  * (quicker than through the archive «Итоги»).
@@ -226,7 +232,17 @@ const toHub = [
  * a From habit its `habit` and `checkIns` (#161), else «По задачам» with `byTasks` (#158), else
  * «Без прогресса» (#157).
  */
-const newGoal = ({ name, area, year, start, target, unit, habit, checkIns, byTasks = false }) => [
+const newGoal = ({
+  name,
+  area,
+  year,
+  start,
+  target,
+  unit,
+  habit,
+  checkIns,
+  byTasks = false,
+}) => [
   { click: 'role=button[name="+ Новая цель"]' },
   { waitFor: "role=dialog" },
   { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
@@ -236,22 +252,31 @@ const newGoal = ({ name, area, year, start, target, unit, habit, checkIns, byTas
   ...(year === undefined ? [] : [{ click: `role=dialog >> text="${year}"` }]),
   ...(habit !== undefined
     ? [
-        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
-        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: habit },
-        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: checkIns },
-      ]
-    : start === undefined
-    ? [
         {
           select: 'role=dialog >> role=combobox[name="Как считать"]',
-          value: byTasks ? "По задачам" : "Без прогресса",
+          value: "По привычке",
+        },
+        {
+          select: 'role=dialog >> role=combobox[name="Привычка"]',
+          value: habit,
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Сколько отметок"]',
+          value: checkIns,
         },
       ]
-    : [
-        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
-        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
-        { fill: 'role=dialog >> role=textbox[name="Единица"]', value: unit },
-      ]),
+    : start === undefined
+      ? [
+          {
+            select: 'role=dialog >> role=combobox[name="Как считать"]',
+            value: byTasks ? "По задачам" : "Без прогресса",
+          },
+        ]
+      : [
+          { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
+          { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
+          { fill: 'role=dialog >> role=textbox[name="Единица"]', value: unit },
+        ]),
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: `role=link[name=/${name}/]` },
 ];
@@ -282,7 +307,10 @@ const newHabit = ({ name, area, period, times }) => [
     ? []
     : [
         { click: `role=dialog >> text="${period}"` },
-        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: times },
+        {
+          select: 'role=dialog >> role=combobox[name="Сколько раз"]',
+          value: times,
+        },
       ]),
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: `role=region[name="${name}"]` },
@@ -290,15 +318,27 @@ const newHabit = ({ name, area, period, times }) => [
 /** Steps on «Привычки» that check `name` in on the days `days` (0 Monday … 6 Sunday) of the week. */
 const checkInOn = (name, days) =>
   days.flatMap((day) => [
-    { click: `role=group[name="Неделя «${name}»"] >> role=checkbox >> nth=${day}` },
+    {
+      click: `role=group[name="Неделя «${name}»"] >> role=checkbox >> nth=${day}`,
+    },
     { wait: 200 },
   ]);
 /** Steps from Home to «Привычки» with three Habits, two checked in this week (#160). */
 const goalsWithHabits = [
   ...goalsHabits,
-  ...newHabit({ name: "Бег", area: "Здоровье и спорт", period: "В неделю", times: "3 раза в неделю" }),
+  ...newHabit({
+    name: "Бег",
+    area: "Здоровье и спорт",
+    period: "В неделю",
+    times: "3 раза в неделю",
+  }),
   ...newHabit({ name: "Вода" }),
-  ...newHabit({ name: "Читать", area: "Развитие", period: "В месяц", times: "8 раз в месяц" }),
+  ...newHabit({
+    name: "Читать",
+    area: "Развитие",
+    period: "В месяц",
+    times: "8 раз в месяц",
+  }),
   ...checkInOn("Бег", [0, 2]),
   ...checkInOn("Вода", [0, 1, 2, 3]),
 ];
@@ -315,12 +355,16 @@ const LAST_YEAR = lastYear();
  * next year takes new Goals only from November, so a screen with another year than this one uses
  * last year's: the switcher offers it, and its Goals carry over to this year, on any day.
  */
-const toLastYear = (...names) => async (page, { sql }) => {
-  const quoted = names.map((name) => `'${sqlEscaped(name)}'`).join(", ");
-  await sql(`UPDATE goal SET year = ${lastYear()} WHERE name IN (${quoted});`);
-  await page.reload();
-  await page.waitForSelector('role=combobox[name="Год"]');
-};
+const toLastYear =
+  (...names) =>
+  async (page, { sql }) => {
+    const quoted = names.map((name) => `'${sqlEscaped(name)}'`).join(", ");
+    await sql(
+      `UPDATE goal SET year = ${lastYear()} WHERE name IN (${quoted});`,
+    );
+    await page.reload();
+    await page.waitForSelector('role=combobox[name="Год"]');
+  };
 /** Steps on «Привычки», with `goalsWithHabits`, back to the hub. */
 const habitsToHub = [
   { click: 'role=banner >> role=link[name="Цели и сферы"]' },
@@ -338,7 +382,12 @@ const hubToHabits = [
 const goalsWithHabitGoals = [
   ...goalsWithHabits,
   ...habitsToHub,
-  ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+  ...newGoal({
+    name: "Полумарафон",
+    area: "Здоровье и спорт",
+    habit: "Бег",
+    checkIns: "100",
+  }),
   ...newGoal({ name: `Бег ${LAST_YEAR}`, habit: "Бег", checkIns: "150" }),
   toLastYear(`Бег ${LAST_YEAR}`),
   ...hubToHabits,
@@ -358,7 +407,13 @@ const goalsHubWithGoals = [
     target: "21,1",
     unit: "км",
   }),
-  ...newGoal({ name: "Вес", area: "Здоровье и спорт", start: "90", target: "80", unit: "кг" }),
+  ...newGoal({
+    name: "Вес",
+    area: "Здоровье и спорт",
+    start: "90",
+    target: "80",
+    unit: "кг",
+  }),
   ...newGoal({ name: "Читать книги" }),
   { click: "role=link[name=/Вес/]" },
   { waitFor: 'role=heading[level=1][name="Вес"]' },
@@ -369,7 +424,10 @@ const goalsHubWithGoals = [
 /** Steps on a Goal's page that add these steps in «Задачи» with «+ Добавить» (#158). */
 const addSteps = (texts) => [
   ...texts.flatMap((text) => [
-    { fill: 'role=region[name="Задачи"] >> role=textbox[name="+ Добавить"]', value: text },
+    {
+      fill: 'role=region[name="Задачи"] >> role=textbox[name="+ Добавить"]',
+      value: text,
+    },
     { press: "Enter" },
     { waitFor: `role=checkbox[name="Выполнено «${text}»"]` },
   ]),
@@ -403,7 +461,12 @@ const dueStep = (text, days) => [
   { waitFor: 'role=region[name="Задачи"]' },
 ];
 /** Todo items `sixDue` adds. */
-const RENOVATION = ["Купить краску", "Вызвать электрика", "Заказать плитку", "Купить билеты"];
+const RENOVATION = [
+  "Купить краску",
+  "Вызвать электрика",
+  "Заказать плитку",
+  "Купить билеты",
+];
 /**
  * Steps from «Списки» to Home with six todo items due (#209): the seed's two overdue ones and four
  * due today, added to the Private «Ремонт».
@@ -520,7 +583,15 @@ const shortcutKeys = async (page, { sql }) => {
   await page.reload();
 };
 /** The Member's Shortcut keys on /settings/shortcut. */
-const SHORTCUT_KEYS = section("Ключи");
+const SHORTCUT_KEYS = section("Команда «В Семью»");
+
+/** Turns «Ссылки» on, so «Подключения» has the Shortcut keys, and comes back to it. */
+const withLinksOn = [
+  (page) => page.goto(new URL("/settings/modules", page.url()).href),
+  { click: `role=list[name="Разделы"] >> text="Ссылки"` },
+  { waitFor: 'role=switch[name="Ссылки"][checked=true]' },
+  (page) => page.goto(new URL("/settings/assistants", page.url()).href),
+];
 /**
  * Gives Links of `fillLinks` what the server reads of their pages (#263), by SQL, their pictures drawn
  * here: the YouTube one keeps its own title, the Telegram one has no picture and the Instagram one
@@ -553,7 +624,10 @@ const linkPreviews = async (page, { sql }) => {
   await page.route("**/api/links/pictures/*", (route) =>
     route.request().url().endsWith("4")
       ? route.fulfill({ status: 404 })
-      : route.fulfill({ contentType: "image/jpeg", body: Buffer.from(picture, "base64") }),
+      : route.fulfill({
+          contentType: "image/jpeg",
+          body: Buffer.from(picture, "base64"),
+        }),
   );
   await sql(`
     UPDATE link SET page_title = p.title, picture_id = p.picture::uuid
@@ -600,12 +674,16 @@ const textsGrowFromOneLine = async (page) => {
     const empty = await measure();
     const wanted = empty.touch ? 44 : empty.line;
     if (Math.abs(empty.height - wanted) > 1) {
-      throw new Error(`empty «${name}» isn't one line high: ${JSON.stringify(empty)}`);
+      throw new Error(
+        `empty «${name}» isn't one line high: ${JSON.stringify(empty)}`,
+      );
     }
     await field.fill("Раз\nДва\nТри\nЧетыре");
     const filled = await measure();
     if (filled.height < 4 * filled.line) {
-      throw new Error(`«${name}» doesn't grow with its text: ${JSON.stringify(filled)}`);
+      throw new Error(
+        `«${name}» doesn't grow with its text: ${JSON.stringify(filled)}`,
+      );
     }
     await field.press("Escape");
     await field.blur();
@@ -628,7 +706,11 @@ const cinemaFolder = [
 const VIDEO = fs.readFileSync(
   new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
 );
-const VIDEO_FILE = { name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO };
+const VIDEO_FILE = {
+  name: "IMG_0412.MOV",
+  mimeType: "video/quicktime",
+  buffer: VIDEO,
+};
 /**
  * Steps on the screen of this Link that give it a video, as a downloader would: a real one, uploaded
  * as a Link of its own and then moved here in the database, as no downloader runs.
@@ -638,15 +720,19 @@ const addVideoTo = (link) => [
     const uploaded = "11c00000-0000-4000-8000-0000000000ff";
     const cookies = await page.context().cookies();
     const xsrf = cookies.find(({ name }) => name === "XSRF-TOKEN")?.value ?? "";
-    const answer = await page.request.post(new URL("/api/links/videos", page.url()).href, {
-      headers: { "X-XSRF-TOKEN": decodeURIComponent(xsrf) },
-      multipart: {
-        linkId: uploaded,
-        folderId: "f01de000-0000-4000-8000-000000000001",
-        file: VIDEO_FILE,
+    const answer = await page.request.post(
+      new URL("/api/links/videos", page.url()).href,
+      {
+        headers: { "X-XSRF-TOKEN": decodeURIComponent(xsrf) },
+        multipart: {
+          linkId: uploaded,
+          folderId: "f01de000-0000-4000-8000-000000000001",
+          file: VIDEO_FILE,
+        },
       },
-    });
-    if (!answer.ok()) throw new Error(`the video wasn't taken: ${answer.status()}`);
+    );
+    if (!answer.ok())
+      throw new Error(`the video wasn't taken: ${answer.status()}`);
     await sql(`
       BEGIN;
       CREATE TEMP TABLE kept AS
@@ -660,7 +746,7 @@ const addVideoTo = (link) => [
       COMMIT;`);
     await page.reload();
   },
-  { waitFor: "role=button[name=\"Удалить видео\"]" },
+  { waitFor: 'role=button[name="Удалить видео"]' },
 ];
 /** `addVideoTo` «Дюна». */
 const addVideo = addVideoTo("11c00000-0000-4000-8000-000000000001");
@@ -714,13 +800,17 @@ const videoReads = (status) => (page) =>
 const playAndSeek = async (page) => {
   const parts = [];
   page.on("response", (response) => {
-    if (/\/api\/links\/videos\/./.test(response.url())) parts.push(response.status());
+    if (/\/api\/links\/videos\/./.test(response.url()))
+      parts.push(response.status());
   });
   await page.reload();
   const player = page.locator("video");
   await player.waitFor();
   const played = await player.evaluate(async (v) => {
-    const event = (name) => new Promise((resolve) => v.addEventListener(name, resolve, { once: true }));
+    const event = (name) =>
+      new Promise((resolve) =>
+        v.addEventListener(name, resolve, { once: true }),
+      );
     v.muted = true;
     await v.play();
     await event("timeupdate");
@@ -730,8 +820,14 @@ const playAndSeek = async (page) => {
     await seeked;
     return { duration: v.duration, at: v.currentTime, width: v.videoWidth };
   });
-  if (Math.round(played.duration) !== 10 || played.at !== 9 || played.width !== 320) {
-    throw new Error(`the video doesn't play and seek: ${JSON.stringify(played)}`);
+  if (
+    Math.round(played.duration) !== 10 ||
+    played.at !== 9 ||
+    played.width !== 320
+  ) {
+    throw new Error(
+      `the video doesn't play and seek: ${JSON.stringify(played)}`,
+    );
   }
   if (parts.length === 0 || parts.some((status) => status !== 206)) {
     throw new Error(`the video wasn't read by ranges: ${parts}`);
@@ -739,18 +835,36 @@ const playAndSeek = async (page) => {
 };
 const posts = (...texts) => texts.map((text) => ({ kind: "POST", text }));
 const HIKE = posts(
-  "Собрались в поход с ночёвкой, а рюкзак уже весит как шкаф?\n\nСобрала список, по которому хожу "
-    + "пятый год: что беру всегда, что только в холод, а что каждый раз лежит на дне и ни разу не "
-    + "пригодилось. Дальше по порядку, от палатки до ложки. Сохраните, чтобы не искать перед выездом, "
-    + "и вычеркните то, что вам не нужно: у каждого свой темп и своя спина.",
-  ...["Палатка: проверьте дуги дома", "Спальник по нижней температуре", "Коврик, он важнее спальника",
-    "Фонарь на лоб и запасные батарейки", "Дождевик, даже если обещали солнце", "Две пары носков",
-    "Аптечка: пластыри, бинт, от аллергии", "Вода: два литра на человека", "Горелка и один баллон",
-    "Котелок с крышкой", "Ложка, она одна", "Крупа, расфасованная по порциям",
-    "Орехи и сухофрукты в карман", "Соль в маленькой коробочке", "Спички в двух местах", "Карта на бумаге",
-    "Заряженный телефон в режиме полёта", "Пакеты для мусора", "Верёвка, пять метров",
-    "Тёплая кофта на вечер", "Шапка, летом тоже", "Мыло и полотенце", "Свисток каждому ребёнку",
-    "И скажите дома, куда идёте\nhttps://hike.example.com/list"].map((text, i) => `${i + 1}/ ${text}`),
+  "Собрались в поход с ночёвкой, а рюкзак уже весит как шкаф?\n\nСобрала список, по которому хожу " +
+    "пятый год: что беру всегда, что только в холод, а что каждый раз лежит на дне и ни разу не " +
+    "пригодилось. Дальше по порядку, от палатки до ложки. Сохраните, чтобы не искать перед выездом, " +
+    "и вычеркните то, что вам не нужно: у каждого свой темп и своя спина.",
+  ...[
+    "Палатка: проверьте дуги дома",
+    "Спальник по нижней температуре",
+    "Коврик, он важнее спальника",
+    "Фонарь на лоб и запасные батарейки",
+    "Дождевик, даже если обещали солнце",
+    "Две пары носков",
+    "Аптечка: пластыри, бинт, от аллергии",
+    "Вода: два литра на человека",
+    "Горелка и один баллон",
+    "Котелок с крышкой",
+    "Ложка, она одна",
+    "Крупа, расфасованная по порциям",
+    "Орехи и сухофрукты в карман",
+    "Соль в маленькой коробочке",
+    "Спички в двух местах",
+    "Карта на бумаге",
+    "Заряженный телефон в режиме полёта",
+    "Пакеты для мусора",
+    "Верёвка, пять метров",
+    "Тёплая кофта на вечер",
+    "Шапка, летом тоже",
+    "Мыло и полотенце",
+    "Свисток каждому ребёнку",
+    "И скажите дома, куда идёте\nhttps://hike.example.com/list",
+  ].map((text, i) => `${i + 1}/ ${text}`),
 );
 const TULIPS = posts(
   "Луковицы сажаю, когда ночью стабильно меньше десяти градусов.\nГлубина: три высоты луковицы.",
@@ -768,7 +882,9 @@ const BREAD = posts(
 const downloads = async (page, { sql }) => {
   await page.route("**/api/links/videos", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { maxBytes: 500 * 1024 * 1024, downloads: true } })
+      ? route.fulfill({
+          json: { maxBytes: 500 * 1024 * 1024, downloads: true },
+        })
       : route.continue(),
   );
   await sql(`
@@ -855,7 +971,10 @@ const keptPageLink = (name, row, shown, ...then) => ({
   ],
 });
 /** Steps on the screen of a Link with a Kept page: «⋯» open; the question before it is deleted. */
-const keptPageMenu = [LIST_MENU, { waitFor: 'role=menuitem[name="Скачать заново"]' }];
+const keptPageMenu = [
+  LIST_MENU,
+  { waitFor: 'role=menuitem[name="Скачать заново"]' },
+];
 const askToDeleteKeptPage = [
   LIST_MENU,
   { click: 'role=menuitem[name="Удалить сохранённое"]' },
@@ -877,7 +996,11 @@ const gotAgainInVain = async (page, { sql }) => {
  */
 const postPictures = async (page, { sql }) => {
   const drawn = await page.evaluate(() =>
-    [[1080, 1350, "#e7dcf7"], [1600, 1000, "#cfe6dc"], [900, 1600, "#fbe6b8"]].map(([w, h, colour], n) => {
+    [
+      [1080, 1350, "#e7dcf7"],
+      [1600, 1000, "#cfe6dc"],
+      [900, 1600, "#fbe6b8"],
+    ].map(([w, h, colour], n) => {
       const canvas = document.createElement("canvas");
       [canvas.width, canvas.height] = [w, h];
       const g = canvas.getContext("2d");
@@ -894,7 +1017,10 @@ const postPictures = async (page, { sql }) => {
   );
   await page.route("**/api/links/kept-pages/pictures/*", (route) => {
     const shape = Number(route.request().url().at(-1));
-    return route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn[shape], "base64") });
+    return route.fulfill({
+      contentType: "image/jpeg",
+      body: Buffer.from(drawn[shape], "base64"),
+    });
   });
   let pictures = 0;
   // Each its own id, as the server gives them; the last digit is its shape.
@@ -905,35 +1031,129 @@ const postPictures = async (page, { sql }) => {
     height: [1350, 1000, 1600][shape],
   });
   const kept = [
-    ["21", "www.instagram.com/p/21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
-      kind: "POST",
-      text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
-      media: Array.from({ length: 16 }, (_, i) => (i === 1 ? shown(0, "VIDEO") : shown(0))),
-    }]],
-    ["22", "www.instagram.com/p/22", "les.ryadom", "Лес за городом", 1, 1, [
-      { kind: "POST", text: "Первый снег, и никого вокруг.", media: [shown(1)] },
-    ]],
-    ["23", "www.instagram.com/p/23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
-    ["24", "www.threads.com/@olga.hike/post/24", "olga.hike", "Зимний поход", 3, 3, [
-      { kind: "POST", text: "Зимой в поход тоже можно. Рассказываю, как мы готовились." },
-      { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
-      { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
-    ]],
-    ["25", "t.me/biblioteka_na_lesnoy/25", "Библиотека на Лесной", "Библиотека на Лесной", 1, 3, [{
-      kind: "POST",
-      text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
-      media: [shown(1), shown(0), shown(2)],
-    }]],
-    ["26", "www.threads.com/@lyzhi.detyam/post/26", "lyzhi.detyam", "Первые лыжи", 3, 0, [
-      { kind: "POST", text: "Как поставить ребёнка на лыжи. Рассказываю, что помогло нам." },
-      { kind: "POST", text: "1/ Сначала без палок.", media: [{ ...shown(1, "VIDEO"), linkVideo: true }] },
-      { kind: "POST", text: "2/ Потом с маленькой горки.", media: [shown(1, "VIDEO")] },
-    ]],
-    ["27", "www.threads.com/@sneg.vo.dvore/post/27", "sneg.vo.dvore", "Снежная крепость", 1, 2, [{
-      kind: "POST",
-      text: "Крепость за час, втроём.",
-      media: [shown(1), { ...shown(1, "VIDEO"), linkVideo: true }, shown(1)],
-    }]],
+    [
+      "21",
+      "www.instagram.com/p/21",
+      "anna.kino",
+      "Зимние мультфильмы для всей семьи",
+      1,
+      15,
+      [
+        {
+          kind: "POST",
+          text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
+          media: Array.from({ length: 16 }, (_, i) =>
+            i === 1 ? shown(0, "VIDEO") : shown(0),
+          ),
+        },
+      ],
+    ],
+    [
+      "22",
+      "www.instagram.com/p/22",
+      "les.ryadom",
+      "Лес за городом",
+      1,
+      1,
+      [
+        {
+          kind: "POST",
+          text: "Первый снег, и никого вокруг.",
+          media: [shown(1)],
+        },
+      ],
+    ],
+    [
+      "23",
+      "www.instagram.com/p/23",
+      "katok.zimoy",
+      "Каток во дворе",
+      1,
+      2,
+      [{ kind: "POST", text: "", media: [shown(1), shown(2)] }],
+    ],
+    [
+      "24",
+      "www.threads.com/@olga.hike/post/24",
+      "olga.hike",
+      "Зимний поход",
+      3,
+      3,
+      [
+        {
+          kind: "POST",
+          text: "Зимой в поход тоже можно. Рассказываю, как мы готовились.",
+        },
+        {
+          kind: "POST",
+          text: "1/ Место: лес рядом с домом.",
+          media: [shown(1)],
+        },
+        {
+          kind: "POST",
+          text: "2/ Что взять, на двух карточках.",
+          media: [shown(0), shown(0)],
+        },
+      ],
+    ],
+    [
+      "25",
+      "t.me/biblioteka_na_lesnoy/25",
+      "Библиотека на Лесной",
+      "Библиотека на Лесной",
+      1,
+      3,
+      [
+        {
+          kind: "POST",
+          text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
+          media: [shown(1), shown(0), shown(2)],
+        },
+      ],
+    ],
+    [
+      "26",
+      "www.threads.com/@lyzhi.detyam/post/26",
+      "lyzhi.detyam",
+      "Первые лыжи",
+      3,
+      0,
+      [
+        {
+          kind: "POST",
+          text: "Как поставить ребёнка на лыжи. Рассказываю, что помогло нам.",
+        },
+        {
+          kind: "POST",
+          text: "1/ Сначала без палок.",
+          media: [{ ...shown(1, "VIDEO"), linkVideo: true }],
+        },
+        {
+          kind: "POST",
+          text: "2/ Потом с маленькой горки.",
+          media: [shown(1, "VIDEO")],
+        },
+      ],
+    ],
+    [
+      "27",
+      "www.threads.com/@sneg.vo.dvore/post/27",
+      "sneg.vo.dvore",
+      "Снежная крепость",
+      1,
+      2,
+      [
+        {
+          kind: "POST",
+          text: "Крепость за час, втроём.",
+          media: [
+            shown(1),
+            { ...shown(1, "VIDEO"), linkVideo: true },
+            shown(1),
+          ],
+        },
+      ],
+    ],
   ];
   for (const [n, address, author, title, count, keptPictures, parts] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
@@ -971,11 +1191,17 @@ const keptArticles = async (page, { sql }) => {
     return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
   });
   await page.route("**/api/links/kept-pages/pictures/*", (route) =>
-    route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn, "base64") }),
+    route.fulfill({
+      contentType: "image/jpeg",
+      body: Buffer.from(drawn, "base64"),
+    }),
   );
   await page.route("**/api/links/kept-pages", async (route) => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { articles: true } });
-    await sql("UPDATE link SET page_state = 'NOTHING' WHERE address = 'https://dvor.example/gorka';");
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { articles: true } });
+    await sql(
+      "UPDATE link SET page_state = 'NOTHING' WHERE address = 'https://dvor.example/gorka';",
+    );
     return route.fulfill({ status: 204 });
   });
   const picture = {
@@ -988,22 +1214,31 @@ const keptArticles = async (page, { sql }) => {
     { kind: "HEADING", text: "Как выбрать детский велосипед" },
     {
       kind: "PARAGRAPH",
-      text: "Чаще всего велосипед берут на вырост, и ребёнок полгода боится на него сесть. "
-        + "Разбираемся, что важнее возраста и на чём можно сэкономить.",
+      text:
+        "Чаще всего велосипед берут на вырост, и ребёнок полгода боится на него сесть. " +
+        "Разбираемся, что важнее возраста и на чём можно сэкономить.",
     },
-    { kind: "PICTURE", text: "Колёса на 14 дюймов: ноги достают до земли", media: [picture] },
+    {
+      kind: "PICTURE",
+      text: "Колёса на 14 дюймов: ноги достают до земли",
+      media: [picture],
+    },
     { kind: "HEADING", text: "Рост, а не возраст" },
     {
       kind: "PARAGRAPH",
-      text: "Поставьте ребёнка над рамой: до неё должно оставаться несколько сантиметров. Таблица "
-        + "размеров есть у каждого магазина, например https://velo.example/razmery.",
+      text:
+        "Поставьте ребёнка над рамой: до неё должно оставаться несколько сантиметров. Таблица " +
+        "размеров есть у каждого магазина, например https://velo.example/razmery.",
     },
     {
       kind: "PARAGRAPH",
       text: "• 95–110 см: колёса 12–14 дюймов\n• 110–120 см: 16 дюймов\n• 120–135 см: 20 дюймов",
     },
     { kind: "HEADING", text: "На чём сэкономить" },
-    { kind: "PARAGRAPH", text: "Скорости до шести лет не нужны. Лёгкая рама нужнее." },
+    {
+      kind: "PARAGRAPH",
+      text: "Скорости до шести лет не нужны. Лёгкая рама нужнее.",
+    },
   ];
   await sql(`
     INSERT INTO link (id, folder_id, creator_id, address, page_title, page_state, created_at)
@@ -1044,16 +1279,23 @@ const articleLink = (name, row, ...then) => ({
 });
 const SAVE_ARTICLE = 'role=menuitem[name="Сохранить текст"]';
 /** `addVideoTo` the Link of `postPictures` with this number. */
-const addPostVideo = (n) => addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
+const addPostVideo = (n) =>
+  addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
 /** Opens the reading screen of the Link on show, which may not offer it. */
-const openToRead = (page) => page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
+const openToRead = (page) =>
+  page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
 /** `openToRead`, and waits for its video. */
 const readWithVideo = [openToRead, { waitFor: "video" }];
 /** Every strip on the screen has its first picture. */
 const picturesDrawn = (page) =>
   page.waitForFunction(() => {
-    const strips = [...document.querySelectorAll('[role=group][aria-label="Фотографии"]')];
-    return strips.length > 0 && strips.every((strip) => strip.querySelector("img")?.naturalWidth > 0);
+    const strips = [
+      ...document.querySelectorAll('[role=group][aria-label="Фотографии"]'),
+    ];
+    return (
+      strips.length > 0 &&
+      strips.every((strip) => strip.querySelector("img")?.naturalWidth > 0)
+    );
   });
 /** A finger's swipe sideways over the middle of an element, by `xDistance` pixels. */
 const swiper = async (page, element) => {
@@ -1062,7 +1304,8 @@ const swiper = async (page, element) => {
     const box = await element.boundingBox();
     const y = box.y + box.height / 2;
     const from = box.x + box.width / 2 - xDistance / 2;
-    const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const touch = (type, ...touchPoints) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
     await touch("touchStart", { x: from, y });
     for (let step = 1; step <= 11; step++) {
       await touch("touchMove", { x: from + (xDistance * step) / 11, y });
@@ -1107,7 +1350,8 @@ const swipeStrip = async (page, { hasTouch }) => {
     await page.keyboard.press("ArrowRight");
   }
   await at(2);
-  if ((await strip.boundingBox()).height !== height) throw new Error("the strip changed its height");
+  if ((await strip.boundingBox()).height !== height)
+    throw new Error("the strip changed its height");
 };
 /**
  * On the carousel, scrolled down a little: opens its first picture full screen, goes on from there
@@ -1141,7 +1385,10 @@ const viewPictures = async (page, { hasTouch }) => {
     await page.waitForFunction(() => window.visualViewport.scale > 1.5);
     const before = await page.evaluate(() => window.visualViewport.offsetLeft);
     await swipe(-150);
-    await page.waitForFunction((left) => window.visualViewport.offsetLeft > left, before);
+    await page.waitForFunction(
+      (left) => window.visualViewport.offsetLeft > left,
+      before,
+    );
     await at(2);
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     await page.waitForFunction(() => window.visualViewport.scale === 1);
@@ -1156,19 +1403,25 @@ const viewPictures = async (page, { hasTouch }) => {
   await viewer.getByRole("button", { name: "Назад" }).click();
   await viewer.waitFor({ state: "detached" });
   await page.getByText("1/16", { exact: true }).waitFor();
-  if ((await page.evaluate(() => window.scrollY)) !== scrolled) throw new Error("the page has moved");
+  if ((await page.evaluate(() => window.scrollY)) !== scrolled)
+    throw new Error("the page has moved");
   await picture.click();
   await at(1);
   await page.keyboard.press("ArrowRight");
   await at(2);
   await page.waitForFunction(() => {
-    const element = document.querySelector('[role=dialog] [role=group][aria-label="Фотографии"]');
+    const element = document.querySelector(
+      '[role=dialog] [role=group][aria-label="Фотографии"]',
+    );
     return element.querySelectorAll("img").length > 1;
   });
 };
 /** From now on the server can't be reached for a post's pictures, nor for anything else. */
 const noConnection = async (page) => {
-  await page.route((url) => url.pathname.startsWith("/api/"), (route) => route.abort());
+  await page.route(
+    (url) => url.pathname.startsWith("/api/"),
+    (route) => route.abort(),
+  );
 };
 /** The screen of one Link of `postPictures`, by its row's name; `then`: more steps on it. */
 const postPicturesLink = (name, row, ...then) => ({
@@ -1203,7 +1456,14 @@ const SUGGEST = 'role=banner >> role=button[name="Предложить идею"
 const suggestIdea = (title, details) => [
   { click: SUGGEST },
   { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: title },
-  ...(details ? [{ fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: details }] : []),
+  ...(details
+    ? [
+        {
+          fill: 'role=dialog >> role=textbox[name="Подробнее"]',
+          value: details,
+        },
+      ]
+    : []),
   { click: 'role=dialog >> role=button[name="Отправить"]' },
   { waitFor: `role=region[name="Идеи"] >> role=link[name=/^${title}/]` },
 ];
@@ -1225,18 +1485,22 @@ const borisIdea = async (page, { sql }) => {
       'new', now() - interval '1 day', now() - interval '1 day'
     FROM member WHERE email = 'boris@example.com';`);
   await page.reload();
-  await page.waitForSelector('role=link[name=/^Тёмная тема/]');
+  await page.waitForSelector("role=link[name=/^Тёмная тема/]");
 };
 
 /**
  * Moves the Idea with this title to `status` by SQL (the other Member's doing, or «Не будем» without
  * a reason), as its latest activity, then reloads the screen.
  */
-const ideaStatus = (title, status) => async (page, { sql }) => {
-  await sql(`UPDATE idea SET status = '${status}', last_activity_at = now() WHERE title = '${title}';`);
-  await page.reload();
-  await page.waitForSelector("role=main");
-};
+const ideaStatus =
+  (title, status) =>
+  async (page, { sql }) => {
+    await sql(
+      `UPDATE idea SET status = '${status}', last_activity_at = now() WHERE title = '${title}';`,
+    );
+    await page.reload();
+    await page.waitForSelector("role=main");
+  };
 /** Steps on /ideas: an Idea of each status but «Новая», and one «Новая». */
 const ideaOfEachStatus = [
   { waitFor: "text=Идей пока нет" },
@@ -1280,8 +1544,13 @@ const openIdea = (title) => [
 const fillCourse = (name, person, ...weekdays) => [
   { click: 'role=banner >> role=button[name="Новое занятие"]' },
   { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
-  { select: 'role=dialog >> role=combobox[name="Кто занимается"]', value: person },
-  ...weekdays.map((day) => ({ click: `role=dialog >> role=button[name="${day}"]` })),
+  {
+    select: 'role=dialog >> role=combobox[name="Кто занимается"]',
+    value: person,
+  },
+  ...weekdays.map((day) => ({
+    click: `role=dialog >> role=button[name="${day}"]`,
+  })),
 ];
 /** Steps on /lessons that add a Course through «Новое занятие», back on the list. */
 const addCourse = (name, person, ...weekdays) => [
@@ -1294,21 +1563,25 @@ const addCourse = (name, person, ...weekdays) => [
  * the database, then reloads so the app pulls it: a new Course starts today, so no screen makes one
  * with past Lessons (#333).
  */
-const startedWeeksAgo = (name, weeks, alreadyPaid) => async (page, { sql }) => {
-  const course = `(SELECT id FROM course WHERE name = '${sqlEscaped(name)}' AND NOT deleted)`;
-  await sql(`
+const startedWeeksAgo =
+  (name, weeks, alreadyPaid) =>
+  async (page, { sql }) => {
+    const course = `(SELECT id FROM course WHERE name = '${sqlEscaped(name)}' AND NOT deleted)`;
+    await sql(`
     UPDATE course_schedule SET applies_from = applies_from - ${weeks * 7} WHERE course_id = ${course};
     UPDATE course SET first_day = first_day - ${weeks * 7}, already_paid = ${alreadyPaid}
     WHERE id = ${course};`);
-  await page.reload();
-};
+    await page.reload();
+  };
 /**
  * Steps on /lessons that add the Course `name` of Маша's, every Tuesday, with the usual sum `sum`
  * (`""`: none), and open its screen (#334).
  */
 const openNewPaidCourse = (name, sum) => [
   ...fillCourse(name, "Маша", "Вторник"),
-  ...(sum === "" ? [] : [{ fill: 'role=dialog >> role=textbox[name="Сумма"]', value: sum }]),
+  ...(sum === ""
+    ? []
+    : [{ fill: 'role=dialog >> role=textbox[name="Сумма"]', value: sum }]),
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { click: `role=main >> role=link[name=/^${name}/]` },
   { waitFor: "text=Маша · вт" },
@@ -1381,7 +1654,8 @@ const finishCourse = (name) => [
 const backToCourses = { click: 'role=banner >> role=link[name="Занятия"]' };
 
 /** A Course with a name longer than two lines of a phone. */
-const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
+const LONG_COURSE =
+  "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** Every weekday, so a Course has a Lesson on whatever day the screenshots are taken (#338). */
 const EVERY_DAY = [
   "Понедельник",
@@ -1431,91 +1705,128 @@ const RECIPES = [
   { name: "Плов", minutes: 80, favourite: true },
   { name: "Блины на молоке", minutes: 30, favourite: true, makeAhead: true },
   { name: "Сырники", minutes: 25, favourite: true },
-  { name: "Паста с креветками в сливочно-чесночном соусе", minutes: 20, favourite: true },
+  {
+    name: "Паста с креветками в сливочно-чесночном соусе",
+    minutes: 20,
+    favourite: true,
+  },
   { name: "Салат с тунцом", favourite: true },
   { name: "Том-ям, как в отпуске", source: "https://example.com/tom-yam" },
   { name: "Котлеты из индейки", minutes: 40, makeAhead: true },
   { name: "Бабушкин пирог с яблоками" },
-  { name: "Овощное рагу с нутом, которое получилось с первого раза", minutes: 30 },
+  {
+    name: "Овощное рагу с нутом, которое получилось с первого раза",
+    minutes: 30,
+  },
   { name: "Шарлотка", minutes: 50 },
 ];
 /** The id of the Recipe that `recipes` writes at this place. */
-const recipeId = (index) => `4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}`;
+const recipeId = (index) =>
+  `4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}`;
 /**
  * A step that writes these Recipes by SQL, each a minute newer than the one before, then reloads
  * the screen: only «Новый рецепт» and the form would make them on the screens.
  */
-const recipes = (rows) => async (page, { sql }) => {
-  const text = (value) => (value == null ? "NULL" : `'${sqlEscaped(value)}'`);
-  const json = (value) => `'${sqlEscaped(JSON.stringify(value))}'::jsonb`;
-  const entryId = (row, at) => `00000000-0000-4000-8000-${String(row * 100 + at).padStart(12, "0")}`;
-  const values = rows.map((row, index) => {
-    const ingredients = (row.ingredients ?? []).map(([name, amount, unit, remark], at) => ({
-      id: entryId(index, at),
-      name,
-      amount: amount ?? null,
-      unit: unit ?? null,
-      remark: remark ?? null,
-    }));
-    const steps = (row.steps ?? []).map((step, at) => ({ id: entryId(index, 50 + at), text: step }));
-    return `('${recipeId(index)}', ${text(row.name)},
+const recipes =
+  (rows) =>
+  async (page, { sql }) => {
+    const text = (value) => (value == null ? "NULL" : `'${sqlEscaped(value)}'`);
+    const json = (value) => `'${sqlEscaped(JSON.stringify(value))}'::jsonb`;
+    const entryId = (row, at) =>
+      `00000000-0000-4000-8000-${String(row * 100 + at).padStart(12, "0")}`;
+    const values = rows.map((row, index) => {
+      const ingredients = (row.ingredients ?? []).map(
+        ([name, amount, unit, remark], at) => ({
+          id: entryId(index, at),
+          name,
+          amount: amount ?? null,
+          unit: unit ?? null,
+          remark: remark ?? null,
+        }),
+      );
+      const steps = (row.steps ?? []).map((step, at) => ({
+        id: entryId(index, 50 + at),
+        text: step,
+      }));
+      return `('${recipeId(index)}', ${text(row.name)},
       ${row.favourite === true}, ${row.minutes ?? "NULL"}, ${row.servings ?? "NULL"},
       ${json(ingredients)}, ${json(steps)}, ${text(row.source)}, ${text(row.note)},
       ${row.makeAhead === true}, ${row.kcal ?? "NULL"}, ${row.protein ?? "NULL"},
       now() - interval '${rows.length - index} minutes')`;
-  });
-  await sql(`INSERT INTO recipe (id, name, favourite, minutes, servings, ingredients, steps, source,
+    });
+    await sql(`INSERT INTO recipe (id, name, favourite, minutes, servings, ingredients, steps, source,
       note, make_ahead, kcal, protein, created_at) VALUES ${values.join(",")};`);
-  await page.reload();
-  await page.waitForSelector("role=searchbox");
-};
+    await page.reload();
+    await page.waitForSelector("role=searchbox");
+  };
 /** A step on /recipes that turns the Module on, which covers and chips need (#256), and comes back. */
 const recipesModuleOn = async (page, tools) => {
   const back = page.url();
   await page.goto(new URL("/settings/modules", back).href);
   // The switch turns before the choice is stored: leave only once the server has it.
-  const pushed = page.waitForResponse((response) => response.url().endsWith("/api/sync/push"));
+  const pushed = page.waitForResponse((response) =>
+    response.url().endsWith("/api/sync/push"),
+  );
   await showModule("Рецепты")(page, tools);
   await pushed;
   await page.goto(back);
 };
 /** Steps on /recipes, with none yet, that fill it with `RECIPES`. */
-const allRecipes = [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }, recipes(RECIPES)];
+const allRecipes = [
+  { waitFor: "text=Сюда попадает всё, что вы сохраняете." },
+  recipes(RECIPES),
+];
 /** Uploads a drawn picture (a dish on a table) as the cover of each of these Recipes, by name. */
 const covers = (dishes) => async (page) => {
-  await page.evaluate(async (all) => {
-    const xsrf = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "");
-    for (const { id, table, plate, food } of all) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1600;
-      canvas.height = 1200;
-      const g = canvas.getContext("2d");
-      const round = (color, x, y, radius) => {
-        g.fillStyle = color;
-        g.beginPath();
-        g.arc(x, y, radius, 0, 2 * Math.PI);
-        g.fill();
-      };
-      g.fillStyle = table;
-      g.fillRect(0, 0, 1600, 1200);
-      round("rgba(0,0,0,.18)", 815, 625, 510);
-      round(plate, 800, 600, 500);
-      round(food[0], 800, 600, 390);
-      for (let at = 0; at < 60; at += 1) {
-        const far = 360 * Math.sqrt(((at * 37) % 60) / 60);
-        round(food[1 + (at % (food.length - 1))], 800 + far * Math.cos(at * 2.4), 600 + far * Math.sin(at * 2.4), 26 + ((at * 13) % 22));
+  await page.evaluate(
+    async (all) => {
+      const xsrf = decodeURIComponent(
+        document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "",
+      );
+      for (const { id, table, plate, food } of all) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1600;
+        canvas.height = 1200;
+        const g = canvas.getContext("2d");
+        const round = (color, x, y, radius) => {
+          g.fillStyle = color;
+          g.beginPath();
+          g.arc(x, y, radius, 0, 2 * Math.PI);
+          g.fill();
+        };
+        g.fillStyle = table;
+        g.fillRect(0, 0, 1600, 1200);
+        round("rgba(0,0,0,.18)", 815, 625, 510);
+        round(plate, 800, 600, 500);
+        round(food[0], 800, 600, 390);
+        for (let at = 0; at < 60; at += 1) {
+          const far = 360 * Math.sqrt(((at * 37) % 60) / 60);
+          round(
+            food[1 + (at % (food.length - 1))],
+            800 + far * Math.cos(at * 2.4),
+            600 + far * Math.sin(at * 2.4),
+            26 + ((at * 13) % 22),
+          );
+        }
+        const form = new FormData();
+        const photo = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.9),
+        );
+        form.append("file", photo, "IMG_0001.jpg");
+        const answer = await fetch(`/api/recipes/${id}/cover`, {
+          method: "POST",
+          headers: { "X-XSRF-TOKEN": xsrf },
+          body: form,
+        });
+        if (!answer.ok)
+          throw new Error(`cover -> ${answer.status} ${await answer.text()}`);
       }
-      const form = new FormData();
-      const photo = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-      form.append("file", photo, "IMG_0001.jpg");
-      const answer = await fetch(`/api/recipes/${id}/cover`, {
-        method: "POST",
-        headers: { "X-XSRF-TOKEN": xsrf },
-        body: form,
-      });
-      if (!answer.ok) throw new Error(`cover -> ${answer.status} ${await answer.text()}`);
-    }
-  }, dishes.map(({ name, ...dish }) => ({ ...dish, id: recipeId(RECIPES.findIndex((row) => row.name === name)) })));
+    },
+    dishes.map(({ name, ...dish }) => ({
+      ...dish,
+      id: recipeId(RECIPES.findIndex((row) => row.name === name)),
+    })),
+  );
   await page.reload();
   await page.waitForSelector('role=main >> img[src^="blob:"]');
 };
@@ -1524,10 +1835,30 @@ const coveredRecipes = [
   recipesModuleOn,
   ...allRecipes,
   covers([
-    { name: "Борщ", table: "#8d6748", plate: "#f3eee4", food: ["#a3202b", "#c63a3a", "#7f1522", "#f4efe6", "#5d8a3a"] },
-    { name: "Плов", table: "#24505c", plate: "#dfe8ea", food: ["#dda23f", "#f0c46a", "#c9702b", "#7a4a26"] },
-    { name: "Сырники", table: "#d9c7ae", plate: "#ffffff", food: ["#f6ead2", "#d99a4a", "#e8b765", "#9c2f4b"] },
-    { name: "Шарлотка", table: "#3d3a38", plate: "#c9bba6", food: ["#e0b36a", "#f1d79b", "#c4893f"] },
+    {
+      name: "Борщ",
+      table: "#8d6748",
+      plate: "#f3eee4",
+      food: ["#a3202b", "#c63a3a", "#7f1522", "#f4efe6", "#5d8a3a"],
+    },
+    {
+      name: "Плов",
+      table: "#24505c",
+      plate: "#dfe8ea",
+      food: ["#dda23f", "#f0c46a", "#c9702b", "#7a4a26"],
+    },
+    {
+      name: "Сырники",
+      table: "#d9c7ae",
+      plate: "#ffffff",
+      food: ["#f6ead2", "#d99a4a", "#e8b765", "#9c2f4b"],
+    },
+    {
+      name: "Шарлотка",
+      table: "#3d3a38",
+      plate: "#c9bba6",
+      food: ["#e0b36a", "#f1d79b", "#c4893f"],
+    },
   ]),
 ];
 /** Steps on a Recipe's form that choose this file as its cover. */
@@ -1547,17 +1878,21 @@ const toShopping = (name) => [
 ];
 /** A step on the sheet «В покупки» that chooses Супермаркет: with several Lists none is, at first. */
 const toGroceries = (page) =>
-  page.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
+  page
+    .getByRole("combobox", { name: "Список" })
+    .selectOption({ label: "Супермаркет" });
 /** A step that puts these names on Супермаркет by SQL and loads the screen again. */
-const onGroceries = (names) => async (page, { sql }) => {
-  for (const name of names) {
-    await sql(`INSERT INTO item (id, list_id, text, creator_id, created_at, done)
+const onGroceries =
+  (names) =>
+  async (page, { sql }) => {
+    for (const name of names) {
+      await sql(`INSERT INTO item (id, list_id, text, creator_id, created_at, done)
       SELECT gen_random_uuid(), list.id, '${sqlEscaped(name)}', list.owner_id, now(), FALSE
       FROM list WHERE list.name = 'Супермаркет' AND NOT list.deleted;`);
-  }
-  await page.reload();
-  await page.waitForSelector("role=searchbox");
-};
+    }
+    await page.reload();
+    await page.waitForSelector("role=searchbox");
+  };
 /** Recipes that share Ingredients, for the chips; the last names are too long for a phone. */
 const DINNERS = [
   BORSCH,
@@ -1582,7 +1917,9 @@ const dinnersOnGroceries = (names) => [
       await page.getByRole("link", { name }).click();
       await page.getByRole("button", { name: "В покупки" }).click();
       const sheet = page.getByRole("dialog", { name: "В покупки" });
-      await sheet.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
+      await sheet
+        .getByRole("combobox", { name: "Список" })
+        .selectOption({ label: "Супермаркет" });
       await sheet.getByRole("button", { name: "Добавить" }).click();
       await page.getByRole("alert").waitFor();
       await page.goto(list);
@@ -1681,7 +2018,10 @@ export default {
     {
       name: "consent-medical-on",
       path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
-      steps: [{ click: "text=Чтение" }, { waitFor: 'role=switch[name="Чтение"][checked=true]' }],
+      steps: [
+        { click: "text=Чтение" },
+        { waitFor: 'role=switch[name="Чтение"][checked=true]' },
+      ],
     },
     // «Запись» (#179) when it asks for `medical_write` too: disabled while «Чтение» is off, then
     // both on.
@@ -1706,7 +2046,8 @@ export default {
     },
     {
       name: "consent-unknown",
-      description: "a client the server doesn't know: the request no longer works",
+      description:
+        "a client the server doesn't know: the request no longer works",
       path: "/oauth/consent?scope=family&client_id=no-such-client&state=s",
     },
 
@@ -1786,7 +2127,9 @@ export default {
       steps: [
         { waitFor: section("Сегодня") },
         async (page) => {
-          const toggles = page.locator(`${section("Сегодня")} >> role=checkbox`);
+          const toggles = page.locator(
+            `${section("Сегодня")} >> role=checkbox`,
+          );
           for (let i = 0; i < (await toggles.count()); i += 1) {
             await toggles.nth(i).click({ timeout: 10_000 });
             await page.waitForTimeout(300);
@@ -1797,7 +2140,9 @@ export default {
         { click: 'role=banner >> role=link[name="Семья"]' },
         { waitFor: "text=Дела по дому" },
         async (page) => {
-          await page.locator(section("Сегодня")).waitFor({ state: "detached", timeout: 10_000 });
+          await page
+            .locator(section("Сегодня"))
+            .waitFor({ state: "detached", timeout: 10_000 });
         },
       ],
     },
@@ -1824,7 +2169,11 @@ export default {
       name: "home-blocks-moved",
       path: "/settings/modules",
       isolate: true,
-      steps: [movePinnedFirst, ...backToHome, { waitFor: section("Закреплённые") }],
+      steps: [
+        movePinnedFirst,
+        ...backToHome,
+        { waitFor: section("Закреплённые") },
+      ],
     },
     {
       name: "home-blocks-hidden",
@@ -1870,8 +2219,18 @@ export default {
       steps: [
         { waitFor: "text=Идей пока нет" },
         ...twoIdeas,
-        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать?", { asksAuthor: true }),
-        ideaComment("Напоминать, когда заканчивается лекарство", "boris@example.com", "Каких лекарств?", { asksAuthor: true }),
+        ideaComment(
+          "Подарки ко дням рождения детей",
+          "boris@example.com",
+          "За сколько напоминать?",
+          { asksAuthor: true },
+        ),
+        ideaComment(
+          "Напоминать, когда заканчивается лекарство",
+          "boris@example.com",
+          "Каких лекарств?",
+          { asksAuthor: true },
+        ),
         { click: 'role=link[name="Семья"]' },
         { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
       ],
@@ -2075,7 +2434,10 @@ export default {
       name: "goals-turn-on-offer",
       group: "Goals: hub",
       path: "/",
-      steps: [{ click: GOALS_TILE }, { waitFor: 'role=button[name="Включить"]' }],
+      steps: [
+        { click: GOALS_TILE },
+        { waitFor: 'role=button[name="Включить"]' },
+      ],
     },
     // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156),
     // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
@@ -2103,10 +2465,7 @@ export default {
       group: "Goals: hub",
       path: "/",
       isolate: true,
-      steps: [
-        ...goalsHub,
-        ...turnOffSheet,
-      ],
+      steps: [...goalsHub, ...turnOffSheet],
     },
     {
       name: "goals-turned-off",
@@ -2178,8 +2537,14 @@ export default {
         { click: 'role=button[name="+ Новая цель"]' },
         { waitFor: "role=dialog" },
         { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Вес" },
-        { fill: 'role=dialog >> role=textbox[name="Зачем"]', value: "Бегать легче" },
-        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Зачем"]',
+          value: "Бегать легче",
+        },
+        {
+          select: 'role=dialog >> role=combobox[name="Сфера"]',
+          value: "Здоровье и спорт",
+        },
         { fill: 'role=dialog >> role=textbox[name="Старт"]', value: "85,5" },
         { fill: 'role=dialog >> role=textbox[name="Цель"]', value: "80" },
         { fill: 'role=dialog >> role=textbox[name="Единица"]', value: "кг" },
@@ -2200,7 +2565,10 @@ export default {
         ...goalsHub,
         { click: 'role=button[name="+ Новая цель"]' },
         { waitFor: "role=dialog" },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Марафон" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Марафон",
+        },
         { waitFor: 'role=dialog >> role=radiogroup[name="Год"]' },
         { wait: 400 },
       ],
@@ -2249,7 +2617,11 @@ export default {
       steps: [
         ...goalsHubWithGoals,
         ...openGoal("Полумарафон"),
-        ...addSteps(["Записаться на забег", "Купить кроссовки", "Пробежать 15 км"]),
+        ...addSteps([
+          "Записаться на забег",
+          "Купить кроссовки",
+          "Пробежать 15 км",
+        ]),
         ...tickSteps(["Записаться на забег"]),
       ],
     },
@@ -2321,7 +2693,7 @@ export default {
         ...openGoal("Ремонт"),
         ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
         { click: 'role=button[name="Удалить"]' },
-        { waitFor: 'role=dialog >> text=Вместе с ней удалятся 4 задачи.' },
+        { waitFor: "role=dialog >> text=Вместе с ней удалятся 4 задачи." },
       ],
     },
     // At 100 %: «Отметить достигнутой», tapped: «Достигнута».
@@ -2350,12 +2722,16 @@ export default {
         toLastYear("Полумарафон", "Вес", "Читать книги"),
         (page) =>
           page
-            .locator(`role=region[name="Цели ${thisYear()}"] >> text=Целей пока нет`)
+            .locator(
+              `role=region[name="Цели ${thisYear()}"] >> text=Целей пока нет`,
+            )
             .waitFor({ timeout: 10_000 }),
         // An <option> is never visible: wait for it attached.
         (page) =>
           page
-            .locator(`role=combobox[name="Год"] >> role=option[name="${lastYear()}"]`)
+            .locator(
+              `role=combobox[name="Год"] >> role=option[name="${lastYear()}"]`,
+            )
             .waitFor({ state: "attached", timeout: 10_000 }),
       ],
     },
@@ -2371,14 +2747,21 @@ export default {
         ...goalsHubWithGoals,
         toLastYear("Вес"),
         (page) =>
-          page.locator('role=combobox[name="Год"]').selectOption({ label: lastYear() }, { timeout: 10_000 }),
-        (page) => page.locator(`role=region[name="Цели ${lastYear()}"]`).waitFor({ timeout: 10_000 }),
+          page
+            .locator('role=combobox[name="Год"]')
+            .selectOption({ label: lastYear() }, { timeout: 10_000 }),
+        (page) =>
+          page
+            .locator(`role=region[name="Цели ${lastYear()}"]`)
+            .waitFor({ timeout: 10_000 }),
         ...openGoal("Вес"),
         ...addSteps(["Записаться в зал", "Купить весы", "Меньше сладкого"]),
         ...dueStep("Записаться в зал", 3),
         ...tickSteps(["Купить весы"]),
         (page) =>
-          page.locator(`role=button[name="Перенести в ${thisYear()}"]`).click({ timeout: 10_000 }),
+          page
+            .locator(`role=button[name="Перенести в ${thisYear()}"]`)
+            .click({ timeout: 10_000 }),
         { waitFor: 'role=checkbox[name="Выполнено «Меньше сладкого»"]' },
         { wait: 400 },
       ],
@@ -2392,7 +2775,12 @@ export default {
       steps: [
         ...goalsWithHabits,
         ...habitsToHub,
-        ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+        ...newGoal({
+          name: "Полумарафон",
+          area: "Здоровье и спорт",
+          habit: "Бег",
+          checkIns: "100",
+        }),
         ...openGoal("Полумарафон"),
         { waitFor: "text=/отметок · Бег/" },
       ],
@@ -2409,10 +2797,22 @@ export default {
         ...habitsToHub,
         { click: 'role=button[name="+ Новая цель"]' },
         { waitFor: "role=dialog" },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
-        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
-        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: "Бег" },
-        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Полумарафон",
+        },
+        {
+          select: 'role=dialog >> role=combobox[name="Как считать"]',
+          value: "По привычке",
+        },
+        {
+          select: 'role=dialog >> role=combobox[name="Привычка"]',
+          value: "Бег",
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Сколько отметок"]',
+          value: "100",
+        },
         { wait: 400 },
       ],
     },
@@ -2427,9 +2827,18 @@ export default {
         ...goalsHub,
         { click: 'role=button[name="+ Новая цель"]' },
         { waitFor: "role=dialog" },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
-        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
-        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Полумарафон",
+        },
+        {
+          select: 'role=dialog >> role=combobox[name="Как считать"]',
+          value: "По привычке",
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Сколько отметок"]',
+          value: "100",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "text=Выберите привычку" },
       ],
@@ -2462,8 +2871,11 @@ export default {
           fill: 'role=textbox[name="Что получилось"]',
           value: "Бегала три раза в неделю.\nСпала по 8 часов.",
         },
-        { fill: 'role=textbox[name="Фокус на следующий месяц"]', value: "Сон до 23:00" },
-        { click: 'role=heading[level=1]' },
+        {
+          fill: 'role=textbox[name="Фокус на следующий месяц"]',
+          value: "Сон до 23:00",
+        },
+        { click: "role=heading[level=1]" },
         { waitFor: 'role=region[name="Как прошёл месяц"] >> text=/↑|↓|=/' },
         { wait: 400 },
       ],
@@ -2485,8 +2897,11 @@ export default {
       steps: [
         ...goalsHub,
         openReview(0),
-        { fill: 'role=textbox[name="Что не получилось"]', value: "Не успела. ".repeat(190) },
-        { click: 'role=heading[level=1]' },
+        {
+          fill: 'role=textbox[name="Что не получилось"]',
+          value: "Не успела. ".repeat(190),
+        },
+        { click: "role=heading[level=1]" },
         { waitFor: "text=Слишком длинно" },
       ],
     },
@@ -2541,7 +2956,10 @@ export default {
         ...goalsWithHabits,
         ...habitAction("Читать", "Остановить"),
         { click: 'role=button[name="Показать"]' },
-        { waitFor: 'role=region[name="Остановленные"] >> role=button[name=/^Читать/]' },
+        {
+          waitFor:
+            'role=region[name="Остановленные"] >> role=button[name=/^Читать/]',
+        },
       ],
     },
     // «+ Новая привычка»: the sheet, a weekly Habit filled in.
@@ -2556,9 +2974,15 @@ export default {
         { click: 'role=button[name="+ Новая привычка"]' },
         { waitFor: "role=dialog" },
         { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Бег" },
-        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        {
+          select: 'role=dialog >> role=combobox[name="Сфера"]',
+          value: "Здоровье и спорт",
+        },
         { click: 'role=dialog >> text="В неделю"' },
-        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: "3 раза в неделю" },
+        {
+          select: 'role=dialog >> role=combobox[name="Сколько раз"]',
+          value: "3 раза в неделю",
+        },
         { wait: 400 },
       ],
     },
@@ -2745,7 +3169,9 @@ export default {
       name: "home-empty",
       path: "/",
       initScript: noLists,
-      steps: [{ waitFor: "text=Закрепите список через «⋯», чтобы он был здесь" }],
+      steps: [
+        { waitFor: "text=Закрепите список через «⋯», чтобы он был здесь" },
+      ],
     },
     // A fresh installation right after the first Member registers: the Default Shopping lists.
     {
@@ -2881,13 +3307,16 @@ export default {
           value: "Продукты на неделю и к празднику",
         },
         { press: "Enter" },
-        swipeBackTo("Продукты на неделю и к празднику", "role=heading[level=1]"),
+        swipeBackTo(
+          "Продукты на неделю и к празднику",
+          "role=heading[level=1]",
+        ),
         {
           fill: 'role=textbox[name="Новый товар"]',
           value: "Молоко безлактозное 2,5%, две бутылки по литру",
         },
         { press: "Enter" },
-        { waitFor: 'role=textbox[name=/Молоко безлактозное/]' },
+        { waitFor: "role=textbox[name=/Молоко безлактозное/]" },
         holdSwipeBack("role=heading[level=1]", 60, "waiting"),
       ],
     },
@@ -3648,7 +4077,9 @@ export default {
       steps: [
         ...listSettings("Супермаркет"),
         { click: 'role=button[name="Иконка"]' },
-        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Фиолетовый"]' },
+        {
+          click: 'role=dialog[name="Иконка"] >> role=radio[name="Фиолетовый"]',
+        },
         { click: 'role=dialog[name="Иконка"] >> role=radio[name="Звезда"]' },
         { waitFor: 'role=radio[name="Звезда"][checked]' },
         { wait: 400 },
@@ -3779,7 +4210,9 @@ export default {
             .click();
           await other.locator('role=heading[name="Списки"]').waitFor();
           // Closing the tab while «Отменить» is offered would keep the List: ⓧ deletes it now.
-          const sent = other.waitForResponse((r) => r.url().includes("/api/sync/push"));
+          const sent = other.waitForResponse((r) =>
+            r.url().includes("/api/sync/push"),
+          );
           await other
             .locator('role=alert >> role=button[name="Закрыть"]')
             .click();
@@ -3873,7 +4306,15 @@ export default {
     {
       name: "settings",
       path: "/settings",
-      steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
+      steps: [
+        { waitFor: "role=link[name=/^Уведомления/]" },
+        { waitFor: 'role=link[name="Оформление"]' },
+      ],
+    },
+    {
+      name: "settings-appearance",
+      path: "/settings/appearance",
+      steps: [{ waitFor: 'role=combobox[name="Тема"]' }],
     },
     // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Ссылки»
     // (#262) and «Рецепты» (#252) «Пробуем» and off; then two Modules off and «Идеи» first; then «Закреплённые» first and
@@ -3898,19 +4339,29 @@ export default {
       name: "settings-blocks-chosen",
       path: "/settings/modules",
       isolate: true,
-      steps: [movePinnedFirst, hideBlock("Разделы"), { waitFor: "text=Блок «Разделы» выключен" }],
+      steps: [
+        movePinnedFirst,
+        hideBlock("Разделы"),
+        { waitFor: "text=Блок «Разделы» выключен" },
+      ],
     },
     {
       name: "settings-modules-all-off",
       path: "/settings/modules",
       isolate: true,
-      steps: [...MODULES.map(hideModule), { waitFor: "text=Все разделы ниже выключены" }],
+      steps: [
+        ...MODULES.map(hideModule),
+        { waitFor: "text=Все разделы ниже выключены" },
+      ],
     },
     {
       name: "settings-pinned-off",
       path: "/settings/modules",
       isolate: true,
-      steps: [hideBlock("Закреплённые"), { waitFor: "text=«Списки» не выключить" }],
+      steps: [
+        hideBlock("Закреплённые"),
+        { waitFor: "text=«Списки» не выключить" },
+      ],
     },
     // «Новый список» from the icon in the header of «Закреплённые»: «Закрепить на главной» on.
     {
@@ -3930,7 +4381,7 @@ export default {
       isolate: true,
       steps: [
         connectAssistants({ client: "claudeai", called: 25 }),
-        { waitFor: 'role=link[name=/^Ассистенты.*Claude/]' },
+        { waitFor: "role=link[name=/^Подключения.*Claude/]" },
       ],
     },
     // «Профиль»: «Имя» and «Пол», «Изменить пароль ›», then «Выйти» with «Вы вошли как …».
@@ -3958,7 +4409,7 @@ export default {
           { id: "choose-modules", daysAgo: 0 },
           { id: "lessons", daysAgo: 0 },
         ),
-        { waitFor: 'role=link[name=/Медкарта/]' },
+        { waitFor: "role=link[name=/Медкарта/]" },
       ],
     },
     {
@@ -4023,7 +4474,9 @@ export default {
       isolate: true,
       steps: [
         connectAssistants({ client: "claudeai", called: 25, medical: "write" }),
-        { waitFor: `${section("Ассистенты")} >> text=Медкарты: чтение и запись` },
+        {
+          waitFor: `${section("Ассистенты")} >> text=Медкарты: чтение и запись`,
+        },
       ],
     },
     // «Действия ассистентов» (#174): its row in «Ассистенты» once the log has a row; the log,
@@ -4035,7 +4488,9 @@ export default {
       steps: [
         connectAssistants({ client: "claudeai", called: 25 }),
         logAssistantActions(ACTION_ADDED),
-        { waitFor: `${section("Ассистенты")} >> role=link[name="Действия ассистентов"]` },
+        {
+          waitFor: `${section("Ассистенты")} >> role=link[name="Действия ассистентов"]`,
+        },
       ],
     },
     {
@@ -4051,7 +4506,12 @@ export default {
             summary: "Отметил «Оплатить интернет» в «Дела по дому»",
             list: "Дела по дому",
           },
-          { assistant: "CLAUDE", ago: 26 * 60, summary: "Создал список «Гараж»", list: "Гараж" },
+          {
+            assistant: "CLAUDE",
+            ago: 26 * 60,
+            summary: "Создал список «Гараж»",
+            list: "Гараж",
+          },
         ),
         { click: 'role=link[name="Действия ассистентов"]' },
         { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
@@ -4065,7 +4525,12 @@ export default {
       isolate: true,
       steps: [
         logAssistantActions(
-          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 1 наблюдение, 23 заметки", child: "Маша" },
+          {
+            assistant: "CLAUDE",
+            ago: 5,
+            summary: "Импорт: 1 наблюдение, 23 заметки",
+            child: "Маша",
+          },
           ACTION_ADDED,
         ),
         { click: 'role=link[name="Действия ассистентов"]' },
@@ -4134,7 +4599,8 @@ export default {
             path: "/links/folders/f01de000-0000-4000-8000-000000000002",
           },
         ),
-        (page) => page.goto(new URL("/settings/assistants/actions", page.url()).href),
+        (page) =>
+          page.goto(new URL("/settings/assistants/actions", page.url()).href),
         { click: "role=link[name=/12 ссылок/]" },
         { waitFor: 'role=heading[level=1][name="Кино"]' },
         (page) => page.goBack(),
@@ -4157,7 +4623,8 @@ export default {
           {
             assistant: "CLAUDE",
             ago: 4,
-            summary: "Перенёс рецепт «Паста с креветками в сливочно-чесночном соусе» в «Избранные»",
+            summary:
+              "Перенёс рецепт «Паста с креветками в сливочно-чесночном соусе» в «Избранные»",
             path: `/recipes/${recipeId(5)}`,
           },
           {
@@ -4179,7 +4646,12 @@ export default {
       isolate: true,
       steps: [
         logAssistantActions(
-          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 42 рецепта", path: "/recipes" },
+          {
+            assistant: "CLAUDE",
+            ago: 5,
+            summary: "Импорт: 42 рецепта",
+            path: "/recipes",
+          },
           ACTION_ADDED,
         ),
         { click: 'role=link[name="Действия ассистентов"]' },
@@ -4199,7 +4671,12 @@ export default {
             summary: "Отмена импорта: удалено 40, оставлено 2",
             path: "/recipes",
           },
-          { assistant: "CLAUDE", ago: 40, summary: "Импорт: 42 рецепта", path: "/recipes" },
+          {
+            assistant: "CLAUDE",
+            ago: 40,
+            summary: "Импорт: 42 рецепта",
+            path: "/recipes",
+          },
           ACTION_ADDED,
         ),
         { click: 'role=link[name="Действия ассистентов"]' },
@@ -4224,7 +4701,10 @@ export default {
       isolate: true,
       fullPage: false,
       steps: [
-        connectAssistants({ client: "claudeai", called: 25 }, { client: "ChatGPT", called: null }),
+        connectAssistants(
+          { client: "claudeai", called: 25 },
+          { client: "ChatGPT", called: null },
+        ),
         { click: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
         { waitFor: 'role=dialog[name="Отключить Claude?"]' },
         { wait: 400 },
@@ -4255,48 +4735,67 @@ export default {
         { click: `role=list[name="Разделы"] >> text="Ссылки"` },
         { waitFor: 'role=switch[name="Ссылки"][checked=true]' },
         { click: 'role=banner >> role=link[name="Настройки"]' },
-        { waitFor: 'role=link[name="Команда «В Семью»"]' },
+        { click: "role=link[name=/^Подключения/]" },
+        { waitFor: 'role=button[name="Новый ключ"]' },
       ],
     },
     {
       name: "settings-shortcut-none",
-      path: "/settings/shortcut",
-      steps: [{ waitFor: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` }],
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        ...withLinksOn,
+        { waitFor: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
+      ],
     },
     {
       name: "settings-shortcut",
-      path: "/settings/shortcut",
+      path: "/settings/assistants",
       isolate: true,
-      steps: [shortcutKeys, { waitFor: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` }],
+      steps: [
+        ...withLinksOn,
+        shortcutKeys,
+        { waitFor: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` },
+      ],
     },
     {
       name: "settings-shortcut-naming",
-      path: "/settings/shortcut",
+      path: "/settings/assistants",
+      isolate: true,
       fullPage: false,
       steps: [
+        ...withLinksOn,
         { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
-        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "iPhone Ани" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Устройство"]',
+          value: "iPhone Ани",
+        },
         { wait: 400 },
       ],
     },
     {
       name: "settings-shortcut-created",
-      path: "/settings/shortcut",
+      path: "/settings/assistants",
       isolate: true,
       steps: [
+        ...withLinksOn,
         shortcutKeys,
         { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
-        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "Новый iPhone" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Устройство"]',
+          value: "Новый iPhone",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: 'role=button[name="Скопировать"]' },
       ],
     },
     {
       name: "settings-shortcut-revoke",
-      path: "/settings/shortcut",
+      path: "/settings/assistants",
       isolate: true,
       fullPage: false,
       steps: [
+        ...withLinksOn,
         shortcutKeys,
         { click: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` },
         { waitFor: "role=dialog[name=/Отозвать ключ/]" },
@@ -4305,23 +4804,32 @@ export default {
     },
     {
       name: "settings-shortcut-offline",
-      path: "/settings/shortcut",
+      path: "/settings/assistants",
+      isolate: true,
       initScript: failFetch("/api/shortcut-keys"),
-      steps: [{ waitFor: "text=Повторить" }],
+      steps: [...withLinksOn, { waitFor: "text=Повторить" }],
     },
     // «Уведомления» (#222): the Notifications switch and this device, then «Новые идеи» (#225),
     // unavailable while Notifications are off, with «Работает, когда включены уведомления.».
     {
       name: "settings-notifications",
       path: "/settings/notifications",
-      steps: [{ waitFor: `${section("Новые идеи")} >> text=Работает, когда включены уведомления.` }],
+      steps: [
+        {
+          waitFor: `${section("Новые идеи")} >> text=Работает, когда включены уведомления.`,
+        },
+      ],
     },
     {
       // With Notifications on, «Новые идеи» turned on.
       name: "settings-ideas-on",
       path: "/settings/notifications",
       isolate: true,
-      initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
+      initScript: pushDevice({
+        permission: "granted",
+        subscribed: true,
+        switchOn: true,
+      }),
       steps: [
         { click: `${section("Новые идеи")} >> label` },
         { waitFor: 'role=switch[name="Новые идеи"][checked=true]' },
@@ -4332,10 +4840,16 @@ export default {
       name: "settings-ideas-offline",
       path: "/settings/notifications",
       offline: "afterLoad",
-      initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
+      initScript: pushDevice({
+        permission: "granted",
+        subscribed: true,
+        switchOn: true,
+      }),
       steps: [
         { click: `${section("Новые идеи")} >> label` },
-        { waitFor: `${section("Новые идеи")} >> text=Нужен интернет, чтобы включить` },
+        {
+          waitFor: `${section("Новые идеи")} >> text=Нужен интернет, чтобы включить`,
+        },
         { wait: 400 },
       ],
     },
@@ -4379,7 +4893,7 @@ export default {
       fullPage: false,
       steps: [
         { click: INVITE_ROW },
-        { waitFor: 'role=dialog >> text=Отозвать приглашение?' },
+        { waitFor: "role=dialog >> text=Отозвать приглашение?" },
         { wait: 400 },
       ],
     },
@@ -4396,7 +4910,9 @@ export default {
       path: "/settings/family",
       steps: [
         ...toFields,
-        { waitFor: `${section("Поля профиля")} >> role=button[name="Добавить поле"]` },
+        {
+          waitFor: `${section("Поля профиля")} >> role=button[name="Добавить поле"]`,
+        },
         // The value type of «Последний визит к врачу»: the seed's fields are in.
         { waitFor: `${section("Поля профиля")} >> text=Дата` },
       ],
@@ -4421,7 +4937,11 @@ export default {
     {
       name: "settings-medicines",
       path: "/settings/medicines",
-      steps: [{ waitFor: `${section("Лекарства")} >> role=button[name="Добавить лекарство"]` }],
+      steps: [
+        {
+          waitFor: `${section("Лекарства")} >> role=button[name="Добавить лекарство"]`,
+        },
+      ],
     },
     {
       name: "settings-medicines-edit",
@@ -4735,7 +5255,7 @@ export default {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Кружки",
         },
-        { click: 'role=dialog >> text=TODO' },
+        { click: "role=dialog >> text=TODO" },
         { wait: 400 },
       ],
     },
@@ -5410,7 +5930,12 @@ export default {
       name: "lessons-empty",
       group: "Lessons",
       path: "/lessons",
-      steps: [{ waitFor: "text=Здесь будет видно, сколько оплаченных уроков осталось." }],
+      steps: [
+        {
+          waitFor:
+            "text=Здесь будет видно, сколько оплаченных уроков осталось.",
+        },
+      ],
     },
     // The Courses by person: Маша's (a long name cut on its second line), Петя's, then «Мои»; with
     // the paid Lessons left, a debt in red (#333).
@@ -5451,7 +5976,10 @@ export default {
         ...fillCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
         { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "12 500" },
         { select: 'role=dialog >> role=combobox[name="Валюта"]', value: "₽" },
-        { click: 'role=dialog >> role=group[name="Уже оплачено уроков"] >> role=button[name="Меньше уроков"]' },
+        {
+          click:
+            'role=dialog >> role=group[name="Уже оплачено уроков"] >> role=button[name="Меньше уроков"]',
+        },
         { wait: 300 },
       ],
     },
@@ -5548,9 +6076,15 @@ export default {
       steps: [
         ...editCourse("Плавание"),
         { fill: 'role=dialog >> role=textbox[name="Название"]', value: "" },
-        { fill: 'role=dialog >> input[name="appliesFrom"]', value: "2020-01-01" },
+        {
+          fill: 'role=dialog >> input[name="appliesFrom"]',
+          value: "2020-01-01",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
-        { waitFor: "role=dialog >> text=Дата — не раньше сегодняшней и не позже чем через год" },
+        {
+          waitFor:
+            "role=dialog >> text=Дата — не раньше сегодняшней и не позже чем через год",
+        },
         { wait: 300 },
       ],
     },
@@ -5622,7 +6156,10 @@ export default {
       steps: [
         ...openNewPaidCourse("Плавание", "120"),
         ...recordPayment,
-        { click: 'role=region[name="История"] >> role=button[name=/Отметила Анна/]' },
+        {
+          click:
+            'role=region[name="История"] >> role=button[name=/Отметила Анна/]',
+        },
         { waitFor: 'role=dialog >> role=button[name="Удалить оплату"]' },
         { wait: 300 },
       ],
@@ -5637,7 +6174,10 @@ export default {
         ...openNewPaidCourse("Плавание", "120"),
         ...openPayment,
         { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "0" },
-        { fill: 'role=dialog >> css=input[name="paidDay"]', value: "2020-01-01" },
+        {
+          fill: 'role=dialog >> css=input[name="paidDay"]',
+          value: "2020-01-01",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "role=dialog >> text=Дата — не позже сегодняшней" },
         { wait: 300 },
@@ -5667,10 +6207,16 @@ export default {
         saveSheet,
         openLesson("Ближайшие уроки", 1),
         chooseOutcome("Перенести"),
-        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(17) },
+        {
+          fill: 'role=dialog >> css=input[name="day"]',
+          value: dayFromToday(17),
+        },
         saveSheet,
         { click: 'role=button[name="Добавить урок"]' },
-        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(40) },
+        {
+          fill: 'role=dialog >> css=input[name="day"]',
+          value: dayFromToday(40),
+        },
         saveSheet,
         { waitFor: "text=Перенесён" },
         { eval: "window.scrollTo(0, 0)" },
@@ -5700,7 +6246,10 @@ export default {
         ...openNewPaidCourse("Плавание", ""),
         openLesson("Ближайшие уроки", 0),
         chooseOutcome("Перенести"),
-        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(9) },
+        {
+          fill: 'role=dialog >> css=input[name="day"]',
+          value: dayFromToday(9),
+        },
         { wait: 300 },
       ],
     },
@@ -5745,7 +6294,10 @@ export default {
         { click: "role=main >> role=link[name=/^Керамика/]" },
         startedWeeksAgo("Керамика", 1, 4),
         { click: 'role=button[name="Добавить урок"]' },
-        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(-3) },
+        {
+          fill: 'role=dialog >> css=input[name="day"]',
+          value: dayFromToday(-3),
+        },
         saveSheet,
         openLesson("История", 0),
         { waitFor: 'role=dialog >> role=button[name="Удалить урок"]' },
@@ -5851,7 +6403,10 @@ export default {
       steps: [
         ...addCourse("Плавание", "Маша", "Вторник"),
         ...openBreak("Плавание"),
-        { fill: 'role=dialog >> css=input[name="lastDay"]', value: "2020-01-01" },
+        {
+          fill: 'role=dialog >> css=input[name="lastDay"]',
+          value: "2020-01-01",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "role=dialog >> text=Последний день — не раньше" },
         { wait: 300 },
@@ -5918,7 +6473,9 @@ export default {
       name: "ideas-empty",
       group: "Ideas",
       path: "/ideas",
-      steps: [{ waitFor: "text=Идей пока нет. Что хочется улучшить в приложении?" }],
+      steps: [
+        { waitFor: "text=Идей пока нет. Что хочется улучшить в приложении?" },
+      ],
     },
     // Two of Анна's Ideas and one of Борис's, newest first, the footer and «Предложить идею» (#191).
     {
@@ -5937,8 +6494,14 @@ export default {
       fullPage: false,
       steps: [
         { click: SUGGEST },
-        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
-        { fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: "Вечером экран слепит." },
+        {
+          fill: 'role=dialog >> role=textbox[name="Коротко"]',
+          value: "Тёмная тема по расписанию",
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Подробнее"]',
+          value: "Вечером экран слепит.",
+        },
         { wait: 300 },
       ],
     },
@@ -6025,7 +6588,7 @@ export default {
       steps: [
         { waitFor: "text=Идей пока нет" },
         ...twoIdeas,
-        { click: 'role=link[name=/^Подарки ко дням рождения/]' },
+        { click: "role=link[name=/^Подарки ко дням рождения/]" },
         { waitFor: 'role=button[name="Удалить идею"]' },
       ],
     },
@@ -6035,7 +6598,11 @@ export default {
       group: "Ideas",
       path: "/ideas",
       isolate: true,
-      steps: [...ideaOfEachStatus, { click: "text=В работе · 2" }, { wait: 300 }],
+      steps: [
+        ...ideaOfEachStatus,
+        { click: "text=В работе · 2" },
+        { wait: 300 },
+      ],
     },
     // «Закрытые»: one done, one declined (Badge «Не будем») (#194).
     {
@@ -6070,7 +6637,11 @@ export default {
       group: "Ideas",
       path: "/ideas",
       isolate: true,
-      steps: [...ideaOfEachStatus, { click: `text=${segment}` }, ...openIdea(title)],
+      steps: [
+        ...ideaOfEachStatus,
+        { click: `text=${segment}` },
+        ...openIdea(title),
+      ],
     })),
     // A tap on «В работе»: «Перевести в «В работе»?» (#194).
     {
@@ -6119,7 +6690,7 @@ export default {
           "boris@example.com",
           "Хочу, чтобы тёмная включалась сама после заката.",
         ),
-        { click: 'role=link[name=/^Тёмная тема/]' },
+        { click: "role=link[name=/^Тёмная тема/]" },
         { waitFor: 'role=region[name="Обсуждение"]' },
         ...writeComment("Хорошая мысль, и в Настройках тоже."),
         ...writeComment("По закату или по часам, например с 21:00?", true),
@@ -6135,7 +6706,12 @@ export default {
         { waitFor: "text=Идей пока нет" },
         ...twoIdeas,
         ideaStatus("Подарки ко дням рождения детей", "discussing"),
-        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать: за неделю или за месяц?", { asksAuthor: true }),
+        ideaComment(
+          "Подарки ко дням рождения детей",
+          "boris@example.com",
+          "За сколько напоминать: за неделю или за месяц?",
+          { asksAuthor: true },
+        ),
         { click: "text=В работе · 1" },
         ...openIdea("Подарки ко дням рождения детей"),
         { waitFor: "text=Ждёт ответа" },
@@ -6153,8 +6729,14 @@ export default {
         ...suggestIdea("Общий чат"),
         ...openIdea("Общий чат"),
         { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
-        { click: 'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]' },
-        { fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]', value: "Для переписки уже есть мессенджеры." },
+        {
+          click:
+            'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]',
+        },
+        {
+          fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]',
+          value: "Для переписки уже есть мессенджеры.",
+        },
         { wait: 300 },
       ],
     },
@@ -6169,10 +6751,21 @@ export default {
         ...suggestIdea("Общий чат"),
         ...openIdea("Общий чат"),
         { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
-        { click: 'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]' },
-        { fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]', value: "Для переписки уже есть мессенджеры." },
-        { click: 'role=dialog[name="Почему не будем?"] >> role=button[name="Готово"]' },
-        { waitFor: 'role=group[name="Статус"] >> role=button[name="Не будем"]' },
+        {
+          click:
+            'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]',
+        },
+        {
+          fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]',
+          value: "Для переписки уже есть мессенджеры.",
+        },
+        {
+          click:
+            'role=dialog[name="Почему не будем?"] >> role=button[name="Готово"]',
+        },
+        {
+          waitFor: 'role=group[name="Статус"] >> role=button[name="Не будем"]',
+        },
       ],
     },
     // The list: comment counts (one, two, five) and «Ждёт ответа» (#192).
@@ -6185,14 +6778,34 @@ export default {
         { waitFor: "text=Идей пока нет" },
         borisIdea,
         ...twoIdeas,
-        ideaComment("Тёмная тема по расписанию", "boris@example.com", "Можно по часам.", { minutesAgo: 50 }),
+        ideaComment(
+          "Тёмная тема по расписанию",
+          "boris@example.com",
+          "Можно по часам.",
+          { minutesAgo: 50 },
+        ),
         ...[1, 2].map((n) =>
-          ideaComment("Напоминать, когда заканчивается лекарство", "boris@example.com", `Мысль ${n}`, { minutesAgo: 40 - n }),
+          ideaComment(
+            "Напоминать, когда заканчивается лекарство",
+            "boris@example.com",
+            `Мысль ${n}`,
+            { minutesAgo: 40 - n },
+          ),
         ),
         ...[1, 2, 3, 4].map((n) =>
-          ideaComment("Подарки ко дням рождения детей", "anna@example.com", `Заметка ${n}`, { minutesAgo: 30 - n }),
+          ideaComment(
+            "Подарки ко дням рождения детей",
+            "anna@example.com",
+            `Заметка ${n}`,
+            { minutesAgo: 30 - n },
+          ),
         ),
-        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать?", { asksAuthor: true, minutesAgo: 1 }),
+        ideaComment(
+          "Подарки ко дням рождения детей",
+          "boris@example.com",
+          "За сколько напоминать?",
+          { asksAuthor: true, minutesAgo: 1 },
+        ),
         { waitFor: "text=Ждёт ответа" },
       ],
     },
@@ -6205,7 +6818,7 @@ export default {
       steps: [
         { waitFor: "text=Идей пока нет" },
         borisIdea,
-        { click: 'role=link[name=/^Тёмная тема/]' },
+        { click: "role=link[name=/^Тёмная тема/]" },
         { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
       ],
     },
@@ -6227,18 +6840,14 @@ export default {
       group: "Links",
       path: "/links",
       isolate: true,
-      steps: [
-        fillLinks,
-      ],
+      steps: [fillLinks],
     },
     // Only «Моё», which every Member starts with.
     {
       name: "links-starting",
       group: "Links",
       path: "/links",
-      steps: [
-        { waitFor: "role=link[name=/^Моё/]" },
-      ],
+      steps: [{ waitFor: "role=link[name=/^Моё/]" }],
     },
     // No Folder at all: the offer to make one.
     {
@@ -6246,9 +6855,7 @@ export default {
       group: "Links",
       path: "/links",
       isolate: true,
-      steps: [
-        ...noFolder,
-      ],
+      steps: [...noFolder],
     },
     // The search: each Link found names its Folder.
     {
@@ -6280,9 +6887,7 @@ export default {
       group: "Links",
       path: "/links",
       isolate: true,
-      steps: [
-        ...cinemaFolder,
-      ],
+      steps: [...cinemaFolder],
     },
     // The same with previews (#263): two pictures, a page's title for a Link without its own, and
     // the Instagram Link, whose page gives nothing.
@@ -6426,7 +7031,10 @@ export default {
       fullPage: false,
       steps: [
         { click: 'role=button[name="Новая папка"]' },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Подарки" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Подарки",
+        },
         { click: 'role=dialog >> role=button[name="Иконка"]' },
         { click: 'role=radio[name="Подарок"]' },
         { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
@@ -6443,9 +7051,18 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Дюна, трейлер" },
-        { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Посмотреть вместе" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Адрес"]',
+          value: "https://youtu.be/dune",
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Дюна, трейлер",
+        },
+        {
+          fill: 'role=dialog >> role=textbox[name="Заметка"]',
+          value: "Посмотреть вместе",
+        },
         { wait: 400 },
       ],
     },
@@ -6458,7 +7075,10 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "дюна трейлер" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Адрес"]',
+          value: "дюна трейлер",
+        },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "text=Нужен адрес сайта" },
         { wait: 400 },
@@ -6488,13 +7108,18 @@ export default {
       steps: [
         fillLinks,
         NEW_LINK,
-        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Адрес"]',
+          value: "https://youtu.be/dune",
+        },
         async (page, { sql }) => {
           await sql("UPDATE folder SET deleted = true WHERE starting;");
           // The connection back, the app pulls.
           await page.context().setOffline(true);
           await page.context().setOffline(false);
-          await page.locator("option", { hasText: "Выберите папку" }).waitFor({ state: "attached" });
+          await page
+            .locator("option", { hasText: "Выберите папку" })
+            .waitFor({ state: "attached" });
         },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "role=dialog >> role=alert" },
@@ -6641,9 +7266,22 @@ export default {
     },
     // …and on the screen of each.
     linkDownload("link-downloading", "/^Дюна/", "Скачиваем видео…"),
-    linkDownload("link-download-waiting", "/^Дюна/", "Видео скачается позже", waitingForHome),
-    linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
-    linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
+    linkDownload(
+      "link-download-waiting",
+      "/^Дюна/",
+      "Видео скачается позже",
+      waitingForHome,
+    ),
+    linkDownload(
+      "link-download-failed",
+      "/^Как снимали/",
+      "Не получилось скачать",
+    ),
+    linkDownload(
+      "link-download-too-large",
+      "/^Афиша/",
+      "Видео слишком большое",
+    ),
     linkDownload("link-download-long", "/zelyonaya/", "Скачать"),
     // What the server keeps of a Link's page (#308): in a Folder's rows, on the Link's screen, to read.
     {
@@ -6658,7 +7296,11 @@ export default {
     keptPageLink("link-kept-saving", "/^Маршрут/", "Сохраняем пост…"),
     keptPageLink("link-kept-later", "/^Как собрать/", "Пост сохранится позже"),
     keptPageLink("link-kept-failed", "/^Чем кормить/", "Не получилось скачать"),
-    keptPageLink("link-kept-incomplete", "/^Закваска/", "Сохранено не полностью"),
+    keptPageLink(
+      "link-kept-incomplete",
+      "/^Закваска/",
+      "Сохранено не полностью",
+    ),
     keptPageLink(
       "link-reading",
       "/^Что взять/",
@@ -6667,8 +7309,18 @@ export default {
       { waitFor: 'role=heading[level=1][name="olga.hike · 25 постов"]' },
     ),
     // «⋯» of a Link and its Kept page (#315): with one, the question, without one, a failed second try.
-    keptPageLink("link-kept-menu", "/^Когда сажать/", "dom.i.sad", ...keptPageMenu),
-    keptPageLink("link-kept-delete", "/^Когда сажать/", "dom.i.sad", ...askToDeleteKeptPage),
+    keptPageLink(
+      "link-kept-menu",
+      "/^Когда сажать/",
+      "dom.i.sad",
+      ...keptPageMenu,
+    ),
+    keptPageLink(
+      "link-kept-delete",
+      "/^Когда сажать/",
+      "dom.i.sad",
+      ...askToDeleteKeptPage,
+    ),
     keptPageLink(
       "link-kept-deleted-menu",
       "/^Когда сажать/",
@@ -6679,7 +7331,12 @@ export default {
       LIST_MENU,
       { waitFor: 'role=menuitem[name="Скачать"]' },
     ),
-    keptPageLink("link-kept-again-failed", "/^Когда сажать/", "dom.i.sad", gotAgainInVain),
+    keptPageLink(
+      "link-kept-again-failed",
+      "/^Когда сажать/",
+      "dom.i.sad",
+      gotAgainInVain,
+    ),
     // The pictures of a post (#310): in rows, on the Link's screen, under their posts to read.
     {
       name: "folder-post-pictures",
@@ -6690,13 +7347,23 @@ export default {
     },
     postPicturesLink("link-post-carousel", "/^Зимние мульт/", picturesDrawn),
     {
-      ...postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
+      ...postPicturesLink(
+        "link-post-video-cover",
+        "/^Зимние мульт/",
+        swipeStrip,
+        picturesDrawn,
+      ),
       // Chrome moves a strip back to its start for a full-page shot.
       fullPage: false,
     },
     // A picture full screen (#311), and one not seen yet, without a connection.
     {
-      ...postPicturesLink("link-picture-viewer", "/^Зимние мульт/", picturesDrawn, viewPictures),
+      ...postPicturesLink(
+        "link-picture-viewer",
+        "/^Зимние мульт/",
+        picturesDrawn,
+        viewPictures,
+      ),
       fullPage: false,
     },
     {
@@ -6733,7 +7400,11 @@ export default {
     },
     postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
     postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
-    postPicturesLink("link-post-telegram", "/^Библиотека на Лесной/", picturesDrawn),
+    postPicturesLink(
+      "link-post-telegram",
+      "/^Библиотека на Лесной/",
+      picturesDrawn,
+    ),
     postPicturesLink(
       "link-reading-pictures",
       "/^Зимний поход/",
@@ -6750,8 +7421,12 @@ export default {
       isolate: true,
       steps: [...cinemaFolder, keptArticles],
     },
-    articleLink("link-article-menu", "/^Горка/", LIST_MENU, { waitFor: SAVE_ARTICLE }),
-    articleLink("link-article", "/^Как выбрать/", { waitFor: "text=Читать полностью" }),
+    articleLink("link-article-menu", "/^Горка/", LIST_MENU, {
+      waitFor: SAVE_ARTICLE,
+    }),
+    articleLink("link-article", "/^Как выбрать/", {
+      waitFor: "text=Читать полностью",
+    }),
     articleLink(
       "link-article-reading",
       "/^Как выбрать/",
@@ -6759,8 +7434,12 @@ export default {
       { waitFor: 'role=heading[level=1][name="Вера Колесова"]' },
       picturesDrawn,
     ),
-    articleLink("link-article-saving", "/^Рассада/", { waitFor: "text=Сохраняем текст…" }),
-    articleLink("link-article-failed", "/^Почему первый/", { waitFor: "text=Попробовать ещё раз" }),
+    articleLink("link-article-saving", "/^Рассада/", {
+      waitFor: "text=Сохраняем текст…",
+    }),
+    articleLink("link-article-failed", "/^Почему первый/", {
+      waitFor: "text=Попробовать ещё раз",
+    }),
     articleLink(
       "link-article-nothing",
       "/^Горка/",
@@ -6798,7 +7477,10 @@ export default {
       "link-post-video-unavailable",
       "/^Первые лыжи/",
       ...addPostVideo(26),
-      (_, { sql }) => sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;"),
+      (_, { sql }) =>
+        sql(
+          "UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;",
+        ),
       openToRead,
       { waitFor: "text=Видео недоступно" },
     ),
@@ -6845,7 +7527,9 @@ export default {
         { click: "role=link[name=/^Дюна/]" },
         ...addVideo,
         async (page, { sql }) => {
-          await sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;");
+          await sql(
+            "UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;",
+          );
           await page.reload();
         },
         { waitFor: "text=Видео недоступно" },
@@ -6883,7 +7567,10 @@ export default {
       steps: [
         ...filmWithVideo,
         { waitFor: 'role=button[name="Сохранить на устройство"]' },
-        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+        (page) =>
+          page
+            .getByRole("button", { name: "Удалить видео" })
+            .scrollIntoViewIfNeeded(),
       ],
     },
     {
@@ -6897,7 +7584,10 @@ export default {
         videoReads(),
         { click: 'role=button[name="Сохранить на устройство"]' },
         { waitFor: 'role=progressbar[name="Сохраняем на устройство"]' },
-        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+        (page) =>
+          page
+            .getByRole("button", { name: "Удалить видео" })
+            .scrollIntoViewIfNeeded(),
       ],
     },
     {
@@ -6929,7 +7619,10 @@ export default {
         (page) => page.context().setOffline(true),
         { click: 'role=button[name="Сохранить на устройство"]' },
         { waitFor: "text=Продолжим, когда появится интернет" },
-        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+        (page) =>
+          page
+            .getByRole("button", { name: "Удалить видео" })
+            .scrollIntoViewIfNeeded(),
       ],
     },
     {
@@ -6943,7 +7636,10 @@ export default {
         videoReads(500),
         { click: 'role=button[name="Сохранить на устройство"]' },
         { waitFor: "text=Не получилось сохранить" },
-        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+        (page) =>
+          page
+            .getByRole("button", { name: "Удалить видео" })
+            .scrollIntoViewIfNeeded(),
       ],
     },
     {
@@ -6955,7 +7651,10 @@ export default {
       steps: [
         ...filmWithVideo,
         ...saveOnDevice,
-        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+        (page) =>
+          page
+            .getByRole("button", { name: "Удалить видео" })
+            .scrollIntoViewIfNeeded(),
       ],
     },
     {
@@ -6974,7 +7673,9 @@ export default {
           await page.context().setOffline(true);
           await page.getByRole("link", { name: /^Дюна/ }).click();
         },
-        { waitFor: "text=/^Чтобы посмотреть видео, нужен интернет. Сохраните/" },
+        {
+          waitFor: "text=/^Чтобы посмотреть видео, нужен интернет. Сохраните/",
+        },
       ],
     },
     {
@@ -7012,7 +7713,7 @@ export default {
       steps: [
         ...filmWithVideo,
         ...saveOnDevice,
-        (page) => page.goto(new URL("/settings", page.url()).href),
+        (page) => page.goto(new URL("/links", page.url()).href),
         { waitFor: "role=link[name=/^Видео на устройстве/]" },
       ],
     },
@@ -7025,14 +7726,14 @@ export default {
       steps: [
         ...filmWithVideo,
         ...saveOnDevice,
-        (page) => page.goto(new URL("/settings/videos", page.url()).href),
+        (page) => page.goto(new URL("/links/videos", page.url()).href),
         { waitFor: 'role=button[name="Убрать все"]' },
       ],
     },
     {
       name: "settings-device-videos-none",
       group: "Links",
-      path: "/settings/videos",
+      path: "/links/videos",
       isolate: true,
       initScript: underWorker,
       steps: [
@@ -7095,7 +7796,10 @@ export default {
         { waitFor: "role=link[name=/^Моё/]" },
         ...sendVideo({
           ...VIDEO_FILE,
-          buffer: Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1"),
+          buffer: Buffer.from(
+            VIDEO.toString("latin1").replace("avc1", "mp4v"),
+            "latin1",
+          ),
         }),
         { waitFor: "text=/^Подойдёт только видео/" },
       ],
@@ -7165,7 +7869,10 @@ export default {
       fullPage: false,
       steps: [
         { click: 'role=banner >> role=button[name="Новый рецепт"]' },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Шакшука" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Шакшука",
+        },
         { wait: 400 },
       ],
     },
@@ -7185,7 +7892,10 @@ export default {
       steps: [
         ...coveredRecipes,
         { click: "text=Избранные" },
-        { waitFor: 'role=list[name="Избранные"] >> role=link[name=/^Плов/] >> img[src^="blob:"]' },
+        {
+          waitFor:
+            'role=list[name="Избранные"] >> role=link[name=/^Плов/] >> img[src^="blob:"]',
+        },
       ],
     },
     // A Recipe with a cover, its form, and the form after a file that is no photo (#253).
@@ -7194,14 +7904,22 @@ export default {
       group: "Recipes",
       path: "/recipes",
       isolate: true,
-      steps: [...coveredRecipes, ...openRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+      steps: [
+        ...coveredRecipes,
+        ...openRecipe("Борщ"),
+        { waitFor: 'role=main >> img[src^="blob:"]' },
+      ],
     },
     {
       name: "recipe-edit-cover",
       group: "Recipes",
       path: "/recipes",
       isolate: true,
-      steps: [...coveredRecipes, ...editRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+      steps: [
+        ...coveredRecipes,
+        ...editRecipe("Борщ"),
+        { waitFor: 'role=main >> img[src^="blob:"]' },
+      ],
     },
     {
       name: "recipe-edit-cover-refused",
@@ -7211,7 +7929,11 @@ export default {
       steps: [
         ...allRecipes,
         ...editRecipe("Котлеты из индейки"),
-        chooseCover({ name: "рецепт.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") }),
+        chooseCover({
+          name: "рецепт.gif",
+          mimeType: "image/gif",
+          buffer: Buffer.from("GIF89a"),
+        }),
         { waitFor: "text=Подойдёт только фото в формате JPEG или PNG" },
       ],
     },
@@ -7293,7 +8015,8 @@ export default {
         { waitFor: 'role=checkbox[name="Говядина"]' },
         async (page) => {
           const toBuy = page.getByRole("region", { name: "Купить" });
-          for (const row of await toBuy.locator("label").all()) await row.click();
+          for (const row of await toBuy.locator("label").all())
+            await row.click();
         },
         { waitFor: 'role=dialog >> role=button[name="Готово"]' },
         { wait: 400 },
@@ -7339,7 +8062,12 @@ export default {
       group: "Recipes",
       path: "/recipes",
       isolate: true,
-      steps: [recipesModuleOn, ...dinnersOnGroceries(["Борщ"]), CHIPS, { wait: 400 }],
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(["Борщ"]),
+        CHIPS,
+        { wait: 400 },
+      ],
     },
     {
       name: "list-recipe-chips",
@@ -7388,7 +8116,11 @@ export default {
       group: "Recipes",
       path: "/recipes",
       isolate: true,
-      steps: [...dinnersOnGroceries(["Борщ"]), { waitFor: 'role=textbox[name="Товар «Говядина»"]' }, { wait: 400 }],
+      steps: [
+        ...dinnersOnGroceries(["Борщ"]),
+        { waitFor: 'role=textbox[name="Товар «Говядина»"]' },
+        { wait: 400 },
+      ],
     },
     // Its form: filled, with only a name, reordering the Ingredients, and one's sheet (#252).
     {
@@ -7483,7 +8215,13 @@ export default {
       path: "/settings/assistants/actions",
       initScript: answerFetch("/api/assistants/actions", {
         actions: [
-          { id: "1", assistant: "UNKNOWN", at: "2026-12-20T10:00:00Z", summary: "", url: "/" },
+          {
+            id: "1",
+            assistant: "UNKNOWN",
+            at: "2026-12-20T10:00:00Z",
+            summary: "",
+            url: "/",
+          },
         ],
         more: false,
       }),

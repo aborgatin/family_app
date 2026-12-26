@@ -15,7 +15,7 @@ import { syncServer } from '@/test/syncServer';
 // Member's keys, a new one shown once, and revoking; and when its row shows in «Настройки».
 
 const TITLE = 'Команда «В Семью»';
-const SCREEN = '/settings/shortcut';
+const SCREEN = '/settings/assistants';
 const NO_CONNECTION = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
 
 // 18:20 in Moscow, where every test runs.
@@ -50,7 +50,7 @@ function withKeys(...keys: ShortcutKeyFixture[]) {
   return fake;
 }
 
-const keysGroup = () => screen.findByRole('region', { name: 'Ключи' });
+const keysGroup = () => screen.findByRole('region', { name: TITLE });
 
 /** Opens «Новый ключ» and returns its sheet. */
 async function newKeySheet(user: UserEvent) {
@@ -66,6 +66,10 @@ async function createKey(user: UserEvent, name: string) {
 }
 
 describe('Settings «Команда «В Семью»»', () => {
+  beforeEach(() => {
+    syncServer.seed('module_choice', [moduleChoiceRow('links', { shown: true })]);
+  });
+
   it('lists the keys with when each was created and last used', async () => {
     withKeys(pad, phone);
     renderApp(SCREEN);
@@ -98,7 +102,7 @@ describe('Settings «Команда «В Семью»»', () => {
 
     const created = await createKey(user, ' iPad ');
 
-    expect(sectionNames()).toEqual(['Новый ключ', 'Ключи']);
+    expect(sectionNames()).toEqual(['Подключить', 'Новый ключ', TITLE]);
     expect(within(created).getByText(NEW_KEY)).toBeInTheDocument();
     expect(within(created).getByText(/Ключ виден только сейчас/)).toBeInTheDocument();
     expect(
@@ -208,25 +212,21 @@ describe('Settings «Команда «В Семью»»', () => {
   });
 });
 
-describe('the row «Команда «В Семью»» in «Настройки»', () => {
-  const row = () => screen.queryByRole('link', { name: TITLE });
+describe('«Команда «В Семью»» in «Подключения»', () => {
+  const group = () => screen.queryByRole('region', { name: TITLE });
 
-  it('shows while «Ссылки» is on, without any key, and opens the screen', async () => {
-    const user = userEvent.setup();
+  it('shows while «Ссылки» is on, without any key', async () => {
     syncServer.seed('module_choice', [moduleChoiceRow('links', { shown: true })]);
-    const app = renderApp('/settings');
+    renderApp(SCREEN);
 
-    await user.click(await screen.findByRole('link', { name: TITLE }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
-    expect(app.location()).toBe(SCREEN);
+    expect(await screen.findByRole('region', { name: TITLE })).toBeInTheDocument();
   });
 
   it('shows with «Ссылки» off while the Member has a key', async () => {
     withKeys(phone);
-    renderApp('/settings');
+    renderApp(SCREEN);
 
-    expect(await screen.findByRole('link', { name: TITLE })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: TITLE })).toBeInTheDocument();
   });
 
   it('is not there with «Ссылки» off and no key', async () => {
@@ -237,14 +237,14 @@ describe('the row «Команда «В Семью»» in «Настройки»
         return HttpResponse.json([]);
       }),
     );
-    renderApp('/settings');
+    renderApp(SCREEN);
 
-    await screen.findByRole('link', { name: 'Главный экран' });
+    await screen.findByRole('heading', { level: 1, name: 'Подключения' });
     await waitFor(() => {
       expect(answered).toBe(true);
     });
     // Let the screen take the answer in.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(row()).not.toBeInTheDocument();
+    expect(group()).not.toBeInTheDocument();
   });
 });

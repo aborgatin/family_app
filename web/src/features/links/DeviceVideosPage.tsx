@@ -12,16 +12,16 @@ import {
   useEditableList,
 } from '@/shared/ui';
 import { removeAllFromDevice, removeFromDevice, useDeviceVideos } from './deviceVideos';
-import { linkPath } from './linksPaths';
+import { LINKS_PATH, linkPath } from './linksPaths';
 import { shownName, useLinks } from './useLinks';
 
 /**
- * Settings «Видео на устройстве» (`/settings/videos`, spec #290): the Links whose video is saved on
+ * «Видео на устройстве» (`/links/videos`, spec #290): the Links whose video is saved on
  * this device, the largest first, each opening its Link; «Убрать» (a swipe, right-click or
  * «Изменить») takes one off at once, «Убрать все» asks. The Family's videos stay. All from the
  * device, so the same offline.
  */
-export function DeviceVideosPage({ settingsPath }: { settingsPath: string }) {
+export function DeviceVideosPage() {
   const { t } = useTranslation();
   const { load } = useLinks();
   const { copies } = useDeviceVideos();
@@ -43,7 +43,7 @@ export function DeviceVideosPage({ settingsPath }: { settingsPath: string }) {
   return (
     <Page
       title={title}
-      back={{ to: settingsPath, title: t('settings.title') }}
+      back={{ to: LINKS_PATH, title: t('links.title') }}
       {...(videos.length > 0 && { actions: <EditButton {...list.edit} /> })}
     >
       {!loading && videos.length === 0 ? (

@@ -39,11 +39,5 @@ export function searchPath(text: string): string {
   return `${LINKS_PATH}?${new URLSearchParams({ [SEARCH_PARAM]: text }).toString()}`;
 }
 
-/**
- * Settings «Команда «В Семью»», the Shortcut keys (#266); under `/settings`, whose feature imports
- * this one, so the prefix is written out here.
- */
-export const SHORTCUT_SETTINGS_PATH = '/settings/shortcut';
-
-/** Settings «Видео на устройстве», the Device copies (#297); written out for the same reason. */
-export const DEVICE_VIDEOS_PATH = '/settings/videos';
+/** «Видео на устройстве», the Device copies (#297), from the row at the end of «Ссылки». */
+export const DEVICE_VIDEOS_PATH = '/links/videos';

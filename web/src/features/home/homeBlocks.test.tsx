@@ -144,6 +144,7 @@ describe('The blocks on the screen «Главный экран»', () => {
 
     // Settings is the way back.
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: 'Оформление' }));
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
     await expectBlockRows(['Разделы off', 'Сегодня off', 'Закреплённые on']);
     for (const name of ['Разделы', 'Сегодня']) await user.click(await homeChoiceSwitch(name));
