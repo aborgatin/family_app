@@ -340,15 +340,29 @@ final class ArticleText {
           entry.select("ul, ol").stream()
               .filter(one -> !one.equals(entry) && isNextWithin(one, entry, list))
               .toList();
-      Element own = entry.clone();
-      own.select("ul, ol").stream().filter(one -> !one.equals(own)).forEach(Node::remove);
-      String said = line(own.text());
+      String said = line(withoutLists(entry).text());
       if (!said.isEmpty()) {
         lines.add(indent + (number > 0 ? number++ + ". " : "• ") + said);
       }
       inner.forEach(one -> lines.addAll(entries(one, indent + "  ")));
     }
     return lines;
+  }
+
+  /**
+   * A copy of the element without the lists in it. Taking them out of a whole copy one by one would
+   * move all that follow each time: seconds for a page of countless lists.
+   */
+  private static Element withoutLists(Element element) {
+    Element copy = element.shallowClone();
+    for (Node child : element.childNodes()) {
+      if (!(child instanceof Element inner)) {
+        copy.appendChild(child.clone());
+      } else if (!inner.is("ul, ol")) {
+        copy.appendChild(withoutLists(inner));
+      }
+    }
+    return copy;
   }
 
   /** Whether no other list is between; a page may write a list right in a list, as its entry. */
