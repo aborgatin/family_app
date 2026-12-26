@@ -95,7 +95,9 @@ describe('an unknown address', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     app = updatingApp({ check: 'hangs' });
     renderApp(UNKNOWN);
-    await screen.findByText('Обновляем приложение…');
+    await waitFor(() => {
+      expect(app?.update).toHaveBeenCalled();
+    });
 
     app.newWorkerTakesOver();
     expect(app.reload).toHaveBeenCalledTimes(1);

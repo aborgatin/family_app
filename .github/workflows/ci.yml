@@ -353,6 +353,11 @@ jobs:
             ${{ env.IMAGE }}:latest
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
+      # Installing ffmpeg for arm64 under QEMU takes minutes, so its layers are cached, for a week at
+      # most: it reads strangers' files, and needs Debian's security updates.
+      - name: The week, for the downloader's ffmpeg
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >>"$GITHUB_OUTPUT"
       - name: Build and push the downloader, under the same tags
         uses: docker/build-push-action@v6
         with:
@@ -363,3 +368,6 @@ jobs:
             ${{ env.IMAGE }}-downloader:${{ github.sha }}
             ${{ env.IMAGE }}-downloader:latest
           labels: org.opencontainers.image.revision=${{ github.sha }}
+          build-args: FFMPEG_AS_OF=${{ steps.week.outputs.week }}
+          cache-from: type=gha,scope=downloader
+          cache-to: type=gha,scope=downloader,mode=max
