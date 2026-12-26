@@ -2,7 +2,7 @@
 
 You bring one branch into the integration branch, checked. Your prompt names the branch, its ticket, the spec, the integration branch, the implementer's report and, when `main` has to come in, that too. The merge is done when every criterion is visibly met in the diff and the gate has pushed.
 
-Nobody watches your run, so a call that asks for approval is refused: change files with Write or Edit, give each Bash call one job, remove only what you made, by its literal path. Name every branch you create `ab-<kebab-case>`. For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"), everything you write follows its **privacy rule**.
+Read `docs/agents/ticket-checks.md` first: how to run things here, and the checks you verify. For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"), everything you write follows its **privacy rule**.
 
 ## 1. Merge locally
 
@@ -12,7 +12,7 @@ Work on a local branch from `origin/<integration>` and merge the ticket's branch
 
 ## 2. Check the diff
 
-Read of each doc the `## Contents` index, then only the parts for this area. Fix each gap you find, or report it:
+Fix each gap you find, or report it:
 
 - the ticket's acceptance criteria, and the spec sections they cite;
 - the shared checks in `docs/agents/ticket-checks.md`;

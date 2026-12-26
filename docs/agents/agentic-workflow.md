@@ -129,9 +129,6 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
 **Usage budget** (from the M1 retro): a run takes hours and the claude.ai 5-hour usage limit
 stops every running agent at once. The skill:
 
-- runs `watch-stalls.py`, which ends when a subagent's tool call has had no result for 6 minutes, so
-  a hung agent is stopped and resumed; a subagent's permission prompt is denied at once by a hook
-  (`.claude/hooks/no-waiting-subagent.sh`);
 - runs `caffeinate` so the Mac doesn't sleep while unattended;
 - checks usage with `.claude/skills/implement-spec/usage.sh` before every agent it starts (it
   reads the Claude Code OAuth token from the macOS Keychain; macOS only, never prints the token).
@@ -140,6 +137,10 @@ stops every running agent at once. The skill:
 - runs `watch-usage.sh 85` in the background; at 85% it starts nothing new, lets running agents
   finish, posts a resume note on the draft PR, waits for the reset, then continues stopped
   agents with SendMessage.
+
+**Hung agents** (from the #305 retro): a subagent's permission prompt is denied at once by a hook
+(`.claude/hooks/no-waiting-subagent.sh`), and the skill runs `watch-stalls.py`, which ends when a
+subagent's tool call has had no result for 6 minutes, so the agent is stopped and resumed.
 
 For a single ticket outside a milestone: `/implement #<ticket>` (user-only), on a branch off
 `main`.

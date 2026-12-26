@@ -20,7 +20,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 A task notification other than an agent's final report gets tool calls or an empty turn from you, no text. One saying that an agent "is waiting on its own background work" is not its report: the agent runs a check in the background and resumes by itself, so wait for its next notification. Wait for a PR's CI in the background too, ending your turn.
 
-Each implementer is briefed by [`IMPLEMENTER.md`](IMPLEMENTER.md) and each merger by [`MERGER.md`](MERGER.md), both beside this file. A spawn prompt says "Read <the brief's absolute path> and follow it", then only what is particular: the ticket, the spec, the branches, the decisions made since the ticket was written. It names no shared values (a migration version, a port, a file name): those come from the integration branch tip at merge time.
+Each implementer is briefed by [`IMPLEMENTER.md`](IMPLEMENTER.md) and each merger by [`MERGER.md`](MERGER.md), both beside this file. A spawn prompt says "Read <the brief's absolute path> and follow it", then only what is particular: the ticket, the spec, the branches, the decisions made since the ticket was written. Shared values are the implementer's to pick.
 
 ## Usage budget
 
@@ -46,13 +46,13 @@ An agent whose call hangs says nothing, so run `watch-stalls.py` (next to this f
 
 2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 
-3. Create the integration branch on the remote straight from `origin/main`, without a local branch or checkout: `git push origin origin/main:refs/heads/<integration>`. It fails if the name is already taken on the remote; pick another name rather than reuse it. A branch checked out in one worktree can't be checked out in another, and every merger needs it. Mergers work on a local branch from `origin/<integration>`, and only the merge gate (`MERGER.md`) pushes it. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
+3. Create the integration branch on the remote straight from `origin/main`, without a local branch or checkout: `git push origin origin/main:refs/heads/<integration>`. It fails if the name is already taken on the remote; pick another name rather than reuse it. A branch checked out in one worktree can't be checked out in another, and every merger needs it. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
 
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Keep a **spawn ledger**: the agent id of every subagent you start in a worktree, as you start it. Before starting two frontier tickets together, compare the new pieces their tickets name (as `to-tickets` step 3c lists them): when both name the same one, start one now and the other after it merges.
 
 5. Once an **implementer subagent** completes, merge its work to the integration branch with a fresh **merger subagent**, passing on the implementer's report.
 
-   Before you spawn it, `git fetch origin` and see whether `main` got migrations: `git diff --name-only origin/<integration>...origin/main -- backend/src/main/resources/db/migration`. If it prints any, this merge brings `main` in and renumbers ours: say so in the prompt.
+   Before you spawn it, `git fetch origin` and see whether `main` got migrations: `git diff --name-only origin/<integration>...origin/main -- backend/src/main/resources/db/migration`. If it prints any, say in the prompt that `main` has to come in.
 
    After each merge, wait in the background for the draft PR's CI (`docs/agents/ticket-checks.md` "Time limits" has the command). When it is red, start no other merge until you know why: read the failed job's log, and have a flaky or broken test fixed in the next merge. A run cancelled by a newer push doesn't count; wait for the newer one.
 

@@ -11,7 +11,7 @@
 #   - in mode `default`, for a file written by a script in Bash;
 #   - in mode `bypassPermissions` too, for the built-in safety check on removals. It was raised with a
 #     command the check can't parse (a zsh-only expansion, removing nothing), not with a removal.
-# A call that hangs without a prompt is not this hook's: implement-spec's watch-stalls.sh finds it.
+# A call that hangs without a prompt is not this hook's: implement-spec's watch-stalls.py finds it.
 #
 # Reads the hook's JSON on stdin; prints the decision, or nothing to leave the prompt alone.
 #

@@ -1199,9 +1199,9 @@ with only `notificationsEnabled`, online only; `memberChanged` updates the sessi
 «Списки, которые меняет другой взрослый, напоминания о сроках задач и новое в приложении.»
 (Announcements, spec #120, go to the same switch), replaced by the
 auto-save failure while there is one. The group after it is the New Ideas switch «Новые идеи»
-(`NewIdeasSection`, Ideas below), disabled with «Работает, когда включены уведомления.» while this
-switch is off. Below the switch, by this device's state (`readPushState()` from `@/shared/push`,
-read when the screen opens):
+(`NewIdeasSection`, [Ideas](#ideas)), disabled with «Работает, когда включены уведомления.» while
+this switch is off. Below the switch, by this device's state (`readPushState()` from
+`@/shared/push`, read when the screen opens):
 
 - `unavailable` (no `Notification`, `PushManager` or `serviceWorker`: Safari on iPhone outside
   the installed app has none): the footer «Чтобы получать уведомления на iPhone, добавьте

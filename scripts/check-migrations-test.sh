@@ -177,6 +177,11 @@ renumber V3__ours3.sql V8__ours3.sql
 renumber V4__ours4.sql V9__ours4.sql
 expect pass "main went past the versions without taking them" integration main
 
+new_run renumbered-twice V3__theirs.sql
+renumber_both
+cp "$dir/V4__ours3.sql" "$dir/V6__ours3.sql"
+expect fail "a migration renumbered into two copies" integration main
+
 new_run out-of-order V3__theirs.sql
 renumber V3__ours3.sql V5__ours3.sql
 expect fail "a renumbering that changes the order" integration main

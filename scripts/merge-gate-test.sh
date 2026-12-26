@@ -121,15 +121,29 @@ SH
   within 10 test -L "$dir/queue/turn-1"
 }
 
+# start_gate: the gate in the background, its pid in $gate_run; finish_gate waits for its end.
+start_gate() {
+  "$dir/work/scripts/merge-gate.sh" ab-integration >"$dir/out" 2>&1 &
+  gate_run=$!
+}
+finish_gate() {
+  status=0
+  wait "$gate_run" || status=$?
+}
+ended() { ! kill -0 "$gate_run" 2>/dev/null; }
+release_turn() {
+  touch "$dir/go"
+  wait "$holder"
+  holder=""
+}
+
 new_case waits
 hold_turn
-gate ab-integration &
-gate_run=$!
+start_gate
 expect "it waits for its turn" within 10 says "waiting for its turn"
 other_merges other.txt meanwhile
-touch "$dir/go"
-wait "$gate_run" "$holder"
-holder=""
+release_turn
+finish_gate
 expect "a tip that moved while it waited is in what it checks" grep -qx other.txt "$dir/checked"
 expect "and both are on the branch" on_tip other.txt
 expect "with its own work" on_tip work.txt
@@ -140,8 +154,7 @@ hold_turn
 "$dir/work/scripts/check.sh" >"$dir/first-check" 2>&1 &
 check_run=$!
 within 10 grep -q "waiting for its turn" "$dir/first-check"
-"$dir/work/scripts/merge-gate.sh" ab-integration >"$dir/out" 2>&1 &
-gate_run=$!
+start_gate
 within 10 says "waiting for scripts/check.sh" || true
 touch "$dir/go"
 expect "it and a check.sh of its own worktree don't wait for each other" within 15 on_tip work.txt
@@ -176,21 +189,6 @@ main_merges() { # main_merges <file> <text>: a commit lands on main
   commit "$dir/other" "$1" "$2"
   git -C "$dir/other" push -q origin main
   git -C "$dir/other" checkout -q ab-integration
-}
-# start_gate: the gate in the background, its pid in $gate_run; finish_gate waits for its end.
-start_gate() {
-  "$dir/work/scripts/merge-gate.sh" ab-integration >"$dir/out" 2>&1 &
-  gate_run=$!
-}
-finish_gate() {
-  status=0
-  wait "$gate_run" || status=$?
-}
-ended() { ! kill -0 "$gate_run" 2>/dev/null; }
-release_turn() {
-  touch "$dir/go"
-  wait "$holder"
-  holder=""
 }
 # refused_migration <what>: the last gate stopped at the migration guard.
 refused_migration() {
@@ -315,13 +313,11 @@ expect "it says so" says "changed during the check"
 
 new_case edited-while-waiting
 hold_turn
-gate ab-integration &
-gate_run=$!
+start_gate
 within 10 says "waiting for its turn"
 echo draft >"$dir/work/draft.txt"
-touch "$dir/go"
-wait "$gate_run" "$holder"
-holder=""
+release_turn
+finish_gate
 expect "an edit made while it waited is refused" says "uncommitted"
 expect "before any check" not_checked
 

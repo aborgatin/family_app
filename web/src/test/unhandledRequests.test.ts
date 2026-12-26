@@ -20,15 +20,15 @@ describe('a request without a handler', () => {
     void ask('/api/no-such-thing');
   });
 
+  it('leaves the next test alone', () => {
+    expect(takeUnhandledRequests()).toEqual([]);
+  });
+
   it('is named with its method, address and test', async () => {
     await ask('/api/no-such-thing?of=mine', { method: 'POST', body: '{}' });
 
     expect(takeUnhandledRequests()).toEqual([
       'POST /api/no-such-thing?of=mine (in "a request without a handler > is named with its method, address and test")',
     ]);
-  });
-
-  it('leaves the next test alone', () => {
-    expect(takeUnhandledRequests()).toEqual([]);
   });
 });

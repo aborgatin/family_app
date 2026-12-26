@@ -46,6 +46,17 @@ version_gt() {
   }'
 }
 
+# Prints the highest migration version on commit $1, or nothing.
+highest_on() {
+  local f v top=""
+  while IFS= read -r f; do
+    v="$(version_of "$f")"
+    [[ -n "$v" ]] || continue
+    if [[ -z "$top" ]] || version_gt "$v" "$top"; then top="$v"; fi
+  done < <(git ls-tree --name-only "$1" -- "$dir/")
+  echo "$top"
+}
+
 errors=0
 error() {
   echo "check-migrations: $*" >&2
@@ -58,12 +69,7 @@ base_files="$(git ls-tree --name-only "$base" -- "$dir/")"
 # Whether <main> has a version as high as one of the integration branch's own.
 overtaken=false
 if [[ -n "$main" ]]; then
-  main_highest=""
-  for f in $(git ls-tree --name-only "$main" -- "$dir/"); do
-    v="$(version_of "$f")"
-    [[ -n "$v" ]] || continue
-    if [[ -z "$main_highest" ]] || version_gt "$v" "$main_highest"; then main_highest="$v"; fi
-  done
+  main_highest="$(highest_on "$main")"
   for f in $base_files; do
     v="$(version_of "$f")"
     [[ -n "$v" && -n "$main_highest" ]] || continue
@@ -82,6 +88,16 @@ renumbered_to() {
     echo "$to"
     return 0
   done
+}
+
+# Prints the renumbered migration that $1 repeats, or nothing.
+copy_of_renumbered() {
+  local other
+  while IFS= read -r other; do
+    [[ -n "$other" && "${other#*__}" == "${1#*__}" ]] && cmp -s "$other" "$1" || continue
+    echo "$other"
+    return 0
+  done <<<"$renumbered"
 }
 
 highest=""
@@ -132,6 +148,8 @@ if [[ -d "$dir" ]]; then
       error "$f is not named V<version>__<description>.sql."
     elif [[ -n "$highest" ]] && ! version_gt "$v" "$highest"; then
       error "$f is new, but its version $v is not higher than $highest ($highest_file on $base). Pick a higher version."
+    elif [[ -n "$(copy_of_renumbered "$f")" ]]; then
+      error "$f is a second copy of $(copy_of_renumbered "$f"), renumbered from $base. Remove one."
     fi
   done
 fi

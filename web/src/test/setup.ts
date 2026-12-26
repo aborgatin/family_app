@@ -68,6 +68,8 @@ afterEach(async () => {
   // Last, so that the next test starts clean also after a test that fails here.
   await failOnUnhandledRequests();
 });
-afterAll(() => {
+afterAll(async () => {
+  // One that the last test left on its way.
+  await failOnUnhandledRequests();
   server.close();
 });
