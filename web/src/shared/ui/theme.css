@@ -42,6 +42,8 @@
   --color-destructive-fill: #d70015;
   /* Orange text: a value something is about to need attention for (ListRow's `valueTone`). */
   --color-attention: #b84d00;
+  /* Green text: a value that is settled (ListRow's `valueTone`). */
+  --color-positive: #1c7430;
   /* Background of an orange Badge, something waiting on the Member («Ждёт ответа»); text on it is
      on-attention. */
   --color-attention-fill: #ff9500;
@@ -210,6 +212,7 @@
     --color-destructive: #ff453a;
     --color-destructive-fill: #e0262b;
     --color-attention: #ff9f0a;
+    --color-positive: #30d158;
     --color-attention-fill: #ff9f0a;
     --color-on-attention: #000000;
     --color-attention-tint: #2e2618;

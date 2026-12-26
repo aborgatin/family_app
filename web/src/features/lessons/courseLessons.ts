@@ -75,6 +75,61 @@ const NEXT_LESSONS = 3;
  * after its last day, whatever another device wrote for later days before it knew.
  */
 export function courseLessons(course: CourseRecords, today: string): CourseLessons {
+  const lessons = lessonsUpTo(course, today, NEXT_LESSONS);
+  const past = lessons.filter(({ day }) => day < today).reverse();
+  const next = nearest(
+    lessons.filter(({ day }) => day >= today),
+    NEXT_LESSONS,
+  );
+  const paid = course.payments.reduce((sum, { lessons }) => sum + lessons, course.alreadyPaid);
+  return { left: paid - past.filter(usesUpOne).length, next, past };
+}
+
+/** A Lesson still to come, and whether the paid Lessons left reach it. */
+export interface UpcomingLesson {
+  lesson: Lesson;
+  /** It takes place, and one of the paid Lessons left is for it. */
+  paid: boolean;
+}
+
+/**
+ * The same next Lessons as `courseLessons` gives, the nearest `count` of them, each with whether it
+ * is paid for: the paid ones left go to the Lessons that use one up, today's first. `more` says
+ * whether a higher `count` would give further Lessons.
+ */
+export function upcomingLessons(
+  course: CourseRecords,
+  today: string,
+  count: number,
+): { lessons: UpcomingLesson[]; more: boolean } {
+  // Every Lesson up to the last changed one, so that none between two is left uncounted.
+  const lastChanged = course.changes.reduce((last, { day }) => (day > last ? day : last), '');
+  const toCome = lessonsUpTo(course, today, count + 1, lastChanged).filter(
+    ({ day }) => day >= today,
+  );
+  let { left } = courseLessons(course, today);
+  const withPaid = toCome.map((lesson) => {
+    const paid = left > 0 && lesson.cancelled !== true;
+    if (usesUpOne(lesson)) left -= 1;
+    return { lesson, paid };
+  });
+  const shown = new Set(nearest(toCome, count));
+  return {
+    lessons: withPaid.filter(({ lesson }) => shown.has(lesson)),
+    more: toCome.slice(count).some((lesson) => !isChanged(lesson)),
+  };
+}
+
+/** The nearest `count` of the Lessons to come, and every changed one after them. */
+function nearest(toCome: readonly Lesson[], count: number): Lesson[] {
+  return toCome.filter((lesson, index) => index < count || isChanged(lesson));
+}
+
+/**
+ * The past Lessons and the ones to come, in order: every changed one, and the schedule's up to the
+ * `count`th still to come, but no earlier than the day `through`.
+ */
+function lessonsUpTo(course: CourseRecords, today: string, count: number, through = ''): Lesson[] {
   const changes = course.changes.filter((change) => isKept(course, change));
   const changedDays = new Set(changes.map(({ scheduledDay }) => scheduledDay));
 
@@ -87,19 +142,11 @@ export function courseLessons(course: CourseRecords, today: string): CourseLesso
     if (changedDays.has(day)) continue;
     scheduled.push({ day });
     if (day >= today) toCome += 1;
-    if (toCome === NEXT_LESSONS) break;
+    if (toCome >= count && day >= through) break;
   }
-  const lessons = [
-    ...scheduled,
-    ...changes.map(changedLesson).filter(({ day }) => !isAfterLast(day)),
-  ].sort(inOrder);
-
-  const past = lessons.filter(({ day }) => day < today).reverse();
-  const next = lessons
-    .filter(({ day }) => day >= today)
-    .filter((lesson, index) => index < NEXT_LESSONS || isChanged(lesson));
-  const paid = course.payments.reduce((sum, { lessons }) => sum + lessons, course.alreadyPaid);
-  return { left: paid - past.filter(usesUpOne).length, next, past };
+  return [...scheduled, ...changes.map(changedLesson).filter(({ day }) => !isAfterLast(day))].sort(
+    inOrder,
+  );
 }
 
 /** At how many paid Lessons left a Course is due a Payment, or fewer, by its `dueAt`. */

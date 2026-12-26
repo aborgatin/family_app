@@ -199,7 +199,9 @@ export const HISTORY = 'История';
 export async function expectRows(header: string, rows: string[]) {
   await waitFor(() => {
     const [, cell] = screen.queryByRole('region', { name: header })?.children ?? [];
-    expect(Array.from(cell?.children ?? [], rowText)).toEqual(rows);
+    const shown = Array.from(cell?.children ?? [], rowText);
+    // «Показать ещё» is left out for the same reason as «оплачен» (`rowText`).
+    expect(shown.filter((row) => row !== 'Показать ещё')).toEqual(rows);
   });
 }
 
@@ -210,5 +212,10 @@ function rowText(row: Element): string {
   );
   // A text outside those parts would go unnoticed.
   expect(parts.join('')).toBe(row.textContent);
-  return parts.join(' | ').replaceAll('\u00a0', ' ');
+  // «оплачен» is left out: the tests here are about which Lessons there are; which of them are paid
+  // for is `upcomingLessons.test.tsx`'s.
+  return parts
+    .filter((part) => part !== 'оплачен')
+    .join(' | ')
+    .replaceAll('\u00a0', ' ');
 }
