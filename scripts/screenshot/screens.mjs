@@ -6418,7 +6418,7 @@ export default {
         { wait: 400 },
       ],
     },
-    // «Новая папка» with a name, a picked picture and «Личная».
+    // «Новая папка» with a name, a picked picture and «Личная», the default.
     {
       name: "folder-new",
       group: "Links",
@@ -6430,7 +6430,6 @@ export default {
         { click: 'role=dialog >> role=button[name="Иконка"]' },
         { click: 'role=radio[name="Подарок"]' },
         { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
-        { click: 'role=dialog >> text="Личная"' },
         { wait: 400 },
       ],
     },

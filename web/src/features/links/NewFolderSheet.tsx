@@ -53,7 +53,7 @@ interface NewFolderSheetProps {
 
 /**
  * «Новая папка»: Название with the icon next to it (the default until a picture or a colour is
- * picked; only what was picked is sent) and Visibility, «Общая» unless changed. Saved with
+ * picked; only what was picked is sent) and Visibility, «Личная» unless changed. Saved with
  * «Готово», offline too.
  */
 function NewFolderSheet({ id, onSaved, onClose }: NewFolderSheetProps) {
@@ -62,7 +62,7 @@ function NewFolderSheet({ id, onSaved, onClose }: NewFolderSheetProps) {
   const { create } = useFolders();
   const [name, setName] = useState('');
   const [nameMissing, setNameMissing] = useState(false);
-  const [visibility, setVisibility] = useState<Visibility>('SHARED');
+  const [visibility, setVisibility] = useState<Visibility>('PRIVATE');
   /** The picture and colour the Member picked, each `undefined` until picked. */
   const [picked, setPicked] = useState<Partial<IconValue<IconPicture>>>({});
   const [choosingIcon, setChoosingIcon] = useState(false);
