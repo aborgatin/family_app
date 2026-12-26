@@ -10,8 +10,6 @@ import {
   InputRow,
   ListRow,
   LoadingRow,
-  Page,
-  Sections,
   Sheet,
   useCopy,
   useFooterLines,
@@ -24,18 +22,13 @@ import {
   type ShortcutKey,
 } from './shortcutKeysApi';
 
-interface ShortcutKeysPageProps {
-  /** Path of Settings, where the screen goes back to. */
-  settingsPath: string;
-}
-
 /**
- * Settings «Команда «В Семью»» (spec #235, ticket #266), online only (S4 exception): the Member's
- * Shortcut keys, one per phone, each with when it was created and last used; a tap asks, then
- * «Отозвать» stops it at once. «Новый ключ» asks for the phone's name; the key it makes shows above
- * the list with «Скопировать» until the screen is left, and never again.
+ * «Команда «В Семью»» in Settings «Подключения» (spec #235, ticket #266), online only (S4
+ * exception): the Member's Shortcut keys, one per phone, each with when it was created and last
+ * used; a tap asks, then «Отозвать» stops it at once. «Новый ключ» asks for the phone's name; the
+ * key it makes shows above the list with «Скопировать» until the screen is left, and never again.
  */
-export function ShortcutKeysPage({ settingsPath }: ShortcutKeysPageProps) {
+export function ShortcutKeysSections({ linksOn }: { linksOn: boolean }) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, retry, update } = useLoad(fetchShortcutKeys);
@@ -74,71 +67,72 @@ export function ShortcutKeysPage({ settingsPath }: ShortcutKeysPageProps) {
       : t('links.shortcut.used', { created: day, ...moment(lastUsedAt) });
   }
 
+  // With «Ссылки» off, only a Member with a key has anything to do here.
+  if (!linksOn && (load.status !== 'ready' || load.value.length === 0)) return null;
+
   return (
-    <Page title={t('links.shortcut.title')} back={{ to: settingsPath, title: t('settings.title') }}>
-      <Sections>
-        {load.status === 'loading' && (
-          <GroupedSection>
-            <LoadingRow />
-          </GroupedSection>
-        )}
-        {load.status === 'failed' && (
-          <GroupedSection messages={[lines.failure(errorMessage(load.error), retry)]} />
-        )}
-        {created !== undefined && (
-          <GroupedSection
-            header={t('links.shortcut.newTitle')}
-            messages={[copyMessage ?? false, { text: t('links.shortcut.onlyNow') }]}
-          >
-            <ListRow
-              title={created.name}
-              subtitle={created.key}
-              wrapSubtitle="anywhere"
-              value={
-                <Button
-                  onClick={() => {
-                    void copy(created.key);
-                  }}
-                >
-                  {t('links.shortcut.copy')}
-                </Button>
-              }
-            />
-          </GroupedSection>
-        )}
-        {load.status === 'ready' && (
-          <GroupedSection
-            header={t('links.shortcut.keys')}
-            messages={[lines.failure(error), { text: t('links.shortcut.about') }]}
-          >
-            {load.value.map((key) => (
-              <EditableRow
-                key={key.id}
-                title={key.name}
-                subtitle={about(key)}
-                wrapSubtitle="words"
-                busy={revoking === key.id}
-                confirm={{
-                  title: t('links.shortcut.confirmRevoke', { name: key.name }),
-                  message: t('links.shortcut.confirmRevokeMessage'),
-                  action: t('links.shortcut.revoke'),
+    <>
+      {load.status === 'loading' && (
+        <GroupedSection>
+          <LoadingRow />
+        </GroupedSection>
+      )}
+      {load.status === 'failed' && (
+        <GroupedSection messages={[lines.failure(errorMessage(load.error), retry)]} />
+      )}
+      {created !== undefined && (
+        <GroupedSection
+          header={t('links.shortcut.newTitle')}
+          messages={[copyMessage ?? false, { text: t('links.shortcut.onlyNow') }]}
+        >
+          <ListRow
+            title={created.name}
+            subtitle={created.key}
+            wrapSubtitle="anywhere"
+            value={
+              <Button
+                onClick={() => {
+                  void copy(created.key);
                 }}
-                askOnTap
-                onDelete={() => {
-                  void revoke(key.id);
-                }}
-              />
-            ))}
-            <ListRow
-              accent
-              title={t('links.shortcut.newTitle')}
-              onClick={() => {
-                setNaming(true);
+              >
+                {t('links.shortcut.copy')}
+              </Button>
+            }
+          />
+        </GroupedSection>
+      )}
+      {load.status === 'ready' && (
+        <GroupedSection
+          header={t('links.shortcut.title')}
+          messages={[lines.failure(error), { text: t('links.shortcut.about') }]}
+        >
+          {load.value.map((key) => (
+            <EditableRow
+              key={key.id}
+              title={key.name}
+              subtitle={about(key)}
+              wrapSubtitle="words"
+              busy={revoking === key.id}
+              confirm={{
+                title: t('links.shortcut.confirmRevoke', { name: key.name }),
+                message: t('links.shortcut.confirmRevokeMessage'),
+                action: t('links.shortcut.revoke'),
+              }}
+              askOnTap
+              onDelete={() => {
+                void revoke(key.id);
               }}
             />
-          </GroupedSection>
-        )}
-      </Sections>
+          ))}
+          <ListRow
+            accent
+            title={t('links.shortcut.newTitle')}
+            onClick={() => {
+              setNaming(true);
+            }}
+          />
+        </GroupedSection>
+      )}
       {naming && (
         <NewKeySheet
           onCreated={(key) => {
@@ -151,7 +145,7 @@ export function ShortcutKeysPage({ settingsPath }: ShortcutKeysPageProps) {
           }}
         />
       )}
-    </Page>
+    </>
   );
 }
 
@@ -215,13 +209,4 @@ function NewKeySheet({ onCreated, onClose }: NewKeySheetProps) {
       </GroupedSection>
     </Sheet>
   );
-}
-
-/**
- * Whether the Member has a Shortcut key, for the row in «Настройки»; `false` while loading and when
- * it can't be known.
- */
-export function useHasShortcutKey(): boolean {
-  const { load } = useLoad(fetchShortcutKeys);
-  return load.status === 'ready' && load.value.length > 0;
 }

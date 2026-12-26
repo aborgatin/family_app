@@ -252,7 +252,7 @@ describe('A video on the device', () => {
     await keepDeviceCopy('v1', SIZE);
     const cache = await fakeCaches.open(VIDEO_CACHE);
     vi.spyOn(cache, 'keys').mockRejectedValueOnce(new DOMException('', 'UnknownError'));
-    const app = renderApp('/settings');
+    const app = renderApp('/links');
     await screen.findByRole('link', { name: /^Видео на устройстве/ });
 
     await app.router.navigate(`/links/${film.id}`);

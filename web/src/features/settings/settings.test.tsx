@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assistantsServer } from '@/test/assistants';
-import { isAfter } from '@/test/dom';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { backLink } from '@/test/navBar';
 import { network } from '@/test/network';
@@ -11,7 +10,8 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
 // Settings «Настройки» as a short table of contents (spec #222, ticket #223): a profile card, then
-// «Уведомления», «Ассистенты», «Тема», «Общее для семьи» and «Что нового», each opening its screen.
+// «Уведомления», «Оформление», «Подключения», «Общее для семьи» and «Что нового», each opening its
+// screen.
 
 /**
  * The rows of Settings that open a screen, top to bottom, each named by its title then its value
@@ -66,17 +66,14 @@ describe('Settings', () => {
     [
       /^Анна/,
       /^Уведомления/,
-      /^Ассистенты/,
-      /^Главный экран$/,
+      /^Оформление$/,
+      /^Подключения/,
       /^Взрослые и дети$/,
       /^Лекарства$/,
       /^Что нового$/,
     ].forEach((name, index) => {
       expect(links[index]).toHaveAccessibleName(name);
     });
-    const theme = screen.getByRole('combobox', { name: 'Тема' });
-    expect(isAfter(theme, links[3] as HTMLElement)).toBe(true);
-    expect(isAfter(links[4] as HTMLElement, theme)).toBe(true);
     const shared = screen.getByRole('region', { name: 'Общее для семьи' });
     expect(within(shared).getAllByRole('link')).toEqual([links[4], links[5]]);
     expect(screen.getByRole('link', { name: /Анна/ })).toHaveTextContent('Имя, пароль, выход');
@@ -88,8 +85,8 @@ describe('Settings', () => {
   it.each([
     [/Анна/, '/settings/profile', 'Профиль'],
     [/^Уведомления/, '/settings/notifications', 'Уведомления'],
-    ['Ассистенты', '/settings/assistants', 'Ассистенты'],
-    ['Главный экран', '/settings/modules', 'Главный экран'],
+    ['Оформление', '/settings/appearance', 'Оформление'],
+    ['Подключения', '/settings/assistants', 'Подключения'],
     ['Взрослые и дети', '/settings/family', 'Взрослые и дети'],
     ['Лекарства', '/settings/medicines', 'Лекарства'],
   ])('«%s» opens its screen, which goes back to «Настройки»', async (row, path, title) => {
@@ -146,8 +143,8 @@ describe('Settings', () => {
     renderApp('/settings');
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /Ассистенты/ })).toHaveAccessibleName(
-        /^Ассистенты\s*Claude, ChatGPT$/,
+      expect(screen.getByRole('link', { name: /Подключения/ })).toHaveAccessibleName(
+        /^Подключения\s*Claude, ChatGPT$/,
       );
     });
   });
@@ -163,8 +160,8 @@ describe('Settings', () => {
     renderApp('/settings');
 
     await assistants.waitForIt();
-    expect(await screen.findByRole('link', { name: /Ассистенты/ })).toHaveAccessibleName(
-      'Ассистенты',
+    expect(await screen.findByRole('link', { name: /Подключения/ })).toHaveAccessibleName(
+      'Подключения',
     );
   });
 
@@ -173,8 +170,8 @@ describe('Settings', () => {
     renderApp('/settings');
 
     await assistants.waitForIt();
-    expect(await screen.findByRole('link', { name: /Ассистенты/ })).toHaveAccessibleName(
-      'Ассистенты',
+    expect(await screen.findByRole('link', { name: /Подключения/ })).toHaveAccessibleName(
+      'Подключения',
     );
     // The app-wide offline indicator may say so; Settings itself shows no failure.
     expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument();
@@ -219,7 +216,7 @@ describe('«Тема»', () => {
   }
 
   it('starts at «Авто» on a device without a choice', async () => {
-    renderApp('/settings');
+    renderApp('/settings/appearance');
 
     const choice = await themeChoice();
     expect(choice).toHaveDisplayValue('Авто');
@@ -233,7 +230,7 @@ describe('«Тема»', () => {
   it('starts at the choice stored on this device', async () => {
     localStorage.setItem('theme', 'light');
 
-    renderApp('/settings');
+    renderApp('/settings/appearance');
 
     expect(await themeChoice()).toHaveDisplayValue('Светлая');
   });
@@ -242,7 +239,7 @@ describe('«Тема»', () => {
     const events = storageEvents();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/appearance');
     await user.selectOptions(await themeChoice(), 'Тёмная');
     events.stop();
 
@@ -256,11 +253,28 @@ describe('«Тема»', () => {
     const events = storageEvents();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/appearance');
     await user.selectOptions(await themeChoice(), 'Авто');
     events.stop();
 
     expect(localStorage.getItem('theme')).toBeNull();
     expect(events.keys).toEqual(['theme']);
+  });
+});
+
+describe('«Оформление»', () => {
+  beforeEach(() => {
+    server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+  });
+
+  it('opens «Главный экран», which goes back to it', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/settings/appearance');
+
+    await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
+    expect(app.location()).toBe('/settings/modules');
+    await user.click(backLink());
+
+    expect(app.location()).toBe('/settings/appearance');
   });
 });

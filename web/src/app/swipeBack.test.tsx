@@ -699,7 +699,7 @@ describe('Swiping back is off', () => {
     await expectOff(app, screen.getByRole('button', { name: 'Переместить «Разделы»' }));
 
     swipe(row);
-    await findTitle('Настройки');
+    await findTitle('Оформление');
   });
 });
 

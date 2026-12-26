@@ -53,7 +53,7 @@ export function AssistantActionsPage() {
   return (
     <Page
       title={t('assistants.actions.title')}
-      back={{ to: ASSISTANTS_SETTINGS_PATH, title: t('assistants.settings.title') }}
+      back={{ to: ASSISTANTS_SETTINGS_PATH, title: t('settings.connections') }}
     >
       {empty ? (
         <EmptyState>{t('assistants.actions.empty')}</EmptyState>

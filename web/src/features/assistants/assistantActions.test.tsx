@@ -77,11 +77,11 @@ describe('the log screen', () => {
     const app = renderApp(LOG);
     await screen.findByRole('link', { name: /Mercadona/ });
 
-    expect(backLink()).toHaveAccessibleName('Ассистенты');
+    expect(backLink()).toHaveAccessibleName('Подключения');
     await userEvent.click(backLink());
 
     expect(
-      await screen.findByRole('heading', { name: 'Ассистенты', level: 1 }),
+      await screen.findByRole('heading', { name: 'Подключения', level: 1 }),
     ).toBeInTheDocument();
     expect(app.location()).toBe('/settings/assistants');
   });

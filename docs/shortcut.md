@@ -28,7 +28,7 @@ All need the header `Authorization` with the value `Bearer <key>`.
 
 ## Building it
 
-First make a key for this phone: «Настройки» → «Команда «В Семью»» → «Новый ключ», and copy it: it
+First make a key for this phone: «Настройки» → «Подключения» → «Новый ключ», and copy it: it
 is shown only once. The row is there while «Ссылки» is on («Главный экран»). Then, in Shortcuts, a
 new Shortcut named «В Семью»:
 

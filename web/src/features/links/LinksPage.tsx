@@ -1,19 +1,22 @@
 import { memo, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { formatFileSize } from '@/shared/numbers';
 import {
   Button,
   EmptyState,
   GroupedSection,
+  IconSquare,
   ListRow,
   openedFrom,
   Page,
   SearchField,
   Sections,
 } from '@/shared/ui';
+import { useDeviceVideosSize } from './deviceVideos';
 import { FolderRow } from './FolderRow';
 import { LinkRow } from './LinkRow';
-import { SEARCH_PARAM, searchPath } from './linksPaths';
+import { DEVICE_VIDEOS_PATH, SEARCH_PARAM, searchPath } from './linksPaths';
 import { useNewFolderSheet } from './NewFolderSheet';
 import { useNewLinkSheet } from './NewLinkSheet';
 import type { ShownFolder } from './useFolders';
@@ -29,12 +32,14 @@ interface LinksPageProps {
  * «Ссылки» (`/links`): the search over every Link the Member sees, then their pinned Folders under
  * «Закреплённые» and the others under «Папки», with «Новая папка» last; «+» in the nav bar saves a
  * Link. While the search has text, what it finds takes the Folders' place, each result naming its
- * Folder. The text is kept in the address (`?q=`), so back from a found Link finds it again. Data
+ * Folder. Under the Folders, while this device holds videos, «Видео на устройстве» with their size.
+ * The text is kept in the address (`?q=`), so back from a found Link finds it again. Data
  * only through `useLinks()`.
  */
 export function LinksPage({ homePath }: LinksPageProps) {
   const { t } = useTranslation();
   const links = useLinks();
+  const videosSize = useDeviceVideosSize();
   const [params, setParams] = useSearchParams();
   // Its own state: the address follows it, too late for a field being typed into.
   const [text, setText] = useState(params.get(SEARCH_PARAM) ?? '');
@@ -73,11 +78,23 @@ export function LinksPage({ homePath }: LinksPageProps) {
           {searching ? (
             <Found links={links.load.value} text={sought} />
           ) : (
-            <Folders
-              folders={folders.value}
-              links={links.load.value}
-              onNewFolder={newFolder.open}
-            />
+            <>
+              <Folders
+                folders={folders.value}
+                links={links.load.value}
+                onNewFolder={newFolder.open}
+              />
+              {videosSize > 0 && (
+                <GroupedSection>
+                  <ListRow
+                    leading={<IconSquare icon="video" color="indigo" />}
+                    title={t('links.video.device.title')}
+                    value={formatFileSize(videosSize)}
+                    to={DEVICE_VIDEOS_PATH}
+                  />
+                </GroupedSection>
+              )}
+            </>
           )}
         </Sections>
       )}

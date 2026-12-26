@@ -2,7 +2,6 @@ import type { RouteObject } from 'react-router';
 import {
   ACTIONS_PATH,
   AssistantActionsPage,
-  AssistantsPage,
   ASSISTANTS_SETTINGS_PATH,
   CONSENT_PATH,
   ConsentPage,
@@ -50,8 +49,6 @@ import {
   LINKS_PATH,
   LinksPage,
   PostPictureKeeper,
-  SHORTCUT_SETTINGS_PATH,
-  ShortcutKeysPage,
 } from '@/features/links';
 import {
   CategoriesPage,
@@ -105,6 +102,9 @@ import {
   FamilyPage,
   NotificationsPage,
   ProfilePage,
+  AppearancePage,
+  ConnectionsPage,
+  SETTINGS_APPEARANCE_PATH,
   SETTINGS_FAMILY_PATH,
   SETTINGS_NOTIFICATIONS_PATH,
   SETTINGS_PATH,
@@ -237,13 +237,11 @@ export const routes: RouteObject[] = [
           { path: INVITE_PATH, element: <InvitePage /> },
           {
             path: SETTINGS_PATH,
-            element: (
-              <SettingsPage
-                homePath={HOME_PATH}
-                homeChoicesPath={HOME_CHOICES_PATH}
-                useModuleOn={useModuleOn}
-              />
-            ),
+            element: <SettingsPage homePath={HOME_PATH} />,
+          },
+          {
+            path: SETTINGS_APPEARANCE_PATH,
+            element: <AppearancePage homeChoicesPath={HOME_CHOICES_PATH} />,
           },
           { path: HOME_CHOICES_PATH, element: <HomeChoicesPage /> },
           { path: SETTINGS_PROFILE_PATH, element: <ProfilePage /> },
@@ -251,16 +249,9 @@ export const routes: RouteObject[] = [
           { path: SETTINGS_NOTIFICATIONS_PATH, element: <NotificationsPage /> },
           {
             path: ASSISTANTS_SETTINGS_PATH,
-            element: <AssistantsPage settingsPath={SETTINGS_PATH} />,
+            element: <ConnectionsPage useModuleOn={useModuleOn} />,
           },
-          {
-            path: SHORTCUT_SETTINGS_PATH,
-            element: <ShortcutKeysPage settingsPath={SETTINGS_PATH} />,
-          },
-          {
-            path: DEVICE_VIDEOS_PATH,
-            element: <DeviceVideosPage settingsPath={SETTINGS_PATH} />,
-          },
+          { path: DEVICE_VIDEOS_PATH, element: <DeviceVideosPage /> },
           { path: ACTIONS_PATH, element: <AssistantActionsPage /> },
           { path: SETTINGS_FAMILY_PATH, element: <FamilyPage /> },
           {

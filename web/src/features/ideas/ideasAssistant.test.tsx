@@ -169,7 +169,7 @@ describe('«Новая идея» and Assistants', () => {
     await user.click(await within(sheet).findByRole('link', { name: 'Подключить ассистента' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Ассистенты', level: 1 }),
+      await screen.findByRole('heading', { name: 'Подключения', level: 1 }),
     ).toBeInTheDocument();
     expect(app.location()).toBe('/settings/assistants');
     expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();

@@ -64,8 +64,8 @@ describe('A Link’s row', () => {
   });
 });
 
-describe('Settings «Видео на устройстве»', () => {
-  const settingsRow = () => screen.findByRole('link', { name: /^Видео на устройстве/ });
+describe('«Видео на устройстве»', () => {
+  const linksRow = () => screen.findByRole('link', { name: /^Видео на устройстве/ });
 
   /** The rows' names and sizes, top to bottom. */
   async function rows(): Promise<(string | null)[]> {
@@ -81,29 +81,30 @@ describe('Settings «Видео на устройстве»', () => {
 
   it('is there only with a video on this device, with the size of all', async () => {
     await keepPiece('v2', 0, 9, series.videoSize);
-    const app = renderApp('/settings');
-    await screen.findByRole('link', { name: /^Главный экран/ });
+    const app = renderApp('/links');
+    await screen.findByRole('heading', { level: 1, name: 'Ссылки' });
+    await screen.findByRole('region', { name: 'Папки' });
     expect(screen.queryByRole('link', { name: /^Видео на устройстве/ })).not.toBeInTheDocument();
     app.unmount();
 
     await keepDeviceCopy('v1', film.videoSize);
     await keepDeviceCopy('v4', secret.videoSize);
-    renderApp('/settings');
+    renderApp('/links');
 
-    expect(await settingsRow()).toHaveTextContent('8 МБ');
+    expect(await linksRow()).toHaveTextContent('8 МБ');
   });
 
   it('lists them, the largest first, also with no connection, and opens the Link', async () => {
     await keepDeviceCopy('v1', film.videoSize);
     await keepDeviceCopy('v2', series.videoSize);
     await keepDeviceCopy('v3', clip.videoSize);
-    const first = renderApp('/settings');
-    await settingsRow();
+    const first = renderApp('/links');
+    await linksRow();
     first.unmount();
     const user = userEvent.setup();
-    const app = renderApp('/settings', { offline: true });
+    const app = renderApp('/links', { offline: true });
 
-    await user.click(await settingsRow());
+    await user.click(await linksRow());
 
     await waitFor(async () => {
       expect(await rows()).toEqual(['Друзья900 МБ', 'Аист5 МБ', 'Дюна5 МБ']);
@@ -118,7 +119,7 @@ describe('Settings «Видео на устройстве»', () => {
     await keepDeviceCopy('v1', film.videoSize);
     await keepDeviceCopy('v4', secret.videoSize);
     const user = userEvent.setup();
-    renderApp('/settings/videos');
+    renderApp('/links/videos');
 
     await rightClick(user, 'Дюна');
     await user.click(await screen.findByRole('menuitem', { name: 'Убрать' }));
@@ -150,7 +151,7 @@ describe('Settings «Видео на устройстве»', () => {
     await waitFor(() => {
       expect(keptPieces().v1).toEqual([0]);
     });
-    await app.router.navigate('/settings/videos');
+    await app.router.navigate('/links/videos');
 
     await user.click(await button('Убрать все'));
     const sheet = await screen.findByRole('dialog', { name: 'Убрать все видео с устройства?' });

@@ -9,3 +9,6 @@ export const SETTINGS_NOTIFICATIONS_PATH = `${SETTINGS_PATH}/notifications`;
 
 /** Settings «Взрослые и дети»: Children, Child fields, Members and Invites (spec #222). */
 export const SETTINGS_FAMILY_PATH = `${SETTINGS_PATH}/family`;
+
+/** Settings «Оформление»: «Главный экран», «Тема» and «Новогодний режим». */
+export const SETTINGS_APPEARANCE_PATH = `${SETTINGS_PATH}/appearance`;
