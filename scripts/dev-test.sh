@@ -57,6 +57,8 @@ expect refusal-names-the-flag '--allow-new-migrations' "$repo"
 expect refused-with-fresh-db-too '--allow-new-migrations' "$repo" --fresh-db
 expect the-flag-passes-the-gate 'Docker is not running' "$repo" --allow-new-migrations
 expect throwaway-passes-the-gate 'Docker is not running' "$repo" --throwaway
+expect preview-is-refused-a-new-migration-too '--allow-new-migrations' "$repo" --preview
+expect preview-goes-with-throwaway 'Docker is not running' "$repo" --preview --throwaway
 expect throwaway-is-not-fresh-db 'usage:' "$repo" --throwaway --fresh-db
 
 repo="$(new_repo untracked)"

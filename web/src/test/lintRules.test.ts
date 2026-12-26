@@ -9,6 +9,7 @@ const eslint = new ESLint({ cwd: resolve(import.meta.dirname, '../..') });
 
 const FEATURE_FILE = 'src/features/lists/dueDates.ts';
 const DATES_MODULE = 'src/shared/dates/index.ts';
+const SHARED_UI_FILE = 'src/shared/ui/PictureStrip.tsx';
 const TEST_FILE = 'src/features/lists/items.test.tsx';
 const OLDER_STORE = 'src/test/olderStore.ts';
 const SORTABLE = 'src/test/sortable.ts';
@@ -60,6 +61,34 @@ describe('reuse/dates-from-shared-dates', () => {
     const other = `export const words = (s: string) => s.split(' ');
 export const prefix = (id: string) => id.split('-')[0];\n`;
     expect(await messages(other, FEATURE_FILE, RULE)).toEqual([]);
+  });
+});
+
+describe('reuse/sideways-scroll-has-own-swipes', () => {
+  const RULE = 'reuse/sideways-scroll-has-own-swipes';
+  const strip = (classes: string, attributes = '') =>
+    `export const Strip = () => <div ${attributes} className=${classes} />;\n`;
+
+  it.each(["'flex overflow-x-auto'", "'overflow-x-scroll'", '{`snap-x ${String(1)}`}'])(
+    'rejects %s in a file without OWN_SWIPES, naming it',
+    async (classes) => {
+      const found = await messages(strip(classes), SHARED_UI_FILE, RULE);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain('OWN_SWIPES');
+    },
+  );
+
+  it('allows it where the file spreads OWN_SWIPES', async () => {
+    const marked =
+      `import { OWN_SWIPES } from './swipeAreas';\n` +
+      strip("'overflow-x-auto'", '{...OWN_SWIPES}');
+    expect(await messages(marked, SHARED_UI_FILE, RULE)).toEqual([]);
+  });
+
+  it('leaves other overflow alone', async () => {
+    expect(
+      await messages(strip("'overflow-x-clip overflow-y-auto'"), SHARED_UI_FILE, RULE),
+    ).toEqual([]);
   });
 });
 

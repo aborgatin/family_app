@@ -16,7 +16,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
@@ -48,19 +50,33 @@ final class EarlierInstallation {
   final UUID cinema;
   final UUID annaId;
 
-  private final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
+  /** An empty database of each version, migrated once: its tests start from copies of it. */
+  private static final Map<String, JdbcConnectionDetails> EMPTY = new ConcurrentHashMap<>();
+
+  private final JdbcConnectionDetails postgres;
   private int saved;
 
   /** {@code databaseVersion}: of the last migration that release had. */
   EarlierInstallation(String databaseVersion) {
-    DriverManagerDataSource database =
-        new DriverManagerDataSource(
-            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-    jdbc = new JdbcTemplate(database);
-    new MigrationSchema("public", database, jdbc).migrateTo(databaseVersion);
+    postgres =
+        PostgresTestcontainer.copyOf(
+            EMPTY.computeIfAbsent(databaseVersion, EarlierInstallation::emptyDatabase));
+    jdbc = new JdbcTemplate(dataSource(postgres));
     FreshInstallation.addMember(jdbc, "anna@example.com", "secret123", "Анна", "FEMININE");
     annaId = jdbc.queryForObject("SELECT id FROM member", UUID.class);
     cinema = folder("Кино", "SHARED");
+  }
+
+  private static JdbcConnectionDetails emptyDatabase(String version) {
+    JdbcConnectionDetails empty = PostgresTestcontainer.newDatabase();
+    DriverManagerDataSource database = dataSource(empty);
+    new MigrationSchema("public", database, new JdbcTemplate(database)).migrateTo(version);
+    return empty;
+  }
+
+  private static DriverManagerDataSource dataSource(JdbcConnectionDetails postgres) {
+    return new DriverManagerDataSource(
+        postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
   }
 
   /** A Folder of Anna's; its id. */

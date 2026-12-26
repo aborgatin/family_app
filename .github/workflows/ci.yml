@@ -58,6 +58,8 @@ jobs:
               - web/src/serviceWorker/fixtures/**
               # GlossaryNamesTest reads the avoid-words from the web's lint config (N1).
               - web/eslint.config.js
+              # The job lists its slowest tests with it.
+              - scripts/slowest-tests.sh
             web:
               - *workflow
               - web/**
@@ -169,11 +171,19 @@ jobs:
         run: scripts/changed-parts-test.sh
       - name: Time limit self-test (check.sh, with-time-limit.sh)
         run: scripts/with-time-limit-test.sh
+      - name: Slowest tests list self-test
+        run: scripts/slowest-tests-test.sh
 
-  backend:
-    name: backend
+  # Its tests in two halves side by side; `backend` below stands for both.
+  backend-part:
+    name: backend (${{ matrix.part }})
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.backend != 'false') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parts of `testPart` in backend/build.gradle.kts.
+        part: [links, rest]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -186,20 +196,43 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Spotless check
+        if: matrix.part == 'rest' # Once is enough.
         run: ./gradlew spotlessCheck
       - name: Compile with Error Prone
         run: ./gradlew compileJava compileTestJava
       - name: Tests (Testcontainers, Modulith)
-        run: ./gradlew test
+        id: tests
+        run: ./gradlew test -PtestPart=${{ matrix.part }}
+      - name: Slowest tests
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: ../scripts/slowest-tests.sh
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-test-reports
+          name: backend-test-reports-${{ matrix.part }}
           path: backend/build/reports/tests
 
-  web:
-    name: web
+  # The check a pull request needs (the ruleset of `main` names it): red unless every job it needs
+  # passed, or was skipped by the path filter.
+  backend:
+    name: backend
+    needs: [backend-part]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success || "$result" == skipped ]] || exit 1
+          done
+
+  # `web` below stands for this job and the next.
+  web-checks:
+    name: web (checks)
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
     runs-on: ubuntu-latest
@@ -232,10 +265,45 @@ jobs:
         run: npm run typecheck
       - name: Vitest
         run: npm test
-      - name: Vitest with the clock a year ahead
-        run: npm run test:next-year
       - name: Production build
         run: npm run build
+
+  # The same tests again, side by side with the first time.
+  web-next-year:
+    name: web (next year)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Vitest with the clock a year ahead
+        run: npm run test:next-year
+
+  # The check a pull request needs (the ruleset of `main` names it): red unless every job it needs
+  # passed, or was skipped by the path filter.
+  web:
+    name: web
+    needs: [web-checks, web-next-year]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success || "$result" == skipped ]] || exit 1
+          done
 
   # An installed app takes a new version, in the runner's own Google Chrome.
   update-flow:
@@ -323,12 +391,13 @@ jobs:
       - name: Smoke test
         run: scripts/image-smoke-test.sh family-app:arm64
 
-  # On push to main, once both builds pass: one tag for linux/amd64 and linux/arm64, so the server
-  # pulls the right one for its CPU. The web and backend stages run on the runner's own platform
-  # (amd64, cached by image); only the runtime stage is built for arm64, under QEMU.
+  # On push to main, once every check passes, so that `latest`, which the server pulls, never holds a
+  # commit with a red test (a new job goes into `needs`). One tag for linux/amd64 and linux/arm64, so
+  # the server pulls the right one for its CPU. The web and backend stages run on the runner's own
+  # platform (amd64, cached by image); only the runtime stage is built for arm64, under QEMU.
   publish:
     name: publish
-    needs: [image, image-arm64, downloader]
+    needs: [migrations, backend, web, update-flow, downloader, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

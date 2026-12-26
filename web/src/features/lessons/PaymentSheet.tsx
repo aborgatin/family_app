@@ -35,7 +35,7 @@ interface PaymentSheetProps {
 /**
  * «Оплата»: how many Lessons were paid for, the sum and the day, filled in from the Course's Package
  * and today, so the usual Payment needs only «Готово»; from the history, from the Payment, with
- * «Удалить оплату». «Сумма» only when the Course has a usual one, or the Payment has one. The line
+ * «Удалить оплату». «Сумма» may be left out. The line
  * under them says what the count of paid Lessons left becomes.
  */
 export function PaymentSheet({ course, payment, save, remove, onClose }: PaymentSheetProps) {
@@ -99,16 +99,14 @@ export function PaymentSheet({ course, payment, save, remove, onClose }: Payment
             lessLabel={t('lessons.lessLessons')}
             moreLabel={t('lessons.moreLessons')}
           />
-          {(course.packageSum !== null || filledIn.sum !== null) && (
-            <SumRow
-              label={t('lessons.sum')}
-              name="sum"
-              value={sum}
-              onChange={setSum}
-              currency={currency}
-              onCurrencyChange={setCurrency}
-            />
-          )}
+          <SumRow
+            label={t('lessons.sum')}
+            name="sum"
+            value={sum}
+            onChange={setSum}
+            currency={currency}
+            onCurrencyChange={setCurrency}
+          />
           <DateRow
             label={t('lessons.paidDay')}
             name="paidDay"

@@ -669,7 +669,8 @@ shown: what a picture in the row says (a List's Visibility badge).
 
 `valueTone` colours the `value`: `attention` orange (`attention`: something is near: a Course has as
 few paid Lessons left as make it due a Payment, none or, if it is set so, one, and isn't finished),
-`danger` red (`destructive`: it has happened, a debt); without it the value is grey. The words say
+`danger` red (`destructive`: it has happened, a debt), `positive` green (it is settled: an upcoming
+Lesson that is paid for, «оплачен»); without it the value is grey. The words say
 it too («долг 1»), since a colour alone isn't read out.
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
@@ -994,7 +995,8 @@ open; while a list is in edit mode (`GroupedSection` marks itself; not one that 
 touch that starts while a row's «Удалить» is revealed: a swipe right then only closes it
 (`SwipeToDelete`); for a touch that starts on a video, in the field being edited, or in an area with
 sideways swipes of its own. Such an area spreads `OWN_SWIPES` on its element: a drag handle and a
-`PictureStrip` do.
+`PictureStrip` do. ESLint asks for it in a file with a sideways scroller
+(`reuse/sideways-scroll-has-own-swipes`).
 
 ### Initials
 

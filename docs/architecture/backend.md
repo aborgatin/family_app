@@ -2736,7 +2736,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   large body streams it (`BodyPublishers.concat`) rather than copying it.
 - **Up to three test JVMs at once** (`maxParallelForks` in `build.gradle.kts`: half the cores, two
   in CI), each running whole test classes. Nothing outside a JVM is shared, so a test that needs a
-  fixed port or a file at a fixed path would meet itself: take a free port and a `@TempDir`.
+  fixed port or a file at a fixed path would meet itself: take a free port and a `@TempDir`. CI
+  also halves the classes between two jobs with `-PtestPart=links` and `-PtestPart=rest`.
 - **Password hashing is cheap in tests**: `PostgresTestcontainer` puts `QuickPasswords`, bcrypt at
   its lowest cost, in place of production's encoder. Almost every test signs in two Members, and at
   the full cost that was half the suite's time. `PasswordEncoderConfigTest` holds production to the
@@ -2745,6 +2746,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   context a database of its own on it, so cached contexts never share rows. A test that starts the
   app itself (`HttpDevice.startApp`) takes an empty database from
   `PostgresTestcontainer.newDatabase()`, or its context's by injecting `JdbcConnectionDetails`.
+  Where every test needs one prepared the same way, prepare it once and give each test a
+  `PostgresTestcontainer.copyOf` it, as `links.EarlierInstallation` does.
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
@@ -2773,6 +2776,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - When the branch has a Flyway migration not on `origin/main`, `dev.sh` refuses to start (the dev
   database would then fit only this branch); `--allow-new-migrations` backs it up first, to a
   printed path, then starts and applies them.
+- `scripts/dev.sh --preview` serves the last commit, built and frozen, beside a plain `dev.sh`: what
+  a person tries on a phone while work goes on. The commit is in the corner of every screen.
 - Restore a backup with `pg_restore` in the dev database container (the command is in the header
   of `dev.sh`).
 - Inspect the dev database with `scripts/db.sh "<sql>"`; `-c <container>` targets another

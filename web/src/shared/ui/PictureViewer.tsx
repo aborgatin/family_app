@@ -1,3 +1,4 @@
+/* eslint reuse/sideways-scroll-has-own-swipes: off -- the viewer is a dialog, and no swipe back starts while one is open */
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';

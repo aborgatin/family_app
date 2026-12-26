@@ -128,8 +128,11 @@ export interface RowCaptionPart {
   tone?: 'destructive';
 }
 
-/** Orange (`attention`): something is near; red (`danger`): it has happened (a debt). */
-type ValueTone = 'attention' | 'danger';
+/**
+ * Orange (`attention`): something is near; red (`danger`): it has happened (a debt); green
+ * (`positive`): it is settled (a paid Lesson).
+ */
+type ValueTone = 'attention' | 'danger' | 'positive';
 
 type ListRowProps = RowAction &
   RowContentProps & {
@@ -309,7 +312,11 @@ export const TAPPABLE =
 
 const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent' };
 
-const VALUE_TONES = { attention: 'text-attention', danger: 'text-destructive' };
+const VALUE_TONES = {
+  attention: 'text-attention',
+  danger: 'text-destructive',
+  positive: 'text-positive',
+};
 
 /** The parts of a row in their order; `chevron` for a row that opens another screen. */
 export function RowInside({

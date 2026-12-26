@@ -73,13 +73,13 @@ describe('«Добавить оплату»', () => {
     });
   });
 
-  it('has no «Сумма» for a Course without a usual one, nor does the row', async () => {
+  it('has an empty «Сумма» for a Course without a usual one, which may stay empty', async () => {
     const user = userEvent.setup();
     const course = seedCourse('Плавание', { alreadyPaid: -1, packageLessons: 1 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
-    expect(sheet.queryByRole('textbox', { name: 'Сумма' })).not.toBeInTheDocument();
+    expect(sum(sheet)).toHaveValue('');
     expect(sheet.getByText('Долг 1, станет 0')).toBeInTheDocument();
     await press(user, sheet, 'Готово');
 
