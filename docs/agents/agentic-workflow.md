@@ -118,6 +118,7 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
   acceptance criteria and the spec's user stories in the files it touches, runs the Standards
   review, and ends with `scripts/merge-gate.sh`: one merge at a time, checked and pushed in one turn
   of the check queue;
+- waits for the draft PR's CI after each merge, and looks into a red run before the next one;
 - starts newly unblocked tickets as soon as their blockers merge;
 - takes a **gated ticket** (a production check before the rest) to `main` in its own PR with a QA
   checklist for the human, then merges `main` back into the integration branch; the ticket stays
@@ -136,6 +137,10 @@ stops every running agent at once. The skill:
 - runs `watch-usage.sh 85` in the background; at 85% it starts nothing new, lets running agents
   finish, posts a resume note on the draft PR, waits for the reset, then continues stopped
   agents with SendMessage.
+
+**Hung agents** (from the #305 retro): a subagent's permission prompt is denied at once by a hook
+(`.claude/hooks/no-waiting-subagent.sh`), and the skill runs `watch-stalls.py`, which ends when a
+subagent's tool call has had no result for 6 minutes, so the agent is stopped and resumed.
 
 For a single ticket outside a milestone: `/implement #<ticket>` (user-only), on a branch off
 `main`.

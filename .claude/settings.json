@@ -25,6 +25,17 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/no-waiting-subagent.sh",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

@@ -15,19 +15,113 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   app
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
-- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `lessons`, `links`, `recipes`, `picture`, `files`, `home`, `mcp`, `command`,
-  `webapp`), where their public API is listed, their internals
+- [Modules](#modules): the Modulith modules, the internals of each, the dependencies allowed between
+  them, `package-info.java`; the small `error`, `icon`, `time`, `text`
+  - [`family`](#family): Members, Invites, Password resets, Children, Child fields and their values;
+    `FamilyLock`, `Person`, `Members`, `Children`, `ChildDeleted`, `MemberJoined`, `OneTimeTokens`
+  - [`sync`](#sync): `SyncableTable`, `Outcome`, `SyncRow`, `Operation`, `Writes`, `SyncLock`,
+    `SyncService`'s savepoints, `LiveUpdates` (`/api/sync/events`)
+  - [`lists`](#lists): what its tables share: `VisibleLists`, `RequestFields`
+    - [`ListService`](#listservice): the `list` table: `ListEntity`, `ListRequest`, Owner and
+      Visibility rules, deleting a List, what the pull sends
+    - [Child lists and Goal lists](#child-lists-and-goal-lists): `childId`, `goalId`,
+      `GoalListGoals`, `onChildDeleted`, `onGoalDeleted`
+    - [Hide done, Keep bought, List icon](#hide-done-keep-bought-list-icon): `hideDone`,
+      `keepBoughtInPlace`, `icon`, `iconColor`
+    - [Pins and the Default Shopping lists](#pins-and-the-default-shopping-lists): `PinService`
+      (`pin`), starting Pins, `ShoppingListDefaults`
+    - [Public API of `lists`](#public-api-of-lists): `ItemAdded`, `ItemAssigned`, `ListUnshared`,
+      `Lists`, `ShoppingLists`, `RecipesOfItems`, `ItemNames`, the reads for an Assistant
+    - [Items](#items): `ItemService` (`item`): Done, Category, Due date, Repeat and the next
+      occurrence, Assignee
+    - [Categories, Item history, `item_recipe`](#categories-item-history-item_recipe): the
+      `CategoryService`, `ItemHistoryService`, `ItemRecipeService` (Items' links to Recipes)
+  - [`notifications`](#notifications): push messages; the tickets that built it
+    - [Sending a push](#sending-a-push): `Pushes`, `PushGateway`, `PushSubscriptions`,
+      `/api/push`, the payload contract and its example files
+    - [The scheduler step](#the-scheduler-step): `SchedulerStep`, `StepRuns`, `PushMessage`, when
+      Batches are due, `SchedulerConfig`
+    - [Batches and Mutes](#batches-and-mutes): `BatchRecorder`, `PendingBatches`, `Batches`,
+      `LinkBatches` (Links), `MuteService` (`mute`), `FolderMuteService` (`folder_mute`)
+    - [Announcements](#announcements): `AnnouncementCatalog`, `announcement_sent`, the Update
+      summary, `GET /api/announcements`
+    - [Reminders](#reminders): Due dates, the month Reminder (`UnratedMonths`), a Course due a
+      Payment
+    - [Dose and Idea Notifications](#dose-and-idea-notifications): `DoseNotifications`
+      (`MedicineDoseLogged`), `IdeaNotifications`; sent at once, after the commit
+  - [`medical`](#medical): Medical cards: `IllnessService`, `IllnessEventService`,
+    `MedicineService`, `DocumentService` (`/api/documents`), `DocumentUploads`, `MedicalCards`
+  - [`goals`](#goals): what its tables share: `Owner`, `ParentRows`, `CarriedOrKept`, deletes; tests
+    - [The Goals switch and Life areas](#the-goals-switch-and-life-areas): `/api/goals/switch`,
+      `GoalsProfileService` (`goals_profile`), `LifeAreaService` (`life_area`), `LiveLifeAreas`
+    - [Area ratings and Monthly reviews](#area-ratings-and-monthly-reviews): `AreaRatingService`
+      (`area_rating`), `MonthlyReviewService` (`monthly_review`), the months allowed
+    - [`GoalService`](#goalservice): the `goal` table: Progress kinds, the year, `achievedOn`,
+      `GoalsOfGoalLists`
+    - [Habits and Check-ins](#habits-and-check-ins): `HabitService` (`habit`), `CheckInService`
+      (`check_in`), a Habit's delete turning its Goals into NUMBER
+    - [`GoalsOverview` and the Java ports](#goalsoverview-and-the-java-ports): the read for an
+      Assistant; `Progress`, `YearMarker`, `Streak`, `GoalRowIds` and their case files
+  - [`ideas`](#ideas): `IdeaService` (`idea`), `IdeaCommentService` (`idea_comment`), `IdeaStatus`,
+    the `Ideas` read, the New Ideas switch, events
+  - [`lessons`](#lessons): `Courses`, `LessonsRule`, `CourseTable` and its tables: schedules,
+    Payments, changed Lessons, Breaks
+  - [`links`](#links): `FolderService`, `LinkService`, `FolderPinService`, `LastFolderService`,
+    `StartingFolders`
+    - [Events and the `Links` read](#events-and-the-links-read): `LinkAdded`, `FolderUnshared`,
+      `Links`, `SavedLink`, searching
+    - [Previews](#previews): `LinkPreviews`, `PagePreviews`, `PageTexts`, `SafeFetch` (the only way
+      out to the internet), `LinkPictures`
+    - [Kept pages](#kept-pages): `kept_page`, `PageState`, `KeptSummary`, `KeptPages`; tests
+    - [Sources and their readers](#sources-and-their-readers): `Sources`, `SourceReader`,
+      `ThreadsReader`, `TelegramReader`, `InstagramReader`, the limits (`KeptContent`)
+    - [The queue of Kept pages](#the-queue-of-kept-pages): `PendingKeptPages`, `KeptPageReading`,
+      tries, asking (`POST /api/links/kept-pages`), Links saved before (`SavedLinksPace`)
+    - [Articles](#articles): the trial `links.articles.enabled`: `ArticleReader`, `ArticleText`
+    - [Pages from home](#pages-from-home): `HomePages`, `HomePageReading`, the contract of
+      `/api/downloader/pages`
+    - [Pictures and videos in Kept pages](#pictures-and-videos-in-kept-pages): `PostPictures`,
+      `PictureFetch`, `unused_post_picture`, `linkVideo`
+    - [Kept videos](#kept-videos): `KeptVideos`, `CheckedVideo`, `VideoForm`, `/api/links/videos`,
+      `UnusedFilesCleaner`
+    - [Downloads of videos](#downloads-of-videos): `VideoDownloads`, `VideoState`, the two
+      downloaders, `/api/downloader/jobs`, `PostVideos` (videos the app gets itself)
+    - [The downloader program](#the-downloader-program): `downloader/`: yt-dlp, `pages.py`,
+      `guarded.py`, the limits it must keep, its tests
+    - [The iOS Shortcut](#the-ios-shortcut): `ShortcutKeys`, `/api/shortcut/**`, `FolderLabels`,
+      `ShortcutMessages`, call limits
+  - [`recipes`](#recipes): `RecipeService` (`recipe`), `RecipeFields`, covers (`RecipeCovers`,
+    `CoverImage`), `UsuallyAtHomeService` (`usually_at_home`)
+  - [`picture`](#picture): `SmallPictures`: a small safe JPEG out of anybody's file
+  - [`files`](#files): `EncryptedFiles`, `LargeEncryptedFiles`, the folder and S3 stores below them
+  - [`home`](#home): `module_choice`, `ModuleChoices.turnedOn` (Trial Modules)
+  - [`mcp`](#mcp): the link to `backend-mcp.md`
+  - [`command`](#command): `reset-password`, `generate-vapid-keys`; `@ConditionalOnWebApplication`
+  - [`webapp`](#webapp): `WebBundleConfig`: the SPA fallback, caching headers, its own chain
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
-- [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
+- [Errors](#errors): `ApiException`, `FieldErrors`, `ApiExceptionHandler` (I1, I3)
+  - [Catalogue](#catalogue): every HTTP error code with its status; a new code's `ERROR_KEYS` entry
+    - [Push result codes](#push-result-codes): the codes a push operation is rejected with, by table
+    - [Field codes and `SERVER_ONLY` codes](#field-codes-and-server_only-codes): the codes inside
+      `validation.failed` and their rules; the codes of MCP tools, the Shortcut, the downloader
 - [Security, sessions, CSRF](#security-sessions-csrf): the security chains, public endpoints,
   sessions, CSRF, login limits
-- [Flyway](#flyway): every migration and what it creates; append-only (S5)
+- [Flyway](#flyway): append-only (S5), Defaults, the server-only tables
+  - [Migrations V1 to V32](#migrations-v1-to-v32): family, lists, notifications, medical, goals
+  - [Migrations V33 to V51](#migrations-v33-to-v51): Assistants, Ideas, Pins, Module choices,
+    Recipes
+  - [Migrations from V52](#migrations-from-v52): Links, videos, Courses, Kept pages; the newest
 - [Adding a syncable table](#adding-a-syncable-table): the steps from migration to client store,
   with the tests to copy
-- [Testing](#testing): the one `Clock`, the HTTP seam, shared test helpers and when to use each,
-  running tests
+- [Testing](#testing): the one `Clock` and `TestClock`, the HTTP seam (T1)
+  - [Shared helpers at a glance](#shared-helpers-at-a-glance): a table: which helper to use when
+  - [Shared helpers in detail](#shared-helpers-in-detail): the methods of `Browser`, `SyncRequests`,
+    `FreshInstallation`, `FakePushGateway`, `ListOperations`, `InMemoryFileStore` and others
+  - [Kinds of tests](#kinds-of-tests): concurrency, shared rule cases, restarts, the scheduler step,
+    real ports, rules as tests
+  - [Running the tests](#running-the-tests): Gradle, `check.sh`, heap and context cache, parallel
+    JVMs, a test that fails only sometimes
 - [Local development](#local-development): `scripts/dev.sh`, the dev database, `scripts/db.sh`
 
 ## Stack
@@ -406,6 +500,17 @@ of its Spring Session id (`SessionRepository.findById`). `LiveUpdates` (not web-
 
 Lists, Items and Categories: written only by the push, read only by the pull, no REST endpoints
 (Item history: written by the server, read by the pull; the push may only delete a row).
+
+`VisibleLists` (a bean) is A1 for the tables whose rows belong to a List: `find(listId,
+memberId)` (the List, deleted or not, or `list.not_found`), `rowsVisibleTo(memberId, rows,
+listIdOfRow)` (the pull's `visible` predicate, loading the Lists once with `findAllById`).
+Items, Categories and Item history use it. `RequestFields` holds the field checks Lists,
+Categories and Items share: `name` (1–100 code points after trim), `position` (required, finite),
+and `listId(operation)` / `sameList(operation, listId)` for the create-only `listId` field.
+`ItemService` looks an Item's List up once per operation and passes it on.
+
+#### `ListService`
+
 `lists.list`: `ListEntity` (named so it doesn't shadow `java.util.List`), `ListKind` (`SHOPPING`,
 `TODO`, `WISH`) and `Visibility` (`PRIVATE`, `SHARED`), both code (S7); `ListRepository`;
 `ListRequest` (merged fields → `validate()`: name 1–100 code points after trim, the Child name
@@ -427,11 +532,19 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   its Items, its Categories and its Item history (`markDeletedInList` on the three). All are bulk
   JPQL updates that flush and clear the persistence context, so later operations of the same push
   see them.
+- `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
+  (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
+  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List
+  and for another Member's Private List
+  (`ListEntity.visibleTo(memberId)`).
+
+#### Child lists and Goal lists
+
 - Child lists (#90; `list.child_id`, nullable, → `child`): a create may carry `childId`
   (`Operation.uuid`; a non-UUID is `validation.failed`), stored for good
   (`ListEntity.childId`, `updatable = false`). An upsert of a known List may only repeat the
   stored value, `null` for an ordinary List (`list.child_immutable` otherwise, so a repeated push
-  stays applied, S3). With a Child, after the checks above: kind `SHOPPING` →
+  stays applied, S3). With a Child, after the checks of `apply`: kind `SHOPPING` →
   `list.child_not_shopping`; Visibility `PRIVATE`, on create or later →
   `list.child_shared_only`; on create, a Child that never existed (`family.Children.known`) →
   `list.child_not_found` (`params.childId`), one deleted meanwhile (`Children.present`) →
@@ -442,10 +555,10 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   operation that deletes the Child.
 - Goal lists (#158; `list.goal_id`, nullable, → `goal`, `V29`): a Goal's steps. A create may carry
   `goalId`, stored for good (`ListEntity.goalId`) and pulled; an upsert of a known List may only
-  repeat it (`list.goal_immutable`). With a Goal, after the checks above: a kind other than `TODO`
-  → `list.goal_todo_only`; Visibility `SHARED`, on create or later → `list.goal_private_only`; on
-  create, a Goal that never existed or is another Member's → `list.goal_not_found`
-  (`params.goalId`), one deleted meanwhile → `IGNORED`. `lists` asks through
+  repeat it (`list.goal_immutable`). With a Goal, after the checks of `apply`: a kind other than
+  `TODO` → `list.goal_todo_only`; Visibility `SHARED`, on create or later →
+  `list.goal_private_only`; on create, a Goal that never existed or is another Member's →
+  `list.goal_not_found` (`params.goalId`), one deleted meanwhile → `IGNORED`. `lists` asks through
   `lists.GoalListGoals.presence(goalId, memberId)` (`PRESENT`, `DELETED`, `UNKNOWN`), an interface
   it owns and `goals.GoalsOfGoalLists` implements, so `lists` doesn't depend on `goals`
   (`ModularityTest`). The pusher, the Goal's Member, is the Owner. Visibility: another Member's Goal
@@ -457,6 +570,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   `goals.GoalService` publishes when it deletes a Goal; the event lives in `lists` for the same
   reason) soft-deletes the Goal's Goal list with its content (`deleteWithContent`), in the push
   operation that deletes the Goal.
+
+#### Hide done, Keep bought, List icon
+
 - Hide done (#93; `list.done_hidden_at` and `list.done_hidden_press`, nullable, `V15`): an
   upsert may carry `hideDone`, only ever a UUID, the id of one press of «Скрыть» (anything else,
   `true` or `null` included, is `validation.failed`, `value.invalid`), and only on a Todo list
@@ -477,11 +593,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
   value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
   name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
-- `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
-  (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
-  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List
-  and for another Member's Private List
-  (`ListEntity.visibleTo(memberId)`).
+
+#### Pins and the Default Shopping lists
+
 - **Pin** (`lists.list`, `V43`, #214; spec #13 "Pin"): the syncable `pin` table, a Member's
   «Закрепить на главной» of one List, as in "Adding a syncable table": `PinEntity`,
   `PinRepository`, `PinService` (the `SyncableTable`; rules in [`sync.md`](sync.md), pulled only by
@@ -494,6 +608,16 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   Shared shopping lists with no Child for the new Member. Tested by `lists.PinSyncTest`, and the
   migration by `lists.PinMigrationTest` (Flyway into a schema of its own up to `V42`, rows written
   there, then `V43`).
+
+`ShoppingListDefaults` listens for `family.FirstMemberRegistered` and creates the Default Shopping
+lists with server-made ids: Супермаркет (Shared, Owner the new Member, `unnamedCategoryPosition` 0
+so the untitled add field comes first, then Categories «Еда» position 1 and «Бытовая химия» 2) and
+Аптека (Shared, `unnamedCategoryPosition` 0), both pinned for the first Member (#214). Afterwards
+they are ordinary Lists and Categories.
+Tested by `lists.ShoppingListDefaultsTest`; that a failing Defaults listener rolls the registration
+back, by `lists.ShoppingListDefaultsRollbackTest`.
+
+#### Public API of `lists`
 
 **Public API** (spec #104 "Events from lists", #109), for `notifications`:
 
@@ -541,21 +665,7 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   Description contains `text` ignoring case (`Locale.ROOT`), open ones first. Tested through the
   MCP client by `mcp.McpReadToolsTest`.
 
-`ShoppingListDefaults` listens for `family.FirstMemberRegistered` and creates the Default Shopping
-lists with server-made ids: Супермаркет (Shared, Owner the new Member, `unnamedCategoryPosition` 0
-so the untitled add field comes first, then Categories «Еда» position 1 and «Бытовая химия» 2) and
-Аптека (Shared, `unnamedCategoryPosition` 0), both pinned for the first Member (#214). Afterwards
-they are ordinary Lists and Categories.
-Tested by `lists.ShoppingListDefaultsTest`; that a failing Defaults listener rolls the registration
-back, by `lists.ShoppingListDefaultsRollbackTest`.
-
-`VisibleLists` (a bean) is A1 for the tables whose rows belong to a List: `find(listId,
-memberId)` (the List, deleted or not, or `list.not_found`), `rowsVisibleTo(memberId, rows,
-listIdOfRow)` (the pull's `visible` predicate, loading the Lists once with `findAllById`).
-Items, Categories and Item history use it. `RequestFields` holds the field checks Lists,
-Categories and Items share: `name` (1–100 code points after trim), `position` (required, finite),
-and `listId(operation)` / `sameList(operation, listId)` for the create-only `listId` field.
-`ItemService` looks an Item's List up once per operation and passes it on.
+#### Items
 
 Items are in the same package (an Item belongs to its List): `ItemEntity` (`list_id`, `text`,
 `category_id`, `description`, `due_date`, `due_time`, `repeat`, `assignee_id`, `done`, `done_by_id`,
@@ -621,11 +731,14 @@ Items are in the same package (an Item belongs to its List): `ItemEntity` (`list
   upsert not carrying the field leaves the Assignee alone. Making the List Private removes it
   (`ListService`, above).
 - Item history: a create, a changed `text`, and Done → open each call `ItemHistoryService.used(list,
-  text, categoryId, now)` in the same operation (below). A delete never touches the history.
+  text, categoryId, now)` in the same operation (Item history, below). A delete never touches
+  the history.
 - `changesSince`: `listId`, `text`, `categoryId`, `description`, `dueDate` (`YYYY-MM-DD`), `dueTime`
   (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `typed`, `creatorId`,
   `createdAt`; a tombstone for a deleted Item and for one whose List the Member may not see
   (`VisibleLists.rowsVisibleTo`).
+
+#### Categories, Item history, `item_recipe`
 
 Categories are in the same package too: `CategoryEntity` (`list_id`, `name`, `position`),
 `CategoryRepository` (`markDeletedInList`, `bumpVersionsInList`), `CategoryRequest` (name 1–100
@@ -675,6 +788,8 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
 #111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128), #196 Idea
 Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (spec #235).
 
+#### Sending a push
+
 - **`Pushes.sendTo(memberId, payload, ttl, urgency)`** (public) is the one way out: if the
   Member's Notifications switch is on (`family.Members.notificationsEnabled`), it sends the payload
   to each of their live subscriptions, one push each, outside any transaction. `GONE` deletes the
@@ -709,20 +824,19 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   bytes (`required`, `value.invalid`). `expirationTime` is ignored.
 - **`NotificationsProperties`** (`notifications.push`): the VAPID settings and
   `reminderMorningTime` (see Configuration).
-- **Recording a Batch** (`notifications.batch.BatchRecorder`, `@EventListener`, synchronous): each
-  `lists.ItemAdded` and `ItemAssigned` goes into the pending Batch of (actor, List) in the push
-  operation's transaction, so a rejected or rolled-back operation records nothing.
-  `PendingBatches` (`JdbcTemplate`, V17) upserts the `pending_batch` row (first and last change
-  times; a new change moves only the last) and the `pending_batch_item` row: an Item keeps its
-  first place, `added` only turns on, a later Assignee replaces an earlier one. Assigning yourself
-  is never recorded (it neither adds to a Batch nor delays it). Both events carry the operation's
-  `via` (spec #167 "Notifications through an Assistant", ticket #175), and V36's
-  `pending_batch.via` keeps it: a change through an Assistant sets it, the last Assistant winning,
-  and a change from a device leaves it (`COALESCE`), so a Batch with mixed origins is through an
-  Assistant if any of its changes was. The assigned Item's List comes
-  from `Lists.items`. V17's foreign keys to `member`, `list` and `item` are schema links only
-  (Lists, Items and Members are soft-deleted, so they never block a delete): `notifications`
-  reads those tables only through `lists.Lists` and `family.Members`, never by SQL (M2).
+- **Push payload contract**: the example payloads in `web/src/serviceWorker/fixtures/*.json` are its
+  single source, fields and values (#114); what isn't visible in them is in frontend.md "PWA".
+  `notifications.PushPayloadExamplesTest` has Members do what sends each one and compares the whole
+  JSON, so a field renamed, dropped or added in a payload record fails there; the service worker's
+  test reads the same files. A new payload type, optional field or code value gets an example file,
+  a scenario in that test and its text in the web's `payloadExamples.test.ts` (an example missing
+  from either fails). `PushPayloadExamplesCoverageTest` fails for a `<Type>Payload` record, a List
+  kind or an Idea status without an example. Each payload is a record whose constant `type` is a
+  `@JsonProperty` method and whose optional fields are `@JsonInclude(NON_NULL)`;
+  `notifications.push.PushPayloads` writes it as JSON and builds the screen URLs.
+
+#### The scheduler step
+
 - **The scheduler step** (`SchedulerStep.run()`, public): one transaction stores the run's time
   (`notifications.schedule.StepRuns`, the single `scheduler_step` row, locked `FOR UPDATE`; it
   hands back the previous run's time, where the Reminders' window starts), finds the due Reminders,
@@ -739,16 +853,23 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
-- **Push payload contract**: the example payloads in `web/src/serviceWorker/fixtures/*.json` are its
-  single source, fields and values (#114); what isn't visible in them is in frontend.md "PWA".
-  `notifications.PushPayloadExamplesTest` has Members do what sends each one and compares the whole
-  JSON, so a field renamed, dropped or added in a payload record fails there; the service worker's
-  test reads the same files. A new payload type, optional field or code value gets an example file,
-  a scenario in that test and its text in the web's `payloadExamples.test.ts` (an example missing
-  from either fails). `PushPayloadExamplesCoverageTest` fails for a `<Type>Payload` record, a List
-  kind or an Idea status without an example. Each payload is a record whose constant `type` is a
-  `@JsonProperty` method and whose optional fields are `@JsonInclude(NON_NULL)`;
-  `notifications.push.PushPayloads` writes it as JSON and builds the screen URLs.
+
+#### Batches and Mutes
+
+- **Recording a Batch** (`notifications.batch.BatchRecorder`, `@EventListener`, synchronous): each
+  `lists.ItemAdded` and `ItemAssigned` goes into the pending Batch of (actor, List) in the push
+  operation's transaction, so a rejected or rolled-back operation records nothing.
+  `PendingBatches` (`JdbcTemplate`, V17) upserts the `pending_batch` row (first and last change
+  times; a new change moves only the last) and the `pending_batch_item` row: an Item keeps its
+  first place, `added` only turns on, a later Assignee replaces an earlier one. Assigning yourself
+  is never recorded (it neither adds to a Batch nor delays it). Both events carry the operation's
+  `via` (spec #167 "Notifications through an Assistant", ticket #175), and V36's
+  `pending_batch.via` keeps it: a change through an Assistant sets it, the last Assistant winning,
+  and a change from a device leaves it (`COALESCE`), so a Batch with mixed origins is through an
+  Assistant if any of its changes was. The assigned Item's List comes
+  from `Lists.items`. V17's foreign keys to `member`, `list` and `item` are schema links only
+  (Lists, Items and Members are soft-deleted, so they never block a delete): `notifications`
+  reads those tables only through `lists.Lists` and `family.Members`, never by SQL (M2).
 - **Sending a Batch** (`notifications.batch.Batches`), everything decided at send time: nothing when
   the List is gone or Private (a Child list is Shared). Recipients are `ListSummary.seenBy` but the
   actor; `Pushes.sendTo` leaves out those whose switch is off. Additions are the added Items that
@@ -769,7 +890,7 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   by its own Member). It listens for `lists.ListUnshared` and soft-deletes the List's Mutes in
   that push operation. `Mutes` (a bean) answers `Batches`. Tested by `notifications.MuteSyncTest`
   and `BatchesTest`.
-- **Notifications about Links** (`notifications.batch.LinkBatches`, V46, ticket #264): a Batch per
+- **Notifications about Links** (`notifications.batch.LinkBatches`, V53, ticket #264): a Batch per
   (actor, Folder), kept like a List's in tables of its own (`PendingLinkBatches`:
   `pending_link_batch`, `pending_link_batch_link`), with the same pauses (`PendingBatches.QUIET`,
   `LONGEST`) and `via`, taken by the same scheduler step after the Lists' Batches. It listens for
@@ -785,9 +906,12 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   `addedCount`. Nothing is sent for an edit, a preview or a video. Tested by
   `notifications.LinkNotificationsTest` and, end to end, an Assistant's `add_links` over `/mcp`, by
   `mcp.McpNotificationsTest`.
-- **Mute of a Folder** (`folder_mute`, V46, ticket #264): `FolderMute`, `FolderMuteRepository` and
+- **Mute of a Folder** (`folder_mute`, V53, ticket #264): `FolderMute`, `FolderMuteRepository` and
   `FolderMuteService` in `notifications.mute`, as a List's Mute, with `links.FolderUnshared` for
   `ListUnshared`. Tested by `notifications.FolderMuteSyncTest`.
+
+#### Announcements
+
 - **Announcements** («Что нового», spec #120, ticket #121; `notifications.announcement`): the
   catalog is `AnnouncementCatalog` (public, the test seam): the entries `{id, title, body, url?}`
   in sending order. The real bean, `ResourceAnnouncementCatalog`, reads
@@ -816,6 +940,8 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   names none, `arrivedAt` the row's `sent_at`. A recorded entry since removed from the catalog is
   left out, and so is a catalog entry not yet recorded. Tested by
   `notifications.AnnouncementListTest`.
+
+#### Reminders
 
 - **Reminders** (`notifications.reminder.Reminders`): a step sends a Reminder for each open todo
   item whose due moment is after the previous step and at or before now (`lists.Lists.dueBetween`:
@@ -860,6 +986,9 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   Child's Course, the Member alone for their own. The payload is a `courseReminder` (`day`, the
   count that morning as `left`, the Package). Its worker ships in the same release (deployment.md
   "Adding an Announcement to a release"). Tested by `notifications.CourseReminderTest`.
+
+#### Dose and Idea Notifications
+
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
   illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card
@@ -1026,6 +1155,15 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   id comes back when the Member rates, checks in or answers again, and they use
   `Outcome.upsertRestores` instead: an upsert restores a deleted one, unless its parent is deleted
   (`ParentRows.deleted`).
+- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
+  `goals.GoalsSyncTest`, `goals.HabitsSyncTest`, `goals.CheckInsSyncTest` and
+  `goals.MonthlyReviewsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
+  `goals.GoalsVisibilityTest`, a parameterized test with one case per module table (a table added to
+  the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
+  Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
+
+#### The Goals switch and Life areas
+
 - The Goals switch: `PUT /api/goals/switch` `{enabled}` → `{enabled}` (`GoalsSwitchController`,
   online only, S4 exception, like the Notifications switch). `GoalsProfileService.turn` takes the
   `FamilyLock`; the first time on creates the Member's `goals_profile` row (its id the server's: no
@@ -1051,6 +1189,9 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   Life area up for its Member: `visible(lifeAreaId, memberId)` (an Area rating's) is the Member's,
   deleted or not, else `goals.not_found`; `liveOrNone` is the one a Goal or Habit is put in, `null`
   for none or a deleted one. `InstallationDay.today(clock)` is the day the module's date checks use.
+
+#### Area ratings and Monthly reviews
+
 - `AreaRatingService` (`area_rating`, #156): the id is the client's UUID v5 of the Life area and
   the month (sync.md "Client UUIDs"), so every device writes a Life area's month as one row (a
   partial unique index on (`life_area_id`, `month`) among live rows backs it) and the last write
@@ -1064,6 +1205,21 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   A rating of a deleted Life area is `ignored`; of another Member's or an unknown one
   `goals.not_found` (`params.lifeAreaId`); any operation on another Member's rating
   `goals.not_found` (`params.areaRatingId`). Pull: `memberId`, `lifeAreaId`, `month`, `value`.
+- `MonthlyReviewService` (`monthly_review`, #162): the id is the client's UUID v5 of the month in
+  the Member's id (sync.md "Client UUIDs"), so every device answers a month in one row (a partial
+  unique index on (`member_id`, `month`) among live rows backs it; a second id for a month that has
+  a live review is `ignored`). An upsert of an unknown id creates the pusher's review (`month`
+  `YYYY-MM` required); of a known one sets the answers it carries (Last write wins per field; the
+  month never changes), restoring a deleted one with only those answers (not delete-wins; `ignored`
+  when the month has a live review under another id). Each answer, `worked`, `didnt` and `focus`, is
+  optional, trimmed (blank is none) and at most 2000 code points (`too_long`). The month, also for a
+  change or a delete, is the current or the previous one with a day's leeway (`ReviewableMonth`,
+  shared with `AreaRatingService`), else `area_rating.month_out_of_range`. Any operation on another
+  Member's review is `goals.not_found` (`params.monthlyReviewId`). Pull: `memberId`, `month`,
+  `worked`, `didnt`, `focus`.
+
+#### `GoalService`
+
 - `GoalService` (`goal`, #157): an upsert of an unknown id creates the pusher's Goal (`year`,
   `name`, `status`, `progressKind` required; `why`, `lifeAreaId` optional; `createdAt` from the
   `Clock`). `progressKind` is `NUMBER`, `FROM_HABIT` (#161), `BY_TASKS` (#158) or `NONE` (the client
@@ -1094,6 +1250,9 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   `memberId`, `year`, `name`, `why`, `lifeAreaId`, `status`, `achievedOn`, `progressKind`, `start`,
   `target`, `current`, `unit` (numbers as JSON numbers, `null` for a NONE Goal; a FROM_HABIT Goal's
   `target` only), `habitId` (`null` but for FROM_HABIT), `createdAt`.
+
+#### Habits and Check-ins
+
 - `HabitService` (`habit`, #160; ADR-0011): an upsert of an unknown id creates the pusher's Habit
   (`name` trimmed, `period` `DAY` | `WEEK` | `MONTH`, `timesPerPeriod` and `createdOn`, a day as
   written, required; `lifeAreaId`, `stopped` and `stoppedPeriods` optional, not stopped by default);
@@ -1126,18 +1285,9 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   of another Member's or an unknown one `goals.not_found` (`params.habitId`); any operation on
   another Member's Check-in `goals.not_found` (`params.checkInId`). Pull: `memberId`, `habitId`,
   `day`.
-- `MonthlyReviewService` (`monthly_review`, #162): the id is the client's UUID v5 of the month in
-  the Member's id (sync.md "Client UUIDs"), so every device answers a month in one row (a partial
-  unique index on (`member_id`, `month`) among live rows backs it; a second id for a month that has
-  a live review is `ignored`). An upsert of an unknown id creates the pusher's review (`month`
-  `YYYY-MM` required); of a known one sets the answers it carries (Last write wins per field; the
-  month never changes), restoring a deleted one with only those answers (not delete-wins; `ignored`
-  when the month has a live review under another id). Each answer, `worked`, `didnt` and `focus`, is
-  optional, trimmed (blank is none) and at most 2000 code points (`too_long`). The month, also for a
-  change or a delete, is the current or the previous one with a day's leeway (`ReviewableMonth`,
-  shared with `AreaRatingService`), else `area_rating.month_out_of_range`. Any operation on another
-  Member's review is `goals.not_found` (`params.monthlyReviewId`). Pull: `memberId`, `month`,
-  `worked`, `didnt`, `focus`.
+
+#### `GoalsOverview` and the Java ports
+
 - `GoalsOverview` (#176, spec #167), the module's read for other modules (an Assistant's
   `get_goals_overview` and `get_month_review`), implemented by `GoalsOverviewOfGoals`: only the
   Member's own rows, and only while their Goals switch is on, else `goals.disabled` (409, no
@@ -1166,12 +1316,6 @@ row of the module belongs to one Member and carries `memberId`. The Goal list it
   `web/src/features/goals/cases/{progress,yearMarker,streak,nameBasedId}.json` (the web's `it.each`,
   the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
   The web stays the source of truth for the UI.
-- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
-  `goals.GoalsSyncTest`, `goals.HabitsSyncTest`, `goals.CheckInsSyncTest` and
-  `goals.MonthlyReviewsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
-  `goals.GoalsVisibilityTest`, a parameterized test with one case per module table (a table added to
-  the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
-  Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
 
 ### `ideas`
 
@@ -1295,6 +1439,12 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
 - `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
   `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
   from `V52`. Deleted, it is never made again.
+- Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
+  `links.StartingFolderMigrationTest` (V52 on a database with Members), `links.LinkEventsTest` and
+  `links.LinksQueryTest`.
+
+#### Events and the `Links` read
+
 - **Events** (public), published inside the push operation after the write, so a listener is a plain
   synchronous `@EventListener` that runs in its transaction and rolls back with it; one that needs
   the network must do that part after the commit:
@@ -1326,6 +1476,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     its address. **`address` is `null`** for a video saved from a phone (#267).
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
+
+#### Previews
+
 - **Previews** (#263, #281): the title, description and a small picture of a Link's page,
   `link.page_title`, `link.page_description` and `link.picture_id`, set only by the server, whatever
   way the Link came.
@@ -1385,6 +1538,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
     `links.EarlierInstallation`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
+
+#### Kept pages
+
 - **Kept pages** (spec #305, #308): what the page of a Link says, held by the app: a Threads
   post or thread, an Instagram post, a post of a public Telegram channel, or an article (#319,
   below). One a Link at most, in one form for every source: the `author` and the `parts` in order
@@ -1395,6 +1551,20 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     (#318), and once there is a Kept page, even in part, unless a Member asked
     for it again) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`, `null`
     without one).
+  - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
+    deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
+    Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
+    moves between a Private and a Shared Folder or its Folder's Visibility changes, as sync does for
+    other rows.
+  - `links.previews.enabled: false` reads no Kept pages either; the Links stay `SAVING`.
+  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`),
+    `links.InstagramPostsTest` (`links.InstagramPage`), `links.TelegramPostsTest`
+    (`links.TelegramPage`) and `links.PreviewsSurviveRestartTest`; the pictures by
+    `links.PostPicturesTest`, `links.PostPicturesSurviveRestartTest` and
+    `links.PreviewsAndCoversTest`; the ways in by `ShortcutSaveTest` and `McpLinksToolsTest`.
+
+#### Sources and their readers
+
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
     (`isAtSource`, `knows`, `read`), a `@Component`; `ThreadsReader`, `InstagramReader` and
@@ -1437,11 +1607,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
     pictures (the covers of videos among them), over them cut and incomplete. The text is only text:
     markup in it stays as it was written.
+
+#### The queue of Kept pages
+
   - **The queue**, `PendingKeptPages` (`pending_kept_page`): a row written with the new Link of a
     known source, whatever way it came. `KeptPageReading` reads one page at a time on its own
     thread, after the commit and with no transaction or lock open, and again after a restart. Not
     now, or refused, is tried again after a minute and an hour, then it waits for the home
-    downloader (below), or without one is `FAILED`.
+    downloader (Pages from home, below), or without one is `FAILED`.
   - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
     and its job stays queued with the tries it has left; every end of the tries goes through
     `KeptPageReading.endIfLast` to `KeptPages.endAfterLastTry`. Stopped by a 404 or 410, or by the
@@ -1464,6 +1637,25 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     the client whether `Sources` knows the address, so it needs no list for that; it is worked out
     for each pull, so a new `SourceReader` reaches Links pulled before only when they change or are
     pulled in full.
+  - **Links saved before Kept pages** (#318) get theirs once. `V66` gives each one with an address,
+    without a Kept page and never tried, a job with `saved_at`. `PendingKeptPages.takeDue` and
+    `HomePages.take` give these out after all others that are due, the newest first; the server's
+    passes over those `Sources` doesn't know.
+    - `SavedLinksPace` (`saved_links_pace`) lets at most one a minute begin, tries again counted,
+      over a restart too: the server and the home downloader one each, or the server's would leave
+      the other no turn.
+    - The Link says nothing: `page_state` stays `null` while it waits, here or at home, and after a
+      failure, so «Скачать» stays in «⋯». `KeptPages` shows a wait and a failure only of a Link that
+      said `SAVING`. A page with nothing to keep is `NOTHING`, as any other.
+    - So it goes with a video that comes with such a post (Downloads of videos, below):
+      `video_state` stays `null` while it is got and when it can't be, and it is got after those of
+      all other Links.
+    - Asked for by a Member, it is a job as any other from then on (`saved_at` goes), with all its
+      tries, the first now, also when it waited for the home downloader.
+    - Tested by `links.PostsOfSavedLinksTest`, on a database of `V61`.
+
+#### Articles
+
   - **Articles** (#319), a trial, off unless `links.articles.enabled`. A page of a site that is no
     source's (`SourceReader.isAtSource`) nor YouTube's (`PagePreviews.isYouTube`: its pages hold
     videos) is read as an article only when a Member asks, by the same `POST`; everything after that
@@ -1490,6 +1682,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       posts doesn't count its parts.
     - Tested by `links.ArticlesTest` (pages by `links.ArticlePage`), `links.ArticlesOffTest` and
       `links.PostsOfSavedLinksTest`.
+
+#### Pages from home
+
   - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
     get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
     One kept in part stays shown as it is, with no state, while its rest waits there. Asking for it
@@ -1524,26 +1719,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     - A program from before #317 asks only `…/jobs`, so it never gets one.
     - Tested by `links.HomePagesTest`; `links.HomeComputer` is the computer and what sites answer
       it.
-  - **Links saved before Kept pages** (#318) get theirs once. `V66` gives each one with an address,
-    without a Kept page and never tried, a job with `saved_at`. `PendingKeptPages.takeDue` and
-    `HomePages.take` give these out after all others that are due, the newest first; the server's
-    passes over those `Sources` doesn't know.
-    - `SavedLinksPace` (`saved_links_pace`) lets at most one a minute begin, tries again counted,
-      over a restart too: the server and the home downloader one each, or the server's would leave
-      the other no turn.
-    - The Link says nothing: `page_state` stays `null` while it waits, here or at home, and after a
-      failure, so «Скачать» stays in «⋯». `KeptPages` shows a wait and a failure only of a Link that
-      said `SAVING`. A page with nothing to keep is `NOTHING`, as any other.
-    - So it goes with a video that comes with such a post (below): `video_state` stays `null` while
-      it is got and when it can't be, and it is got after those of all other Links.
-    - Asked for by a Member, it is a job as any other from then on (`saved_at` goes), with all its
-      tries, the first now, also when it waited for the home downloader.
-    - Tested by `links.PostsOfSavedLinksTest`, on a database of `V61`.
-  - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
-    deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
-    Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
-    moves between a Private and a Shared Folder or its Folder's Visibility changes, as sync does for
-    other rows.
+
+#### Pictures and videos in Kept pages
+
   - **Pictures** (#310). A reader names what each post shows (`PagePart`, `PageMedia`: `PICTURE` or
     `VIDEO`, and the address of the picture or the video's cover, the largest the page offers).
     `PostPictures.store` gets them one by one after the page, still with no transaction open, and
@@ -1563,18 +1741,15 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     - **None stays behind**: an id is in `unused_post_picture` from before its upload until
       `KeptPages.keep` takes it out in the transaction that writes the page, and again from the
       one that replaces the page's content (`keep` too) or deletes the page, its Link or its Folder.
-      `UnusedFilesCleaner` deletes what is due, as for videos (below).
+      `UnusedFilesCleaner` deletes what is due, as for videos (Kept videos, below).
     - `kept_pictures` counts the pictures, not the videos.
   - **Which video is the Link's** (#314): `KeptPages.keep` marks one `VIDEO` with `linkVideo: true`,
     whether or not it is ever got, so that a client can play the Link's Kept video in its place
     there. It is the first of the page; of a source whose videos the app gets itself, the one its
     `post_video` row names, also when a later reading finds an earlier one.
-  - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
-  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`),
-    `links.InstagramPostsTest` (`links.InstagramPage`), `links.TelegramPostsTest`
-    (`links.TelegramPage`) and `links.PreviewsSurviveRestartTest`; the pictures by
-    `links.PostPicturesTest`, `links.PostPicturesSurviveRestartTest` and
-    `links.PreviewsAndCoversTest`; the ways in by `ShortcutSaveTest` and `McpLinksToolsTest`.
+
+#### Kept videos
+
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -1610,6 +1785,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - Tested by `links.LinkVideosTest`, `links.LinkVideosOverHttpTest` (a real connection: over 20 MB,
     a client that breaks off, a video that breaks while it plays) and `links.ShortcutVideoTest`;
     `links.VideoFiles` has two tiny real ones.
+
+#### Downloads of videos
+
 - **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
   sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
   - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address
@@ -1667,6 +1845,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - Tested by `links.VideoDownloadsTest`, `links.HomeDownloaderTest`, `links.DownloaderAccessTest`
     (its key opens nothing else, no other login opens its endpoints) and `links.DownloaderOffTest`;
     `links.TestDownloader` plays the program.
+
+#### The downloader program
+
 - **The program** (`downloader/`, Python with yt-dlp and ffmpeg, an image of its own; running it:
   [`deployment.md`](deployment.md#the-downloader)): `jobs.py` takes one job after another, asks
   yt-dlp what the address is, picks formats (`formats.py`: H.264 with AAC up to 720p, joined, never
@@ -1702,6 +1883,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     and ffmpeg on a made-up site and app (`tests/fakes.py`). `tests/test_sites.py` runs yt-dlp's own
     extractors of X, Telegram, Instagram and YouTube against answers cut down to what they read:
     when a newer yt-dlp breaks them, write the answers anew. No test calls a real site.
+
+#### The iOS Shortcut
+
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1731,9 +1915,6 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.ShortcutAccessTest` (every other endpoint of the app answers a key as it does nobody),
     `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`. That a key opens
     nothing else is one check for both keys, `links.KeyedCalls`.
-- Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
-  `links.StartingFolderMigrationTest` (V52 on a database with Members), `links.LinkEventsTest` and
-  `links.LinksQueryTest`.
 
 ### `recipes`
 
@@ -1989,6 +2170,17 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 429    | `auth.too_many_attempts`                          | login limits; `params.retryAfterSeconds`, also `Retry-After` header           |
 | 500    | `internal.error`                                  | added: unexpected exception (logged)                                          |
 
+Rows marked "added" are not in spec #5's error catalogue. They cover failures Spring raises before
+or outside an endpoint's own checks (a body that isn't JSON, an unknown path, a wrong method, an
+unexpected exception), so that every error still has the `{code, params}` shape. A 403 is always
+`auth.csrf_invalid`: no rule checks roles, so `SecurityConfig`'s access-denied handler has no other
+case.
+
+A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
+[`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
+
+#### Push result codes
+
 Push results (not HTTP statuses: the push answers `200` with one result per operation) carry the
 same `{code, params}`: `validation.failed`, `sync.table_unknown` (`params.table`), `sync.read_only`,
 `request.invalid` (no valid id or `op`), and per table `child_field.value_type_immutable` (an upsert
@@ -2053,11 +2245,7 @@ field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
 deleted Child or Child field is `ignored`.
 
-Rows marked "added" are not in spec #5's error catalogue. They cover failures Spring raises before
-or outside an endpoint's own checks (a body that isn't JSON, an unknown path, a wrong method, an
-unexpected exception), so that every error still has the `{code, params}` shape. A 403 is always
-`auth.csrf_invalid`: no rule checks roles, so `SecurityConfig`'s access-denied handler has no other
-case.
+#### Field codes and `SERVER_ONLY` codes
 
 Field codes inside `validation.failed` (constants on `FieldErrors`): `required`, `email.invalid`,
 `password.too_short`, `too_long`, `value.invalid` (enum value or date not allowed), `color.invalid`,
@@ -2094,9 +2282,6 @@ are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one
 
 The downloader's codes (#268) are `SERVER_ONLY` too: `downloader_key.invalid` (401) and
 `downloader_job.gone` (410).
-
-A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
-[`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
 ## Security, sessions, CSRF
 
@@ -2195,7 +2380,37 @@ forwarded header is trusted.
 
 ## Flyway
 
-Migrations are in `backend/src/main/resources/db/migration`:
+Migrations are in `backend/src/main/resources/db/migration`; the tables below list each one and what
+it creates.
+
+- **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
+  than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
+  `scripts/check.sh`) fails on a changed, deleted or renamed merged migration and on a new version
+  that is not higher; its self-test is `scripts/check-migrations-test.sh`. It also warns when a new
+  version is new on another fetched branch too (`origin/*`): whichever merges second renumbers, and
+  a dev database that ran the other file needs `scripts/dev.sh --fresh-db`. On an integration
+  branch, `scripts/merge-gate.sh` holds the branch's own migrations to the same rule, but lets them
+  be renumbered once `main` has a version as high as theirs (the guard's header).
+- **Defaults** are inserted by the same migration that creates their table, so they are written
+  exactly once per installation and never come back after a Member edits or removes them. The
+  exception is the Default Shopping lists: a List needs an Owner, so they come from the first
+  Member's registration (`family.FirstMemberRegistered` → `lists.list.ShoppingListDefaults`), not
+  a migration, which is just as once-only; installations from before them get no backfill. The
+  starting Pins (#214) of the Members already there come from `V43`, which creates `pin`; a later
+  Member's from registration (`MemberJoined`, `FirstMemberRegistered`); the starting Folders (#262)
+  likewise, from `V52`. Russian
+  strings are allowed there (I1, "seed data"). Default rows get Versions from the trigger like any
+  write.
+- Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
+- Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
+  `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
+  `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
+  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `pending_kept_page`,
+  `saved_links_pace`, `unused_video`, `unused_post_picture`, `video_download`, `post_video`) have no
+  sync columns and may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a
+  32-byte check.
+
+### Migrations V1 to V32
 
 | File                            | Creates                                                                                            |
 | ------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -2232,6 +2447,11 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`, `created_at`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
+
+### Migrations V33 to V51
+
+| File                            | Creates                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
 | `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
 | `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
@@ -2251,6 +2471,11 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
 | `V50__item_recipe.sql`          | `item_recipe` (syncable; → `item`, → `list`, `recipe_id` with no foreign key; unique on (`item_id`, `recipe_id`)): which Recipes an Item was added for; `item.typed` and `item.taken_back` (#256) |
 | `V51__imported_recipe_names.sql` | `assistant_import_record.created_name`, `created_source` (a Recipe's, else `NULL`): what an import created a Recipe as, so running it again finds one renamed or deleted since; those imported before get what they have then (#218) |
+
+### Migrations from V52
+
+| File                            | Creates                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `V52__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
 | `V53__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
 | `V54__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
@@ -2270,31 +2495,6 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V68__post_video.sql`           | `post_video` (→ `link` cascading; `video`, `file`, `attempts`, `due_at`): the videos the app gets itself; the downloader's jobs and states of Links to Threads go (#314) |
 | `V69__home_pages.sql`           | `pending_kept_page.for_home` and whose taking it is (`take_id`, `lapses_at`, …): the page is for the home downloader (#317) |
 | `V70__posts_of_saved_links.sql` | `pending_kept_page.saved_at`; a job for every Link there with an address, whose post is to be kept, once; `saved_links_pace`: when the next of them may be begun (#318) |
-
-- **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
-  than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
-  `scripts/check.sh`) fails on a changed, deleted or renamed merged migration and on a new version
-  that is not higher; its self-test is `scripts/check-migrations-test.sh`. It also warns when a new
-  version is new on another fetched branch too (`origin/*`): whichever merges second renumbers, and
-  a dev database that ran the other file needs `scripts/dev.sh --fresh-db`.
-- **Defaults** are inserted by the same migration that creates their table, so they are written
-  exactly once per installation and never come back after a Member edits or removes them. The
-  exception is the Default Shopping lists: a List needs an Owner, so they come from the first
-  Member's registration (`family.FirstMemberRegistered` → `lists.list.ShoppingListDefaults`), not
-  a migration, which is just as once-only; installations from before them get no backfill. The
-  starting Pins (#214) of the Members already there come from `V43`, which creates `pin`; a later
-  Member's from registration (`MemberJoined`, `FirstMemberRegistered`); the starting Folders (#262)
-  likewise, from `V45`. Russian
-  strings are allowed there (I1, "seed data"). Default rows get Versions from the trigger like any
-  write.
-- Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
-- Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
-  `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
-  `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
-  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `pending_kept_page`,
-  `saved_links_pace`, `unused_video`, `unused_post_picture`, `video_download`, `post_video`) have no
-  sync columns and may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a
-  32-byte check.
 
 ## Adding a syncable table
 
@@ -2371,7 +2571,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `PostgresTestcontainer` provides PostgreSQL 18 through `@ServiceConnection`; Spring reuses one
   container per test context. Flyway runs as in production. Assertions go through HTTP only; JDBC is
   used for fixture set-up.
-- Shared helpers at a glance: reach for these before writing a helper of your own (details below).
+
+### Shared helpers at a glance
+
+- Reach for these before writing a helper of your own (details below).
 
   | Helper | Use it when |
   | --- | --- |
@@ -2404,6 +2607,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `links.KeptPageRows` | a test of what comes after a page was read, or while it waits: a Link's Kept page, a post's or an article's, or its place in the queue, here or at home, written as the server stores them |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
+
+### Shared helpers in detail
 
 - Shared helpers, public, in the root test package `src/test/java/io/github/aborgatin/familyapp/`
   (every module's tests import them):
@@ -2464,6 +2669,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     id, name)`, `temperature(id, illness, date, time, value)`, `dose(id, illness, medicine, amount,
     temperature)`, `medicine(id, name)`. A helper one test class needs stays in it; one a second
     class needs moves here.
+
+### Kinds of tests
+
 - Concurrency (`PullNeverSkipsASlowerWriteTest`, `MemberWritesTakeTheFamilyLockTest`): a raw JDBC
   connection holds a row lock, a request runs on another thread, and the test waits until it is
   blocked (`LockWaits.transactionsWaitingOnALock(jdbc)` reads `pg_stat_activity`,
@@ -2508,6 +2716,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   entry point against Testcontainers), `HealthEndpointTest`, `ApiErrorsTest`,
   `notifications.announcement.AnnouncementCatalogFileTest` (plain JUnit on the real
   `announcements.json`: the limits in deployment.md "Adding an Announcement to a release").
+
+### Running the tests
+
 - Run with `../scripts/with-toolchain.sh ./gradlew test` from `backend/` (Docker must be running;
   one class: `--tests '*ItemSyncTest'`). A failing test prints its name, assertion and stack trace
   in Gradle's output (`testLogging`), so there is no need to read `build/test-results/`. One test
@@ -2549,7 +2760,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   and say every minute which worktree they wait for (`scripts/lib/check-queue.sh`;
   `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
   <integration branch>` merges into that branch within one turn, so the branch doesn't move under a
-  merge being checked (its header).
+  merge being checked; it guards the migrations before it waits (its header).
 
 ## Local development
 

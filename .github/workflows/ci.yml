@@ -141,6 +141,10 @@ jobs:
         run: .claude/hooks/no-pattern-kill-test.sh
       - name: Agent hook says when the branch is behind main (self-test)
         run: .claude/hooks/behind-main-test.sh
+      - name: Agent hook denies a subagent's permission prompt (self-test)
+        run: .claude/hooks/no-waiting-subagent-test.sh
+      - name: implement-spec's stall watcher (self-test)
+        run: .claude/skills/implement-spec/watch-stalls-test.sh
       - name: Doc index guard self-test
         run: scripts/check-doc-index-test.sh
       - name: Doc indexes match their headings

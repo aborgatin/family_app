@@ -21,38 +21,128 @@ step with the headings).
   codes to messages (I3)
 - [Local store and sync](#local-store-and-sync): the Dexie store and its versions, the Outbox, the
   sync engine, pulls and SSE
-- [Data access](#data-access): one hook per synced feature, what each hook reads and writes,
-  online-only screens
+- [Data access](#data-access): the rule, one hook per synced feature, and the hooks and screens of
+  Children, Lists and Items
+  - [Children and Child field hooks](#children-and-child-field-hooks): `useChildren`, `useChild`,
+    `useChildFields`, `positionAfterMove`, `useChildFieldValues`
+  - [Lists and the List menu](#lists-and-the-list-menu): `useLists`, `ListPage`, `useListMenu`,
+    «Удалить» and its undo (`deleteList`, `DeletedListToast`)
+  - [List settings and «Категории»](#list-settings-and-категории): `ListSettingsPage`, Visibility,
+    `MuteSection`, «Переносить купленное вниз», `CategoriesPage`, `ListMissing`
+  - [List icons and «Новый список»](#list-icons-and-новый-список): `listIcon`, `ICON_PICTURES`,
+    `NewListSheet`, `KIND_TEXTS`, the Lists on «Списки»
+  - [Child lists and Goal lists](#child-lists-and-goal-lists): `ListsSection` on the Child page,
+    `useGoalHome`, where a List goes back to (`useListBack`)
+  - [Pins and «Закреплённые»](#pins-and-закреплённые): `usePin`, `usePinnedListIds`,
+    `PinnedSection` on Home
+  - [Categories and Item history](#categories-and-item-history): `useCategories`, `categoryOrder`,
+    `itemsByCategory`, the Unnamed category, `useItemHistory`
+  - [Items: the useItems hook](#items-the-useitems-hook): the order of Items, `doneItems` and the
+    Done window, repeating Items, adding a name the List has, what each write sends
+  - [Items on the List screen](#items-on-the-list-screen): `ItemsSection`, `EditableRow`, `AddRow`,
+    the Done section and «Очистить»
+  - [Todo list rows and «Выполнено»](#todo-list-rows-and-выполнено): the Due date, ↻ and Assignee
+    line (`itemCaption`), «Выполненные ранее» (`DoneEarlierPage`), «Скрыть» (`hideDone`)
+  - [Shopping list Categories and bought Items](#shopping-list-categories-and-bought-items): the
+    Items by Category (`ShoppingItems`), the Category chip, suggestions, bought kept in place
+    (`keepBoughtInPlace`)
+  - [The Item screen](#the-item-screen): `ItemPage`, `TodoFields` («Срок», «Время», «Повтор»,
+    «Ответственный»), who added it and marked it Done, «Подробнее»
+  - [Loads, Members and logout](#loads-members-and-logout): `useLoad`, `Load` and `LocalLoad`,
+    `useFamilyMembers`, `useMembers`, `useLogout`, what stays online only
+  - [«Что нового»](#что-нового): the Announcement list, `AnnouncementListPage`
+  - [Invites](#invites): `useInvites`, `useInviteMember`, copying the link, «Отозвать»
+  - [Child colors and Avatars](#child-colors-and-avatars): `childColors.json`, `childAvatars.json`,
+    `@/shared/palette`
 - [i18n](#i18n): the `ru` resource file, key naming, plurals and gendered verbs (I2)
 - [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is
   specified
-- [Settings](#settings): the Settings table of contents and its screens: profile, password,
-  Notifications and this device's push subscription, Assistants, theme, Members, Invites, Children,
-  Child fields, Medicines
+- [Settings](#settings): the table of contents `/settings`, every screen with its route and
+  component, auto-save, footer lines and edit-mode lists (`useFooterLines`, `useEditableList`)
+  - [«Профиль», logout and the password](#профиль-logout-and-the-password): `ProfileSettings`,
+    `LogoutSection` and its warning, `PasswordPage`
+  - [«Уведомления» and this device's push](#уведомления-and-this-devices-push): the
+    switch (`NotificationsSection`), `readPushState`, `subscribeThisDevice`, `resyncSubscription`,
+    `forgetSubscription`
+  - [«Ассистенты» and their actions](#ассистенты-and-their-actions): `AssistantsPage`, «Подключить
+    ещё», «Отключить», the log `AssistantActionsPage`
+  - [«Команда «В Семью»»](#команда-в-семью): `ShortcutKeysPage`, the Shortcut keys
+  - [«Взрослые и дети»](#взрослые-и-дети): `FamilyPage`, its «+», `ChildrenSettings`,
+    `NewChildSheet`
+  - [«Поля профиля»](#поля-профиля): `ChildFieldsPage`, `NewChildFieldSheet`
+  - [A Child's settings](#a-childs-settings): `ChildSettingsPage`, `ChildRows`, «Удалить ребёнка»
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards, «Разделы» and
   «Сегодня» on Home, the screen «Главный экран» (Home block and Module choices), Trial Modules, the
   Child page, Child lists and fields
-- [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
-  Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
-  cache), «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch, the Home tile, the hub `/goals` (its offer to
-  turn Goals on while off, «Выключить цели» in its «⋯») and its wheel, «Сферы», the Monthly review
-  (ratings, summary, answers) and its archive
+- [Medical cards](#medical-cards): «Медкарта» of a Member or a Child, whose card it is (`Person`)
+  - [The card](#the-card): its entries on Home and the Child page, `MedicalCardPage`,
+    «Диагнозы/наблюдения», «Болезни», «Завершённые»
+  - [The Illness screen](#the-illness-screen): `IllnessPage`, of an Illness or a Condition: its
+    event rows, «Завершить», «Удалить»
+  - [Event sheets](#event-sheets): `EventSheet`, `EditEventSheet` («Перенести в…»),
+    `NoteEventSheet`, `TemperatureSheet` and its wheel, `DoseSheet`
+  - [Medicines in Settings](#medicines-in-settings): «Лекарства», `MedicinesPage`,
+    `NewMedicineSheet`
+  - [Medical card rules and data](#medical-card-rules-and-data): `illnessRules.ts`,
+    `useMedicalCard`, `useMedicines`
+  - [Documents](#documents): `DocumentsPage`, `DocumentSheet`, `DocumentPage` and why a PDF opens in
+    its own window, `useDocuments`, `useDocumentFile`
+  - [Documents on events](#documents-on-events): attaching a file in an event's sheet, 📎,
+    `useEventDocuments`, an Illness's «Документы»
+  - [Medical card store and tests](#medical-card-store-and-tests): dependent tables, test files
+- [Goals](#goals): «Цели и сферы»: `features/goals`, the name-based ids and orders of its rows
+  (`goalsRows.ts`)
+  - [The Goals switch and the hub](#the-goals-switch-and-the-hub): `useGoalsSwitch`, the Home tile,
+    `GoalsHubPage` (`/goals`), `TurnOnOffer`, «Выключить цели»
+  - [Life areas](#life-areas): `useLifeAreas`, «Сферы» (`LifeAreasPage`), the Anchor, deleting one
+  - [Area ratings and the Monthly review](#area-ratings-and-the-monthly-review): `useAreaRatings`,
+    `WheelSection`, `MonthlyReviewPage`, `reviewSummary`, `useMonthlyReviews`, the archive «Итоги»
+  - [Goals data and rules](#goals-data-and-rules): `useGoals`, `goalRules.ts` (years, Year marker,
+    progress), `goalTexts.ts`, `useGoalCounts`
+  - [The hub's Goals and «Новая цель»](#the-hubs-goals-and-новая-цель): `GoalsOfYear`, the year
+    switcher, `NewGoalSheet`
+  - [The Goal page](#the-goal-page): `GoalPage`, «Прогресс», the steps «Задачи», «Перенести в 2027»
+    (`useCarryOver`)
+  - [Habits and Check-ins](#habits-and-check-ins): `useHabits`, `useCheckIns`, the Streak
+    (`habitRules.ts`), `HabitsToday`, `HabitsPage`, `NewHabitSheet`
+  - [Departures from spec #151](#departures-from-spec-151): what differs from the spec on purpose
+  - [Goals tests](#goals-tests): the test files, `@/test/goals`
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
   Course's screen and its form «Изменить», the count of paid Lessons left
-- [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
-  a Folder, its settings and a Link, the sheet «Новая ссылка», the search
+- [Links](#links): «Ссылки»: `features/links` and its test files
+  - [Links data and rules](#links-data-and-rules): `useLinks`, `useFolders`, the Folder offered
+    first, `linkAddress.ts`, `findLinks`, `shownTitle`
+  - [«Ссылки», a Folder and a Link](#ссылки-a-folder-and-a-link): `LinksPage` and its search,
+    `FolderPage`, `LinkPage`, «Новая ссылка», descriptions, editing them, preview pictures
+  - [Kept videos and downloads](#kept-videos-and-downloads): `VideoSection`, uploading,
+    `VideoFields`, `VideoDownload`, `askForVideo`
+  - [Kept pages](#kept-pages): `useKeptPage`, `KeptPageSection`, the «⋯» of a Link (`LinkMenu`),
+    articles, `LinkReadingPage`, a post's pictures and those on the device (`usePostPictures`)
+  - [Device copies](#device-copies): `deviceVideos`, `DeviceVideoKeeper`, the queue, playing
+    offline, «Видео на устройстве»
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
   and its servings stepper, «В покупки», its form, covers, the chips «Из рецептов» above a Shopping
   list, the rule for comparing Ingredient names
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
-- [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests,
-  clock and time zone, flaky tests
+- [Testing](#testing): where test helpers live, running one test file
+  - [Test helpers for any screen](#test-helpers-for-any-screen): `renderApp`, `syncServer`,
+    `network`, `fakePushDevice`, `upgradeStoreFrom`, `fakeTime`, `swipe`, the nav bar, sheets,
+    `updatingApp`
+  - [Test helpers by feature](#test-helpers-by-feature): rows to seed and what a screen shows:
+    Lists, Home, Links, Lessons, Ideas, Recipes, Settings, Medical cards, Goals, covers
+  - [The whole app against fake servers](#the-whole-app-against-fake-servers): MSW, what the fake
+    sync server does, `fake-indexeddb`, `FakeEventSource`, mocks every test needs, fixtures
+  - [Lists tests and store upgrades](#lists-tests-and-store-upgrades): the List test files,
+    store-upgrade tests, `change(…, 'hidden')`
+  - [Clock, time zone and flaky tests](#clock-time-zone-and-flaky-tests): `test:next-year`,
+    `vi.useFakeTimers`, async lint rules, `scripts/repeat-test.sh`, a deep link's first render
+  - [Queries and what jsdom can't do](#queries-and-what-jsdom-cant-do): roles and texts, copying,
+    layout, right-click, long press, swipes, the update flow in a real browser
 - [Screenshots](#screenshots): `scripts/screenshot.sh` and the routes in `screens.mjs`
 
 ## Stack
@@ -516,7 +606,10 @@ screens, split it by use: `useDocuments`, `useDocumentCount` and `useEventDocume
 never call `api`, Dexie or `@/shared/sync`'s writers directly; ESLint enforces it
 (`data-access/components-use-hooks` in `web/eslint.config.js`: no sync writers, `@/shared/sync/*`
 internals or Dexie in a `.tsx`). Online-only screens (S4) call their feature's `*Api.ts` directly.
-The synced hooks:
+
+`crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
+
+### Children and Child field hooks
 
 - `useChildren()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('child', …)`): `load`
   is `loading` until the first local read, then `ready` with the Children in order (birthday, then
@@ -545,6 +638,9 @@ The synced hooks:
   the value as saved, offline too; a value equal to the latest one (or empty with no entry) writes
   nothing; a `TEXT` value over 1000 code points rejects with `validation.failed` / `too_long`
   without writing, as the server would.
+
+### Lists and the List menu
+
 - `useLists()` → `{load, save(id, fields)}` (`useSyncedRows('list', …)`), like `useChildren()`, but
   without the List whose delete can still be undone (`deleteList`, below), so whoever shows Lists or
   their Items goes by it, never by the `list` rows; `load` is `ready` with every List the pull
@@ -555,25 +651,30 @@ The synced hooks:
   create. `newListId()` makes the id once when «Новый список» opens. Used by `ListsSection` (the
   Child page), `PinnedSection` (Home), `ListsPage`, `ListPage` and `ListSettingsPage`. The List
   screen (`ListPage`, `/lists/:id`) has the List's name as its title and only the Items
-  (`ItemsSection`, below); its nav bar has a «⋯» `NavMenu` («Ещё», #214) with the **List menu**
-  (#286), whose entries, order and rules come from one place, `useListMenu(list, leave?)` → `{items,
-  question}`: «Настройки», the Pin entry «Закрепить на главной» / «Открепить от главной»
-  (`usePinMenuItem(listId)`, applied at once, offline too; left out until the Pins are read) and,
-  only for the Owner (`useOwnsList(list)`: also while `ownerId` is still unset), «Удалить» in red. A
-  Goal list gets only the Pin entry (the server would let the Owner delete it without its Goal); its
-  Goal page takes it as `useGoalListMenuItems(goalId)`. «Удалить» opens `question`, an `ActionSheet`
-  the screen places beside its menu: «Удалить „{{name}}“ со всем содержимым?», for a Shared List
-  with «Список пропадёт у вас обоих.» after it; then `leave()` is awaited and the List is deleted
-  (`deleteList(list)`), offline too. The List screen's `leave` goes where its back goes
-  (`useListBack`), replacing the history entry, with `flushSync` (so `RouterProvider` is
-  `react-router/dom`'s): the screen has gone before the List does, and never says «Такого списка
-  нет» on the way. `deleteList` is a `deferDelete` (`deferredDelete.ts`, above): the List and its
-  Items are gone everywhere at once, its address says «Такого списка нет», and `DeletedListToast`,
-  placed in `routes.tsx` beside every screen while a Member is logged in, offers «Отменить» for 7
-  seconds (`useDeletedList()`; #287). Every List's row (`ListLinkRow`: «Списки», «Закреплённые», the
-  Child page) has the same menu (`useListMenu(list)` without `leave`: the Member stays on the
-  screen), opened by a long press, a right-click or the keyboard (`ListRow`'s `menu`, design.md;
-  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens
+  (`ItemsSection`, see [Items on the List screen](#items-on-the-list-screen)); its nav bar has a «⋯»
+  `NavMenu` («Ещё», #214) with the **List menu** (#286), whose entries, order and rules come from
+  one place, `useListMenu(list, leave?)` → `{items, question}`: «Настройки», the Pin entry
+  «Закрепить на главной» / «Открепить от главной» (`usePinMenuItem(listId)`, applied at once,
+  offline too; left out until the Pins are read) and, only for the Owner (`useOwnsList(list)`: also
+  while `ownerId` is still unset), «Удалить» in red. A Goal list gets only the Pin entry (the server
+  would let the Owner delete it without its Goal); its Goal page takes it as
+  `useGoalListMenuItems(goalId)`. «Удалить» opens `question`, an `ActionSheet` the screen places
+  beside its menu: «Удалить „{{name}}“ со всем содержимым?», for a Shared List with «Список пропадёт
+  у вас обоих.» after it; then `leave()` is awaited and the List is deleted (`deleteList(list)`),
+  offline too. The List screen's `leave` goes where its back goes (`useListBack`), replacing the
+  history entry, with `flushSync` (so `RouterProvider` is `react-router/dom`'s): the screen has gone
+  before the List does, and never says «Такого списка нет» on the way. `deleteList` is a
+  `deferDelete` (`deferredDelete.ts`, see [Local store and sync](#local-store-and-sync)): the List
+  and its Items are gone everywhere at once, its address says «Такого списка нет», and
+  `DeletedListToast`, placed in `routes.tsx` beside every screen while a Member is logged in, offers
+  «Отменить» for 7 seconds (`useDeletedList()`; #287). Every List's row (`ListLinkRow`: «Списки»,
+  «Закреплённые», the Child page) has the same menu (`useListMenu(list)` without `leave`: the Member
+  stays on the screen), opened by a long press, a right-click or the keyboard (`ListRow`'s `menu`,
+  design.md; #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along.
+
+### List settings and «Категории»
+
+- «Настройки» in the List menu opens
   `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
   `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its name): a
   `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's `IconSquare`
@@ -603,7 +704,11 @@ The synced hooks:
   who sees the List may do it all, offline too. The settings have no way to delete the List: that is
   in the List menu. A List that is unknown, or disappears while either screen is open (deleted, or
   made Private by its Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно,
-  его удалили.» with the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
+  его удалили.» with the back link to Home (`ListMissing`).
+
+### List icons and «Новый список»
+
+- **List icons** (#211): `listIcon(list)`
   (`lists/listIcon.ts`) gives the picture and colour a List row shows: the List's own `icon` and
   `iconColor` (#212), each its List kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO
   `listChecks` on `blue`, Желания `gift` on `pink`; grey `listChecks` with no kind yet) while it is
@@ -620,7 +725,12 @@ The synced hooks:
   the kind and splits them with `byVisibility` (`listGroups.ts`). Kind texts (segment, «Новый …»
   sheet title and its «+» on «Списки», the Child page's subtitle, empty state, Items header, «Новый
   товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home**
-  shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child lists** (#90): a List row
+  shows «Закреплённые» (`PinnedSection`, #214), see
+  [Pins and «Закреплённые»](#pins-and-закреплённые).
+
+### Child lists and Goal lists
+
+- **Child lists** (#90): a List row
   may carry `childId` (`null` or absent for an ordinary List). `ListsSection` takes the `childId`:
   it is «Списки» on that Child's page (the routes pass it to `ChildPage` as `lists`): only that
   Child's lists by name, each row with the List's icon, the kind as subtitle and its open Items
@@ -639,12 +749,16 @@ The synced hooks:
   settings' own back link stays the List. Settings show no Visibility for a Child list (always
   Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
   Child is gone).
+
+### Pins and «Закреплённые»
+
 - Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
   (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
   `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
   `crypto.randomUUID()`), off deletes every Pin of the List (two devices pinning offline make two),
   through the Outbox, so it works offline; `usePinMenuItem(listId)` is the List menu's entry
-  «Закрепить на главной» / «Открепить от главной» (`useListMenu`, above), the only one of a Goal's
+  «Закрепить на главной» / «Открепить от главной» (`useListMenu`, see
+  [Lists and the List menu](#lists-and-the-list-menu)), the only one of a Goal's
   Goal list, in the Goal page's «⋯» (`useGoalListMenuItems(goalId)`; the page stands for the List
   screen). **Home «Закреплённые»** (`PinnedSection`, given the Goals switch and `useGoalHome` by
   `HomePage`): the pinned Lists the device has, ordered by kind in `LIST_KINDS` order, then by name
@@ -656,6 +770,9 @@ The synced hooks:
   under the header. The header's icons (`controls`) are «Новый список», the sheet with «Закрепить на
   главной» on, and «Все списки». Every List of a kind is on «Списки» (`ListsPage`); Home has no
   «Добавить …» rows.
+
+### Categories and Item history
+
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -678,6 +795,9 @@ The synced hooks:
   (the start of the name, or after a space) that starts with the typed text, both trimmed and
   lower-cased, newest `lastUsedAt` first (fraction padded as for `createdAt`), ties by name. Only a
   Shopping list's screen uses it.
+
+### Items: the useItems hook
+
 - `useItems(list)` → `{itemsInCategories, doneItems, earlierDoneItems, add(text, categoryId?),
   rename(item, text), describe(item, description), move(item, categoryId), setDueDate(item, day |
   null), setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId |
@@ -723,12 +843,16 @@ The synced hooks:
   one name. `rename` sends only `text`, `describe` only `description` (blank as `null`), `move` only
   `categoryId` (`null` for the Unnamed category), `setDone` only `done` (and `untick: true` for a
   Recipe's Item ticked back on, #256), `remove` deletes; all resolve at once, offline too.
-  `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» / «Желания» with
+
+### Items on the List screen
+
+- `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» / «Желания» with
   edit mode («Изменить») while it has open Items; each Item an `EditableRow` with a `DoneToggle`
   (named «Куплено «Молоко»» / «Выполнено «…»» / «Исполнено «…»») as `leading`, its text renamed in
   place (`useAutoSaveText`, required, named «Товар «Молоко»»), its Description as the row's
   `secondary` line (`useAutoSaveText`, named «Описание «Молоко»», placeholder «Описание»), on a Todo
-  list its Due date as the row's `caption` (below), deleted from edit mode, a swipe or right-click
+  list its Due date as the row's `caption`
+  ([Todo list rows](#todo-list-rows-and-выполнено)), deleted from edit mode, a swipe or right-click
   after «Удалить „Молоко“?»; then an `AddRow` «Новый товар» / «Новая задача» / «Новое желание»
   (Enter adds and keeps the focus) with `descriptionLabel` «Описание» on every List kind (#79): its
   icon or ↓ opens the one-line Description under the name, and Enter passes both to the same `add`.
@@ -741,7 +865,11 @@ The synced hooks:
   (`lists.confirmClearBought`, plural by `count`) / «Очистить» (destructive) / «Отменить», then
   `remove()` for every Done Item shown, so one Item delete each and no list-level operation (spec
   #67, ticket #71). An Item the other Member ticked off that no pull has brought yet isn't shown, so
-  it stays. **A todo item's row line** (#84, `itemCaption` → `EditableRow` `caption`): under the
+  it stays.
+
+### Todo list rows and «Выполнено»
+
+- **A todo item's row line** (#84, `itemCaption` → `EditableRow` `caption`): under the
   name and the Description, the Due date in a small grey line, on open and Done rows, also while the
   row is edited: the day as «Сегодня» / «Завтра» / «Вчера», else «15 нояб.», with the year when it
   isn't this one («5 янв. 2027 г.»), and the time after a comma («15 нояб., 15:00»; `dueDates.ts`:
@@ -759,7 +887,8 @@ The synced hooks:
   Between the two, an open Item with a Repeat (#86) has the mark ↻ (a Done one, ticked here and not
   pulled back yet, may still hold its Repeat until the server hands it on, #87; the row leaves the
   mark out) (`lists.repeat.mark`, a part of its own, never red), shown only with a Due date: «15
-  нояб., 15:00 ↻ · Даша». Shopping and wish rows have no such line. **A Todo list's «Выполнено»**
+  нояб., 15:00 ↻ · Даша». Shopping and wish rows have no such line.
+- **A Todo list's «Выполнено»**
   (#88) holds only `doneItems` (the last 7 days) and, while there are `earlierDoneItems`, ends with
   a chevron row «Выполненные ранее» (a `ListRow` as the section's `after`, so not part of the
   edit-mode list); with only older Done Items the section is that row alone, without «Изменить». The
@@ -770,7 +899,8 @@ The synced hooks:
   «Очистить». When the last one goes the section stays with the footer «Выполненных ранее задач
   нет». A List that is not a Todo list, is unknown or disappears shows `ListMissing`, as «Категории»
   does for a List that is not a Shopping list. Nothing is ever removed by the window: a Done todo
-  item leaves both places only when a Member deletes it. **«Скрыть»** (#93) heads a Todo list's
+  item leaves both places only when a Member deletes it.
+- **«Скрыть»** (#93) heads a Todo list's
   «Выполнено» while it has Items (the `GroupedSection` `action`, where a Shopping list has
   «Очистить»; never on «Выполненные ранее», a Wish or a Shopping list) and acts at once, with no
   question: `useItems().hideDone()` sends the List upsert `{hideDone: <a new UUID>}` through
@@ -783,7 +913,11 @@ The synced hooks:
   (`doneHereAt` ≤ `doneHiddenHereAt`). An Item ticked here after the press, or after a moment the
   server already stamped, stays in «Выполнено». So it works offline at once and across a restart,
   and the split is the same once the server's copies arrive. Unticked in «Выполненные ранее», an
-  Item is open again; ticked again, its new Done time is after the moment. **A Shopping list**
+  Item is open again; ticked again, its new Done time is after the moment.
+
+### Shopping list Categories and bought Items
+
+- **A Shopping list**
   (`ShoppingItems`, #70) shows the same «Товары» section while it has no named Categories. With
   some, the open Items are in one section per `itemsByCategory()` entry: a Category's headed by its
   name (edit mode while it has Items), the Unnamed category's untitled (`GroupedSection` `label`
@@ -806,7 +940,8 @@ The synced hooks:
   the «Товары» or the untitled section), offline too. Todo and Wish lists get no suggestions. When
   `add` (Enter or a suggestion) resolves with an open Item of that name, `ItemsSection` highlights
   its row for 1.5 s (`EditableRow` `highlighted`: scrolled into view and tinted); the add field is
-  emptied and keeps the focus as after any add. **A Shopping list that keeps bought in place**
+  emptied and keeps the focus as after any add.
+- **A Shopping list that keeps bought in place**
   (#148, `keepBoughtInPlace` true, set in «Настройки списка», #147): `useItems()` puts its Done
   Items into `itemsInCategories` with the open ones, in the same order added (created at, ties by
   id), and leaves `doneItems` and `earlierDoneItems` empty, so there is no «Куплено» section and no
@@ -822,7 +957,11 @@ The synced hooks:
   reopens it as on any Shopping list: it keeps its created at, so in its own Category's field it
   reopens in place, and another field moves it there. The choice is read from the List in the local
   store, so the other Member's change, once pulled, switches the layout both ways; turned back off,
-  every Done Item is in «Куплено» again, with «Очистить». **The Item screen** (`ItemPage`,
+  every Done Item is in «Куплено» again, with «Очистить».
+
+### The Item screen
+
+- **The Item screen** (`ItemPage`,
   `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
   #83) is for an Item of every kind, back to its List (the back button shows the List's name; a
   Goal list's Item, back to its Goal page, named by the Goal, and with no «Повтор», #158), titled
@@ -858,6 +997,9 @@ The synced hooks:
   row being edited ends with «Подробнее» (`EditableRow` `details`, which first saves what was typed
   in the row), and a Done row's text is a link to it (`EditableRow` `textTo`; plain text in edit
   mode). Out of editing, a row shows up to two lines of its Description.
+
+### Loads, Members and logout
+
 - `useFamilyMembers()` (`@/features/members`) → the Family's Members on the local store (the
   pulled `member` rows: `displayName`, `grammaticalGender`) as a `Map` by id, `undefined` until
   the first local read: for saying who did something, offline too. Read-only.
@@ -877,6 +1019,8 @@ answers that arrive after unmounting, and `update(change)` edits the loaded valu
 Auth, Invites and Member account changes stay online-only REST permanently (S4 exception; logout
 also works offline through a pending logout, see the auth guard).
 
+### «Что нового»
+
 «Что нового» (`notifications/AnnouncementListPage.tsx`; spec #219, ticket #220), the Announcement
 list, is online only too: `useLoad(fetchAnnouncements)` asks `GET /api/announcements` when the
 screen opens; nothing is synced or kept on the device. While loading, a `LoadingRow`;
@@ -890,7 +1034,7 @@ without one it is not tappable (a push without a url opens Home, but a link to H
 nothing). Back goes to «Семья»: the screen is mostly reached from the Update summary push. Tested by
 `notifications/announcementList.test.tsx`.
 
-`crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
+### Invites
 
 Invites (`members/InvitesSettings.tsx`, used by `useMembersSettings()`): `useInvites()` loads the
 active Invites once for «Взрослые». `useInviteMember()` gives the «+» menu of «Взрослые и дети» its
@@ -906,15 +1050,17 @@ a swipe or a right-click asks «Отозвать приглашение?» / «�
 `ActionSheet`, and «Отозвать» revokes; no edit mode, and no row at all when there are none (#226).
 Confirmations are never `window.confirm`.
 
-Avatar set: `web/src/shared/palette/childAvatars.json` (`[{code}]`), the same way: `CHILD_AVATARS`
-and `childAvatar(code)` (the code, or `undefined` for none or a code this build doesn't know), names
-under `childAvatars.<code>`; the figures are drawn by `ChildAvatar` in `shared/ui`. A Child row
-pulled before ticket #124 has no `avatar`, which means none (no store upgrade).
+### Child colors and Avatars
 
 Child color palette: `web/src/shared/palette/childColors.json` (`[{code, hex}]`) is the single
 definition. `@/shared/palette` exports `CHILD_COLORS` and `childColor(code)`; the backend validates
 against the same file (see [`backend.md`](backend.md#stack)). Each code's Russian name is
 `childColors.<code>` in `ru.json`; `palette.test.ts` checks every code has one.
+
+Avatar set: `web/src/shared/palette/childAvatars.json` (`[{code}]`), the same way: `CHILD_AVATARS`
+and `childAvatar(code)` (the code, or `undefined` for none or a code this build doesn't know), names
+under `childAvatars.<code>`; the figures are drawn by `ChildAvatar` in `shared/ui`. A Child row
+pulled before ticket #124 has no `avatar`, which means none (no store upgrade).
 
 ## i18n
 
@@ -981,7 +1127,8 @@ card (a `ListRow` with a large `Initials`, the Member's name and «Имя, па�
 only while «Ссылки» is on, `useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while
 the Member has a Shortcut key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what
 Home shows and in what order, below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим»
-(`NewYearRow`, a `SwitchRow`, see "New Year" below) and «Видео на устройстве» (#297: only with
+(`NewYearRow`, a `SwitchRow`, see "New Year" in
+[Home](#home-дети-and-the-child-page)) and «Видео на устройстве» (#297: only with
 videos saved on this device, value their size together, `useDeviceVideosSize()` of
 `features/links`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with
 the one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening
@@ -1006,7 +1153,20 @@ orange.
 
 `app/routes.tsx` passes the paths a feature can't import (`homePath`, `homeChoicesPath`,
 `settingsPath`, `profilePath`, `familyPath`), since `settings` imports the features whose sections
-it shows and `home` imports `settings`. «Профиль»: «Имя» (an
+it shows and `home` imports `settings`.
+
+Auto-save and its failure footer are the
+`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
+Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
+load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
+edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their edit mode, the row being deleted
+and the failure in `useEditableList()`. «Лекарства» is
+`MedicinesPage` (see [Medicines in Settings](#medicines-in-settings)), its list untitled and its
+«Изменить» in the nav bar (`EditButton`, the section's `edit.inNavBar`).
+
+### «Профиль», logout and the password
+
+«Профиль»: «Имя» (an
 auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each change `PATCH`ing only its
 own field and updating the session; then «Изменить пароль ›»; then the red «Выйти» row
 (`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»; after logging out the
@@ -1016,19 +1176,20 @@ guard shows `/login`). Logout sends the Outbox first; when that fails (other tha
 ended: the guard shows `/login` and the store stays for the same Member. When `POST
 /api/auth/logout` can't reach the server either, the device logs out on its own (wipe, `/login`) and
 tells the server later (pending logout, see the auth guard); any other failure of it keeps the
-device logged in and the footer says so. «Взрослые и дети»: «Дети» (below), a group with the row
-«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» (its own
-screen, below, #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one;
-not tappable; then the active Invites and «Новая ссылка», see Invites above). Its nav bar has «+»
-(`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка» (`useAddChild()`,
-`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`). «Лекарства» is
-`MedicinesPage` (see [Medical cards](#medical-cards)), its list untitled and its «Изменить» in the
-nav bar (`EditButton`, the section's `edit.inNavBar`). Auto-save and its failure footer are the
-`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
-Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
-load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
-edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their edit mode, the row being deleted
-and the failure in `useEditableList()`.
+device logged in and the footer says so.
+
+The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from `features/members`)
+is a `Page` «Изменить пароль», back to «Профиль»: «Текущий пароль» and «Новый пароль» as
+`InputRow`s in a `Form`, «Готово» in the nav bar's trailing slot, enabled once both are filled.
+Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back button go to «Профиль»
+without saving. On success it navigates to «Профиль» with `state.passwordChanged`, replacing its own
+history entry (browser-back doesn't reopen it), and the «Изменить пароль» group there shows «Пароль
+изменён» in its footer (`usePasswordJustChanged()`, which then clears the flag from the history
+entry so browser-back doesn't show it again); on failure the message goes in the footer under the
+fields (a wrong current password empties that field). `app/routes.tsx` passes
+`SETTINGS_PROFILE_PATH` in as `profilePath`, since `settings` already imports `members`.
+
+### «Уведомления» and this device's push
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -1038,9 +1199,9 @@ with only `notificationsEnabled`, online only; `memberChanged` updates the sessi
 «Списки, которые меняет другой взрослый, напоминания о сроках задач и новое в приложении.»
 (Announcements, spec #120, go to the same switch), replaced by the
 auto-save failure while there is one. The group after it is the New Ideas switch «Новые идеи»
-(`NewIdeasSection`, Ideas below), disabled with «Работает, когда включены уведомления.» while this
-switch is off. Below the switch, by this device's state (`readPushState()` from `@/shared/push`,
-read when the screen opens):
+(`NewIdeasSection`, [Ideas](#ideas)), disabled with «Работает, когда включены уведомления.» while
+this switch is off. Below the switch, by this device's state (`readPushState()` from
+`@/shared/push`, read when the screen opens):
 
 - `unavailable` (no `Notification`, `PushManager` or `serviceWorker`: Safari on iPhone outside
   the installed app has none): the footer «Чтобы получать уведомления на iPhone, добавьте
@@ -1072,6 +1233,8 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   session lasts: `DELETE /api/push/subscriptions` with the device's endpoint. Any failure is
   ignored; the server deletes a session's subscriptions when it ends. The device keeps its own
   subscription; the next login re-sends it (and the server moves it to that Member).
+
+### «Ассистенты» and their actions
 
 «Ассистенты» (`AssistantsPage`, `ASSISTANTS_SETTINGS_PATH`, `features/assistants`, spec #167,
 #172; a screen since #222) is online only (S4 exception): it loads `GET /api/assistants`
@@ -1105,6 +1268,8 @@ without the server, the failure footer with «Повторить». Both the sec
 are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
 `assistants.actions.at`).
 
+### «Команда «В Семью»»
+
 «Команда «В Семью»» (`ShortcutKeysPage`, `SHORTCUT_SETTINGS_PATH`, `features/links`, #266), online
 only like «Ассистенты»: «Ключи», the Member's Shortcut keys from `GET /api/shortcut-keys`, one per
 phone, each with «Создан 12 дек. · использован вчера в 12:05» or «· ещё не использован»; a tap (a
@@ -1113,16 +1278,14 @@ asks for «Устройство»; the key it creates shows in a group «Нов�
 «Скопировать» and «Ключ виден только сейчас…», until the screen is left: it is only in the screen's
 state, never stored. Building the Shortcut: [`shortcut.md`](../shortcut.md).
 
-The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from `features/members`)
-is a `Page` «Изменить пароль», back to «Профиль»: «Текущий пароль» and «Новый пароль» as
-`InputRow`s in a `Form`, «Готово» in the nav bar's trailing slot, enabled once both are filled.
-Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back button go to «Профиль»
-without saving. On success it navigates to «Профиль» with `state.passwordChanged`, replacing its own
-history entry (browser-back doesn't reopen it), and the «Изменить пароль» group there shows «Пароль
-изменён» in its footer (`usePasswordJustChanged()`, which then clears the flag from the history
-entry so browser-back doesn't show it again); on failure the message goes in the footer under the
-fields (a wrong current password empties that field). `app/routes.tsx` passes
-`SETTINGS_PROFILE_PATH` in as `profilePath`, since `settings` already imports `members`.
+### «Взрослые и дети»
+
+«Взрослые и дети»: «Дети» (below), a group with the row
+«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» ([its
+own screen](#поля-профиля), #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on
+the own one; not tappable; then the active Invites and «Новая ссылка», see [Invites](#invites)). Its
+nav bar has «+» (`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка»
+(`useAddChild()`, `children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`).
 
 «Дети» (`ChildrenSettings`) is an edit-mode list of `EditableRow`s: the Child's `ChildAvatarOf`
 (`row` size), name, age on the right («7 лет», «5 месяцев» under a year, «меньше месяца» under one,
@@ -1138,6 +1301,8 @@ offline); the Child appears in the list in order. With no Children the footer sa
 A rejected new Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every
 rejected change).
 
+### «Поля профиля»
+
 «Поля профиля» (`ChildFieldsPage`, `/settings/family/fields`, `CHILD_FIELDS_SETTINGS_PATH`, back to
 «Взрослые и дети», #227) is an untitled edit-mode list, its «Изменить» in the nav bar (`EditButton`,
 the section's `edit.inNavBar`), of `EditableRow`s inside a `SortableList`: each row's name is a text
@@ -1151,6 +1316,8 @@ every delete asks («Удалить поле „Вес“?»). «Добавит�
 chosen), saved only with «Готово» (at once, also offline); the field goes to the end. Every change
 shows at once and goes out through the Outbox. With no fields the footer says «Полей пока нет»; a
 rejected change shows «Не удалось сохранить» app-wide (a rejected new field leaves the list).
+
+### A Child's settings
 
 The Child screen `/settings/children/:id` (`ChildSettingsPage`, `CHILD_SETTINGS_PATH`;
 `app/routes.tsx` passes `SETTINGS_FAMILY_PATH` as `familyPath`) is a `Page` titled with the Child's
@@ -1324,6 +1491,8 @@ Child's; its rows name their person (`Person`: `{memberId}` or `{childId}`). The
 the cards the Member may see (their own and the Children's); the client still filters by person
 (`isOn`).
 
+### The card
+
 - **Entries**: Home's «Медкарта» tile («Разделы») opens `/medical`, the Member's own card.
   `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта» on the Child page, under
   «Профиль», to `/children/:id/medical` (the routes pass it into `ChildPage` as `medical`, like
@@ -1348,6 +1517,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   screen. Last, while any is Ended, «Завершённые»: both kinds by latest event, newest first
   (`illnessesInOrder`), rows as above (`IllnessOrConditionRow` by kind), collapsed on every visit:
   the header's «Показать» / «Скрыть» (`action` with `expanded`) shows or hides them.
+
+### The Illness screen
+
 - **Illness screen** (`IllnessPage`, `…/illnesses/:illnessId`, back «Медкарта»), an Illness's or a
   Condition's, Ended or not (it looks one up in `all`): titled with the name; «Название»
   (`InputRow`, required) and «Описание» (`TextAreaRow`), auto-saved like an Item's (#131); for an
@@ -1367,6 +1539,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   событий.» (`medical.deleteIllnessEvents_*`; no message without events), goes back to the card and
   deletes the Illness (its events go with it). An Illness left without events stays. An unknown or
   deleted Illness: «Такой болезни нет: возможно, её удалили.».
+
+### Event sheets
+
 - **Event sheets** (`EventSheet`, a `Sheet` titled by the kind, its groups in `Sections`): the
   kind's own rows first, in their own group, then a group of «Дата» and «Время» (`DateRow`s)
   defaulting to when the sheet opened, the time may be cleared; «Описание» (`TextAreaRow`). From the
@@ -1406,6 +1581,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   shows `lastAmountOf(medicine)` (no hint under it) until the Member types their
   own; empty the first time. «Температура» is the optional wheel. Both «Лекарство» and
   «Количество» are required («Заполните это поле»).
+
+### Medicines in Settings
+
 - **Medicines in Settings** (`MedicinesPage`, `/settings/medicines`, «Лекарства», built like «Поля
   профиля» without reordering, its «Изменить» in the nav bar): an edit-mode list of `EditableRow`s
   by name (`compareNames`), each renamed in place (auto-saved, «Название лекарства «…»»);
@@ -1414,6 +1592,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   has, ignoring case, is refused before anything is written: «Такое лекарство уже есть» under the
   field (the sheet, or the renamed row's footer line). With none, the footer says «Лекарств пока
   нет».
+
+### Medical card rules and data
+
 - **Rules** (`illnessRules.ts`, pure): `eventMoment` (date at time, 00:00 without one; `localMoment`
   from `@/shared/dates`, which `isOverdue` uses too); `illnessToJoin` (the not-Ended ILLNESS with
   the latest event, if that is at or after now − 48 h); `illnessesInOrder` (latest event, newest
@@ -1444,6 +1625,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   (not deleted, by name), all, nameOf(id), add, rename, remove}` on `useSyncedRows('medicine')`;
   `add` and `rename` reject with `ApiError` `medicine.duplicate` for a name the list has (ignoring
   case), writing nothing.
+
+### Documents
+
 - **Documents** (#133): the card's row «Документы (n)» (its own `GroupedSection`, after «Болезни»)
   opens `DocumentsPage` (`…/medical/documents`, «Документы», back «Медкарта»): the card's Documents
   newest first by date (one day's by title), each a row with the title and the date («2 декабря»,
@@ -1483,6 +1667,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`@/shared/files`) (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file`, keeping
   a copy, then an object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`.
   `titleOf(file)` is a file's name without its extension, a new Document's default title.
+
+### Documents on events
+
 - **Documents on events** (#134): the dose, Temperature and Note sheets (`EventSheet`) end with
   «Документ» (`FileRow`; the chosen file's name, else the title of the Document the event carries,
   else «Выбрать»). Editing an event that carries a Document, while no new file is chosen, the row
@@ -1520,6 +1707,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   trimmed, blank as `null`). `documentFileError(file)` is the check both sheets make before
   uploading (over 20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and
   its Documents show.
+
+### Medical card store and tests
+
 - Store: `illness` depends on `child` (`childId`), `illness_event` on `illness` (`illnessId`),
   `document` on `child` (`childId`) and on `illness_event` (`illnessEventId`, #134), in
   `DEPENDENT_TABLES` and in the fake sync server's `CASCADES`.
@@ -1536,6 +1726,13 @@ the cards the Member may see (their own and the Children's); the client still fi
 ## Goals
 
 «Цели и сферы» (spec #151; tickets #154 to #161 so far), `features/goals`:
+
+- **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
+  month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
+  UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
+  Habits: `createdAt`, then id), the orders the hooks give `useSyncedRows`.
+
+### The Goals switch and the hub
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1567,10 +1764,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   `primary` «Включить», which turns the switch on (`useAutoSaveAction` over
   `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the
   pulled row then shows the hub. The other Goals screens still go to Home while the switch is off.
-- **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
-  month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
-  UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
-  Habits: `createdAt`, then id), the orders the hooks give `useSyncedRows`.
+
+### Life areas
+
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
   comes from the server with the first switch-on.
@@ -1587,6 +1783,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   «14 оценок будут удалены, 2 цели и 1 привычка перейдут в «Без сферы».»; «+
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
+
+### Area ratings and the Monthly review
+
 - **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
   month, value)` upserts the month's rating with the id every device gives it (the UUID v5 of
   the month in the Life area's id, `nameBasedId`; sync.md "Client UUIDs"): `lifeAreaId`, `month`
@@ -1632,6 +1831,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   `ListRow` per month to its review, «Декабрь 2026», newest first: `archiveMonths(today,
   months)` (`reviewMonth.ts`), the current and the previous month and every month with an Area
   rating or a Monthly review.
+
+### Goals data and rules
+
 - **Goals** `useGoals()` → `{load, create, rename, setWhy, moveTo, setStatus, setCurrent, remove}`
   over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`, `name`, `why` and
   `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER Goal `start`, `target`,
@@ -1665,6 +1867,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its Habit's
   Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)` narrows
   a Goal to FROM_HABIT (`habitId`, `target`).
+
+### The hub's Goals and «Новая цель»
+
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year switcher
   «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals
   plus this year, and next year from 1 November, oldest first), on `hubYear` until another is chosen
@@ -1687,6 +1892,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   server's codes, should another device's change hit them, show as rejections
   (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
   `goal.habit_required`, `saveRejection.ts`).
+
+### The Goal page
+
 - **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы», or
   «Семья» when opened from a pinned Goal list in «Закреплённые» (`useOpenedFromHomeBack`, #208);
   to Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in
@@ -1714,6 +1922,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   the order added, text and Description only (no Due date, Assignee or Repeat); then opens the new
   Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown Goal:
   «Такой цели нет».
+- A Goal list has no settings: `/lists/:id/settings` for one (reachable only by its address) goes
+  to its Goal page (`useGoalHome`, as its List screen does), so it never offers the Visibility the
+  server refuses (`list.goal_private_only`).
+
+### Habits and Check-ins
+
 - **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
   `createdAt` (the server's; this device's until its copy arrives), then id. `create(id, newHabit)`
   writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`,
@@ -1759,6 +1973,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   часто» (`SegmentedControl` «Раз в день» / «В неделю» / «В месяц») and, for a week or a month,
   «Сколько раз» (`SelectRow`, «3 раза в неделю», 1–7 or 1–28; 3 and 4 at first). The server's
   `habit.target_out_of_range` and `check_in.day_out_of_range` show as rejections.
+
+### Departures from spec #151
+
 - **Departures from spec #151**, kept on purpose:
   - The Anchor is each rating row's second line (`subtitle`) in the Monthly review, not the
     section's footer (U13): with nine Life areas, one footer can't hold nine Anchors.
@@ -1774,9 +1991,9 @@ the cards the Member may see (their own and the Children's); the client still fi
     (earlier only once it has Goals). Last year's Goals carry over to this year all year.
   - The server accepts changing a Goal's year (to one a new Goal may have) and a From-habit Goal's
     Habit (another live Habit of the Member's); no screen offers either yet.
-- A Goal list has no settings: `/lists/:id/settings` for one (reachable only by its address) goes
-  to its Goal page (`useGoalHome`, as its List screen does), so it never offers the Visibility the
-  server refuses (`list.goal_private_only`).
+
+### Goals tests
+
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the store
@@ -2069,6 +2286,13 @@ the cards the Member may see (their own and the Children's); the client still fi
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
 ([Trial Modules](#home-дети-and-the-child-page)).
 
+Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
+`links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkSearch.test.tsx`,
+`links/linkAddress.test.ts` and
+`links/descriptionLine.test.ts`.
+
+### Links data and rules
+
 - **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove,
   addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox,
   offline too (but `addWithVideo`, `askForVideo` and `askForPage`); `folders` is `useFolders()` →
@@ -2093,6 +2317,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   an address), `shownDescription` (the Members', else the page's, #281), `change` (a title or
   description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
   `shownName` (the title shown, else note, else address).
+
+### «Ссылки», a Folder and a Link
+
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are
@@ -2108,6 +2335,11 @@ the cards the Member may see (their own and the Children's); the client still fi
   each auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then
   leads to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight,
   says so (`LinksMissing`).
+- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required, or «Видео с телефона»
+  instead. The Folder offered is the one from when it opened: a pull meanwhile doesn't switch it,
+  and if it goes, «Папка» says «Выберите папку» and «Готово» waits for a choice, so a private Link
+  never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
+  Link goes into it.
 - **Descriptions** (#281): a `LinkRow` shows one line of `rowDescription` (`ListRow`'s `excerpt`)
   between the name and the source, nothing without one. While title and description are both the
   page's, that is how the text goes on after the title (`descriptionLine.ts`, which knows the shapes
@@ -2125,9 +2357,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   after the Link is saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
   on the device, so offline the icon shows.
+
+### Kept videos and downloads
+
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
   the kit's `VideoPlayer`): a plain `<video>` on `/api/links/videos/<id>`, which asks for byte
-  ranges itself; the service worker answers nothing under `/api`. Without a Device copy (below)
+  ranges itself; the service worker answers nothing under `/api`. Without a
+  [Device copy](#device-copies)
   nothing is kept on the device.
   When the player fails, `api.checkFile` asks for one byte to tell «нужен интернет» (the player is
   back with the connection) from «Видео недоступно» and from a video this browser can't show (HEVC
@@ -2149,8 +2385,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   the computer at home is next), «Не получилось скачать» with «Попробовать ещё раз», longer than 10
   minutes with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest**
   (still looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
-  «Скачать» is in «⋯» (`LinkMenu`, below) of a Link the server never tried (`canAskForVideo`: saved
-  before, or its video deleted).
+  «Скачать» is in «⋯» (`LinkMenu`, see [Kept pages](#kept-pages)) of a Link the server never tried
+  (`canAskForVideo`: saved before, or its video deleted).
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
     needs a connection, and the last known state stays.
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
@@ -2159,6 +2395,9 @@ the cards the Member may see (their own and the Children's); the client still fi
     video comes with the post, so «Скачать» asks for it alone only once there is a Kept page
     whose video was deleted.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
+
+### Kept pages
+
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
   «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост», «пост позже»
@@ -2229,6 +2468,9 @@ the cards the Member may see (their own and the Children's); the client still fi
     `shared/ui/PictureViewer.test.tsx` and, swiped and zoomed in Chrome, the screenshot
     `link-picture-viewer`. On the device: `devicePictures.test.tsx` (`@/test/postPictures`,
     `@/test/nearWindow`).
+
+### Device copies
+
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
   screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.
@@ -2256,15 +2498,6 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Tested by `deviceVideos.test.tsx`, `deviceVideosPlaces.test.tsx` (`@/test/deviceVideos`: a
     service worker in control, a server that gives ranges), `videoPieces.test.ts` and
     `deviceVideoPlayer.test.ts`. No test plays one on an iPhone: that is checked by hand.
-- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required, or «Видео с телефона»
-  instead. The Folder offered is the one from when it opened: a pull meanwhile doesn't switch it,
-  and if it goes, «Папка» says «Выберите папку» and «Готово» waits for a choice, so a private Link
-  never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
-  Link goes into it.
-- Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkSearch.test.tsx`,
-  `links/linkAddress.test.ts` and
-  `links/descriptionLine.test.ts`.
 
 ## Recipes
 
@@ -2492,6 +2725,11 @@ a Vite native-config-loader warning).
 Shared test helpers (in `src/test/`): reach for these before writing a helper of your own; a
 helper a second test file needs moves here.
 
+Run one file with `../scripts/with-toolchain.sh npx vitest run <file>` from `web/`; a test that
+fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
+
+### Test helpers for any screen
+
 | Helper | Use it when |
 | --- | --- |
 | `renderApp(path, { offline })` (`@/test/renderApp`) | any screen test: mounts the whole app at `path`; render twice for an app restart |
@@ -2507,18 +2745,33 @@ helper a second test file needs moves here.
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `makeUnreadable(table)` (`@/test/unreadableTable`) | a screen on a device whose store can't read a table: every read of the whole table fails, until `vi.restoreAllMocks()` |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
+| `fakeTime(now?)`, `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout` and `Date`, from `now`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `swipe(target, { from, by, ms })`, `LEFT`, `touch(target, point, options)`, `backIndicator()`, `revealedDelete()` (`@/test/swipe`) | a finger on the screen, with a fake `setTimeout` and `Date`: a whole swipe right, or left with `LEFT`; one led step by step (`move`, `wait`, `lift`, `cancel`), or a second finger, a mouse or a pen; the circle of a swipe back, «none», «grey» or «blue»; «Удалить» of the row swiped open, or `null` |
+| `zoomPage(scale)` (`@/test/zoom`) | the page zoomed in with two fingers, `zoomTo(scale)` to change it; undone by `vi.unstubAllGlobals()` |
+| `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
+| `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
+| `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
+| `backLink()`, `findTitle(name)`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; the screen's large title, waited for; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `isAfter(later, earlier)`, `watchPage(look)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document; `look` called on every change of the page, for what shows only for a moment |
+| `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
+| `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
+| `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
+| `updatingApp({ check, controlled, registered, outdated })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a `fakePage`, before `renderApp`; `stop()` after the test |
+| `fakePage(…)`, the same options (`@/test/updatingApp`) | `startAppUpdates` alone: its `env` on a fake document and service worker (jsdom has none); `newWorkerTakesOver()`, `hide()`, `show()`, `touch()`, `type()`, `wait(ms)`, the recorded `reload` and `update` |
+| `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |
+| `dayParts`, `localDay` (`@/shared/dates`, app code) | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere |
+
+### Test helpers by feature
+
+| Helper | Use it when |
+| --- | --- |
 | `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
-| `fakeTime(now?)`, `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout` and `Date`, from `now`: `userEvent.setup()` that moves it on, and `ms` of it passing |
-| `swipe(target, { from, by, ms })`, `LEFT`, `touch(target, point, options)`, `backIndicator()`, `revealedDelete()` (`@/test/swipe`) | a finger on the screen, with a fake `setTimeout` and `Date`: a whole swipe right, or left with `LEFT`; one led step by step (`move`, `wait`, `lift`, `cancel`), or a second finger, a mouse or a pen; the circle of a swipe back, «none», «grey» or «blue»; «Удалить» of the row swiped open, or `null` |
-| `zoomPage(scale)` (`@/test/zoom`) | the page zoomed in with two fingers, `zoomTo(scale)` to change it; undone by `vi.unstubAllGlobals()` |
-| `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
 | `menuEntries()`, `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open menu; those of the List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
-| `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
@@ -2533,34 +2786,25 @@ helper a second test file needs moves here.
 | `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
 | `loadingUnder(title)` (`@/test/lessons`) | «Загрузка…» under this title while the pull is held (`syncServer.holdPulls()`) |
 | `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
-| `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
-| `backLink()`, `findTitle(name)`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; the screen's large title, waited for; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |
-| `isAfter(later, earlier)`, `watchPage(look)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document; `look` called on every change of the page, for what shows only for a moment |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
-| `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
-| `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `coversServer()`, `pictureIn(element)`, `coverAddress(id)`, `COVER_CACHE` (`@/test/covers`) | the cover endpoints for one test: `keep(picture)` stores one and answers its id for `recipeRow`'s `coverId`; `uploads`, `requests`, `failUploadsWith(status, code)`, `holdReads()`; which picture shows inside an element (`'default'`, `'none'`) |
-| `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
-| `updatingApp({ check, controlled, registered, outdated })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a `fakePage`, before `renderApp`; `stop()` after the test |
-| `fakePage(…)`, the same options (`@/test/updatingApp`) | `startAppUpdates` alone: its `env` on a fake document and service worker (jsdom has none); `newWorkerTakesOver()`, `hide()`, `show()`, `touch()`, `type()`, `wait(ms)`, the recorded `reload` and `update` |
-| `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |
-| `dayParts`, `localDay` (`@/shared/dates`, app code) | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere |
 
-Run one file with `../scripts/with-toolchain.sh npx vitest run <file>` from `web/`; a test that
-fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
+### The whole app against fake servers
 
 - Tests sit next to the feature (`<feature>/*.test.tsx`) and render the **whole app**:
   `renderApp(path)` from `@/test/renderApp` mounts the real `routes` and `AppProviders` in a memory
   router and returns Testing Library's result plus `location()` (path + search + hash).
 - The API is mocked at the network layer by MSW: `server` from `@/test/server`, handlers added per
   test with `server.use(...)`. `src/test/setup.ts` starts it with `onUnhandledFrame: 'error'`
-  (MSW 3's name for `onUnhandledRequest`), so any request without a handler fails the test.
+  (MSW 3's name for `onUnhandledRequest`), which refuses a request without a handler; the app takes
+  that for a lost connection, so `@/test/unhandledRequests` also fails the test that made it, naming
+  the method and the address.
 - The sync API is always answered by the fake sync server `syncServer` (`@/test/syncServer`,
   installed in `server.ts`, emptied after each test). It behaves like the real one (Versions,
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
@@ -2593,6 +2837,13 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - Every `renderApp` test must mock `GET /api/auth/session` (`sessionHandler({...}).handler`; its
   `calls` counts requests). Every test that renders `/settings/family` must also mock `/api/members`
   and `/api/invites`; `/api/assistants` is answered for every test (no connections).
+- Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
+  `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
+  `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,
+  `sessionHandler`.
+
+### Lists tests and store upgrades
+
 - `lists/deletedListUndo.test.tsx`: «Отменить» after deleting a List, with `setTimeout` and `Date`
   faked, and an update of the app waiting for it (`updatingApp`). Other tests that delete a List
   press the message's ⓧ («Закрыть») to send it at once.
@@ -2620,20 +2871,13 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   there removes the Assignee from all its Items, as on the real server; `change(table, id,
   'hidden')` sends a row as a tombstone without touching the rows pointing at it, as a List the
   other Member makes Private, and a later `change` brings it back.
-- Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
-  `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
-  `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,
-  `sessionHandler`.
+
+### Clock, time zone and flaky tests
+
 - Every test runs in one time zone, `Europe/Moscow` (`test.env.TZ` in `vite.config.ts`), on every
   laptop and in CI. `npm run test:next-year` (`TEST_YEARS_AHEAD=1`, `src/test/yearsAhead.ts`)
   runs the suite with the real clock a year ahead; CI runs it too, so a fixture that only works
   before some real date fails a year early. `src/test/clock.test.ts` checks both.
-- **The update flow in a real browser**: jsdom has no service worker, so
-  `scripts/update-flow-test.sh` builds an old and a new version of the app (the new one with one
-  more route), installs the old one in Google Chrome and opens addresses it doesn't know. Run it
-  after a change to `shared/pwa`, `serviceWorker/`, the `*` route or the PWA part of
-  `vite.config.ts`; CI job `update-flow` and `check.sh` do too. The scenarios are in
-  `scripts/update-flow/flow.mjs`.
 - Async Testing Library rules are lint errors in tests (`eslint-plugin-testing-library`: an
   un-awaited `waitFor` or `findBy`, `waitFor` around a `getBy` instead of `findBy`, side effects
   or several assertions inside `waitFor`): they make a test pass or fail by timing.
@@ -2648,6 +2892,9 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - A deep link to a screen renders with an empty store first, so «Такого списка нет» may show for
   a moment before the pull. A test that expects it as the final state fills the store first
   (render the List, wait, `unmount()`, render the deep link: an app restart).
+
+### Queries and what jsdom can't do
+
 - Query by role and label; assert on the Russian text the user sees (T1). Set
   `document.cookie = 'XSRF-TOKEN=…'` to check the CSRF header.
 - To test copying, stub `ClipboardItem` (`vi.stubGlobal`) and `navigator.clipboard` (`write`,
@@ -2668,6 +2915,12 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   browser taking the touch over to scroll or to zoom, needs a real finger in Chrome:
   `holdSwipeBack`, `swipeBackTo`, `swipeToTab`, `scrollWithFinger`, `closeRowWithFinger` and
   `rowActions` in the screenshots' `helpers.mjs`, and an iPhone.
+- **The update flow in a real browser**: jsdom has no service worker, so
+  `scripts/update-flow-test.sh` builds an old and a new version of the app (the new one with one
+  more route), installs the old one in Google Chrome and opens addresses it doesn't know. Run it
+  after a change to `shared/pwa`, `serviceWorker/`, the `*` route or the PWA part of
+  `vite.config.ts`; CI job `update-flow` and `check.sh` do too. The scenarios are in
+  `scripts/update-flow/flow.mjs`.
 
 ## Screenshots
 

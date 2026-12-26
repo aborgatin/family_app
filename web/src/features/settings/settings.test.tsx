@@ -105,6 +105,7 @@ describe('Settings', () => {
   });
 
   it('«Что нового» is the last row and opens the Announcement list', async () => {
+    server.use(http.get('/api/announcements', () => HttpResponse.json([])));
     const user = userEvent.setup();
     const app = renderApp('/settings');
 

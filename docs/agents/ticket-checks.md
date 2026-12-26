@@ -8,7 +8,11 @@ How to run things, so the worktree guard lets every call through:
 - Run any build or test command through `scripts/with-toolchain.sh`, which finds JDK 21 and Node
   22: `../scripts/with-toolchain.sh ./gradlew test --tests '*ItemSyncTest'` from `backend/`,
   `../scripts/with-toolchain.sh npx vitest run src/features/lists` from `web/`.
-- Create and edit files with Write/Edit.
+- Create and edit files with Write/Edit, not with a script in Bash. Nobody watches a subagent's run,
+  so a hook refuses its calls that ask for approval (`.claude/hooks/no-waiting-subagent.sh`): one
+  job a Bash call, in plain syntax, and remove only what you made, by its literal path.
+- Name every branch you create or push `ab-<kebab-case>`: a hook rejects pushes from other names.
+- Of each doc, read the `## Contents` index, then only the parts for your area.
 - Keep logs, screenshots and throwaway scripts in a folder of your own, `<scratchpad>/<your
   branch>/`: all agents of a session share the scratchpad, and a `gate.log` or `shots/` at its top
   is another's next.
