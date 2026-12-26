@@ -4,6 +4,10 @@
 # fails when
 #   - a versioned migration that exists on the base was changed, deleted or renamed, or
 #   - a new versioned migration's version is not higher than the highest version on the base.
+# With <main> named, the base is an integration branch, and a migration on it that isn't on <main>
+# yet has run nowhere but on dev databases. Once <main> has a version as high as one of those, they
+# may be renumbered: the same text and description, higher versions, their order kept. And <main>'s own
+# new migrations may come in below them.
 # Repeatable migrations (R__*.sql) are not checked. It also warns, without failing, when a new
 # migration's version is new on another fetched branch (origin/*) too: whichever merges second must
 # renumber, and a dev database that ran the other file needs `scripts/dev.sh --fresh-db`. Runs in
@@ -11,18 +15,21 @@
 #
 #   scripts/check-migrations.sh            # against origin/main (run `git fetch` first)
 #   scripts/check-migrations.sh <commit>   # against any commit, branch or tag
+#   scripts/check-migrations.sh <integration branch> <main>   # merge-gate.sh runs this
 #
 # Self-test: scripts/check-migrations-test.sh
 set -euo pipefail
 
 base="${1:-origin/main}"
+main="${2:-}"
 dir=backend/src/main/resources/db/migration
 
 cd "$(git rev-parse --show-toplevel)"
-if ! git rev-parse --verify -q "$base^{commit}" >/dev/null; then
-  echo "check-migrations: unknown base '$base' (try: git fetch origin main)" >&2
+for ref in "$base" ${main:+"$main"}; do
+  git rev-parse --verify -q "$ref^{commit}" >/dev/null && continue
+  echo "check-migrations: unknown base '$ref' (try: git fetch origin main)" >&2
   exit 2
-fi
+done
 merge_base="$(git merge-base "$base" HEAD)"
 
 # Prints the Flyway version of a versioned migration file name (V2_1__x.sql → 2_1), or nothing.
@@ -45,29 +52,81 @@ error() {
   errors=$((errors + 1))
 }
 
+on_main() { [[ -n "$main" ]] && git cat-file -e "$main:$1" 2>/dev/null; }
+base_files="$(git ls-tree --name-only "$base" -- "$dir/")"
+
+# Whether <main> has a version as high as one of the integration branch's own.
+overtaken=false
+if [[ -n "$main" ]]; then
+  main_highest=""
+  for f in $(git ls-tree --name-only "$main" -- "$dir/"); do
+    v="$(version_of "$f")"
+    [[ -n "$v" ]] || continue
+    if [[ -z "$main_highest" ]] || version_gt "$v" "$main_highest"; then main_highest="$v"; fi
+  done
+  for f in $base_files; do
+    v="$(version_of "$f")"
+    [[ -n "$v" && -n "$main_highest" ]] || continue
+    on_main "$f" || version_gt "$v" "$main_highest" || overtaken=true
+  done
+fi
+
+# Prints the file that $1, a migration of the integration branch, was renumbered to, or nothing.
+renumbered_to() {
+  local to
+  $overtaken && ! on_main "$1" || return 0
+  for to in "$dir"/V*__"${1#*__}"; do
+    [[ -f "$to" ]] && ! grep -qxF "$to" <<<"$base_files" || continue
+    version_gt "$(version_of "$to")" "$(version_of "$1")" || continue
+    [[ "$(git rev-parse "$base:$1")" == "$(git hash-object "$to")" ]] || continue
+    echo "$to"
+    return 0
+  done
+}
+
 highest=""
 highest_file=""
-base_files="$(git ls-tree --name-only "$base" -- "$dir/")"
+renumbered="" # the new files
+own=""        # "<version on the base> <version now>" of each migration of the integration branch
 for f in $base_files; do
   v="$(version_of "$f")"
   [[ -n "$v" ]] || continue
-  if [[ -z "$highest" ]] || version_gt "$v" "$highest"; then
-    highest="$v"
-    highest_file="$f"
-  fi
+  now="$f"
   if [[ -f "$f" ]]; then
     if [[ "$(git rev-parse "$base:$f")" != "$(git hash-object "$f")" ]]; then
       error "$f is merged to $base and was changed. Revert it and add a new migration instead."
     fi
   elif git cat-file -e "$merge_base:$f" 2>/dev/null; then
-    error "$f is merged to $base and was deleted or renamed. Restore it and add a new migration instead."
+    now="$(renumbered_to "$f")"
+    if [[ -n "$now" ]]; then
+      renumbered+="$now"$'\n'
+    else
+      now="$f"
+      error "$f is merged to $base and was deleted or renamed. Restore it and add a new migration instead."
+    fi
+  fi
+  now_v="$(version_of "$now")"
+  if [[ -n "$main" ]] && ! on_main "$f"; then own+="$v $now_v"$'\n'; fi
+  if [[ -z "$highest" ]] || version_gt "$now_v" "$highest"; then
+    highest="$now_v"
+    highest_file="$now"
   fi
 done
+
+if [[ -n "$renumbered" ]]; then
+  while read -r v now_v; do
+    while read -r other other_now; do
+      [[ -n "$v" && -n "$other" ]] && version_gt "$other" "$v" && ! version_gt "$other_now" "$now_v" || continue
+      error "renumbering puts version $v of $base ($now_v now) after its version $other ($other_now now). Keep their order: renumber the later ones too."
+    done <<<"$own"
+  done <<<"$own"
+fi
 
 if [[ -d "$dir" ]]; then
   for f in "$dir"/V*.sql; do
     [[ -e "$f" ]] || continue
-    grep -qxF "$f" <<<"$base_files" && continue
+    grep -qxF "$f" <<<"$base_files"$'\n'"$renumbered" && continue
+    on_main "$f" && continue # checked against <main>, not here
     v="$(version_of "$f")"
     if [[ -z "$v" ]]; then
       error "$f is not named V<version>__<description>.sql."

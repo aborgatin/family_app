@@ -26,9 +26,13 @@ new_repo() {
   git checkout -qb feature
 }
 
-expect() { # expect pass|fail <name> — runs the guard against `main` in the current repo
+# expect pass|fail <name> [<base> [<main>]]: runs the guard in the current repo, against `main` when
+# no base is given
+expect() {
   local want="$1" name="$2" out status=0
-  out="$("$guard" main 2>&1)" || status=$?
+  shift 2
+  (($#)) || set -- main
+  out="$("$guard" "$@" 2>&1)" || status=$?
   if { [[ "$want" == pass ]] && ((status == 0)); } || { [[ "$want" == fail ]] && ((status != 0)); }; then
     echo "ok   $name"
   else
@@ -132,6 +136,81 @@ echo "create view v as select 1;" >"$dir/R__v.sql"
 git add . && git commit -qm r
 echo "create view v as select 2;" >"$dir/R__v.sql"
 expect pass "repeatable migrations are ignored"
+
+# An integration branch with migrations of its own, V3 and V4; main has gone on with the versions
+# given; HEAD, a ticket's branch off the integration branch, has main merged in.
+new_run() { # new_run <repo> [<main's new file>]...
+  local f
+  new_repo "$1"
+  shift
+  echo "create table ours3 (id int);" >"$dir/V3__ours3.sql"
+  echo "create table ours4 (id int);" >"$dir/V4__ours4.sql"
+  git add . && git commit -qm ours
+  git branch integration
+  git checkout -q main
+  for f in "$@"; do
+    echo "create table $f (id int);" >"$dir/$f"
+    git add . && git commit -qm "$f"
+  done
+  git checkout -q feature
+  git merge -q --no-edit main
+}
+renumber() { git mv "$dir/$1" "$dir/$2"; }
+renumber_both() {
+  renumber V4__ours4.sql V5__ours4.sql
+  renumber V3__ours3.sql V4__ours3.sql
+}
+
+new_run taken-by-main V3__theirs.sql
+expect fail "main took a version of the integration branch: against main" main
+renumber_both
+expect pass "renumbered above main's: against main" main
+expect pass "renumbered above main's: against the integration branch" integration main
+expect fail "a renumbering needs main named" integration
+echo "create table ticket (id int);" >"$dir/V6__ticket.sql"
+expect pass "with a new migration above the renumbered ones" integration main
+mv "$dir/V6__ticket.sql" "$dir/V5__ticket.sql"
+expect fail "with a new migration on a renumbered one's new version" integration main
+
+new_run overtaken-by-main V7__theirs.sql
+renumber V3__ours3.sql V8__ours3.sql
+renumber V4__ours4.sql V9__ours4.sql
+expect pass "main went past the versions without taking them" integration main
+
+new_run out-of-order V3__theirs.sql
+renumber V3__ours3.sql V5__ours3.sql
+expect fail "a renumbering that changes the order" integration main
+
+new_run renumbered-and-changed V3__theirs.sql
+renumber_both
+echo "-- tweak" >>"$dir/V4__ours3.sql"
+expect fail "a renumbered migration that changed too" integration main
+
+new_run renumbered-and-renamed V3__theirs.sql
+renumber_both
+renumber V4__ours3.sql V4__better.sql
+expect fail "a renumbered migration with another name" integration main
+
+new_run dropped V3__theirs.sql
+renumber_both
+git rm -qf "$dir/V5__ours4.sql"
+expect fail "a migration of the integration branch dropped in a renumbering" integration main
+
+new_run changed-on-integration V3__theirs.sql
+echo "-- tweak" >>"$dir/V4__ours4.sql"
+expect fail "a changed migration of the integration branch" integration main
+
+new_run needless
+renumber V4__ours4.sql V5__ours4.sql
+expect fail "a renumbering main gave no reason for" integration main
+
+new_run mains-own V3__theirs.sql
+renumber_both
+renumber V2_1__c.sql V6__c.sql
+expect fail "a renumbered migration of main" integration main
+
+new_run main-below V2_5__theirs.sql
+expect pass "main's new migration below the integration branch's comes in" integration main
 
 if ((failures)); then
   echo "$failures check(s) failed" >&2

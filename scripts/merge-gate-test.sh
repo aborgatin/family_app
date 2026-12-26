@@ -95,6 +95,7 @@ on_tip() { git -C "$dir/origin.git" cat-file -e "ab-integration:$1" 2>/dev/null;
 says() { grep -q -- "$1" "$dir/out"; }
 passed() { ((status == 0)); }
 failed() { ((status != 0)); }
+not() { ! "$@"; }
 tip_is() { [[ "$(tip)" == "$1" ]]; }
 not_checked() { [[ ! -e "$dir/checked" ]]; }
 clean() { [[ -z "$(git -C "$dir/work" status --porcelain)" ]]; }
@@ -169,17 +170,118 @@ expect "it says so" says "check.sh --changed failed"
 expect "nothing is pushed after a red check" tip_is "$before"
 expect "the turn is free after a red check" turn_free
 
-# main has no V2, so check.sh's own migration guard would let this one through.
-new_case migration
 sql=backend/src/main/resources/db/migration
+main_merges() { # main_merges <file> <text>: a commit lands on main
+  git -C "$dir/other" checkout -q main
+  commit "$dir/other" "$1" "$2"
+  git -C "$dir/other" push -q origin main
+  git -C "$dir/other" checkout -q ab-integration
+}
+# start_gate: the gate in the background, its pid in $gate_run; finish_gate waits for its end.
+start_gate() {
+  "$dir/work/scripts/merge-gate.sh" ab-integration >"$dir/out" 2>&1 &
+  gate_run=$!
+}
+finish_gate() {
+  status=0
+  wait "$gate_run" || status=$?
+}
+ended() { ! kill -0 "$gate_run" 2>/dev/null; }
+release_turn() {
+  touch "$dir/go"
+  wait "$holder"
+  holder=""
+}
+# refused_migration <what>: the last gate stopped at the migration guard.
+refused_migration() {
+  expect "$1 fails" failed
+  expect "it says so" says "check-migrations.sh failed"
+  expect "nothing is checked" not_checked
+  expect "nothing is pushed after a red migration check" tip_is "$before"
+}
+
+# A guard of a second doesn't wait for a turn of minutes.
+new_case migration
 other_merges "$sql/V2__theirs.sql" "create table b (id int);"
 before="$(tip)"
 commit "$dir/work" "$sql/V2__ours.sql" "create table c (id int);"
-gate ab-integration
-expect "a migration that clashes with the branch's fails" failed
-expect "it says so" says "check-migrations.sh failed"
-expect "nothing is pushed after a red migration check" tip_is "$before"
+hold_turn
+start_gate
+expect "a migration that clashes with the branch's is found before the turn" within 10 ended
+expect "without waiting for it" not says "waiting for its turn"
+release_turn
+finish_gate
+refused_migration "it"
 expect "the turn is free after a red migration check" turn_free
+
+new_case migration-main
+main_merges "$sql/V2__theirs.sql" "create table b (id int);"
+before="$(tip)"
+commit "$dir/work" "$sql/V2__ours.sql" "create table c (id int);"
+hold_turn
+start_gate
+expect "one that clashes with main's is found before the turn too" within 10 ended
+release_turn
+finish_gate
+refused_migration "it"
+expect "it names main" says "against origin/main"
+
+for moved in main ab-integration; do
+  new_case "migration-late-$moved"
+  commit "$dir/work" "$sql/V2__ours.sql" "create table c (id int);"
+  hold_turn
+  start_gate
+  within 10 says "waiting for its turn"
+  if [[ "$moved" == main ]]; then
+    main_merges "$sql/V2__theirs.sql" "create table b (id int);"
+  else
+    other_merges "$sql/V2__theirs.sql" "create table b (id int);"
+  fi
+  before="$(tip)"
+  release_turn
+  finish_gate
+  refused_migration "a version $moved took during the wait"
+done
+
+# renumber_case <name>: V2 and V3 are the integration branch's own, main has taken V2, and the
+# merger's worktree has both merged in and ours renumbered to V3 and V4.
+renumber_case() {
+  new_case "$1"
+  other_merges "$sql/V2__first.sql" "create table first (id int);"
+  other_merges "$sql/V3__second.sql" "create table second (id int);"
+  main_merges "$sql/V2__mains.sql" "create table mains (id int);"
+  before="$(tip)"
+  git -C "$dir/work" pull -q --no-rebase --no-edit origin ab-integration
+  git -C "$dir/work" pull -q --no-rebase --no-edit origin main
+  git -C "$dir/work" mv "$sql/V3__second.sql" "$sql/V4__second.sql"
+  git -C "$dir/work" mv "$sql/V2__first.sql" "$sql/V3__first.sql"
+  git -C "$dir/work" commit -qm renumber
+}
+renumber_case renumbered
+gate ab-integration
+expect "the integration branch's migrations renumbered above main's pass" passed
+expect "and are pushed" on_tip "$sql/V4__second.sql"
+
+renumber_case renumbered-and-changed
+commit "$dir/work" "$sql/V3__first.sql" "create table first (id bigint);"
+gate ab-integration
+refused_migration "a renumbered migration that changed too"
+
+renumber_case renumbered-main
+git -C "$dir/work" mv "$sql/V2__mains.sql" "$sql/V5__mains.sql"
+git -C "$dir/work" commit -qm "renumber main's"
+gate ab-integration
+refused_migration "a renumbered migration of main"
+expect "it names main" says "against origin/main"
+
+new_case renumbered-needlessly
+other_merges "$sql/V2__first.sql" "create table first (id int);"
+before="$(tip)"
+git -C "$dir/work" pull -q --no-rebase --no-edit origin ab-integration
+git -C "$dir/work" mv "$sql/V2__first.sql" "$sql/V3__first.sql"
+git -C "$dir/work" commit -qm renumber
+gate ab-integration
+refused_migration "a renumbering main gave no reason for"
 
 new_case refused
 cat >"$dir/during-check" <<'SH'
