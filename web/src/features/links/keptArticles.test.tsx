@@ -17,6 +17,7 @@ import {
 import { downloaderServer } from '@/test/linkVideos';
 import { confirmDelete, menuEntries } from '@/test/listMenu';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
+import { postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -51,6 +52,7 @@ beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
   syncServer.seed('folder', [cinema]);
+  postPicturesServer();
   layOutLines(40);
 });
 

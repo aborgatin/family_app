@@ -2795,7 +2795,9 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   router and returns Testing Library's result plus `location()` (path + search + hash).
 - The API is mocked at the network layer by MSW: `server` from `@/test/server`, handlers added per
   test with `server.use(...)`. `src/test/setup.ts` starts it with `onUnhandledFrame: 'error'`
-  (MSW 3's name for `onUnhandledRequest`), so any request without a handler fails the test.
+  (MSW 3's name for `onUnhandledRequest`), which refuses a request without a handler; the app takes
+  that for a lost connection, so `@/test/unhandledRequests` also fails the test that made it, naming
+  the method and the address.
 - The sync API is always answered by the fake sync server `syncServer` (`@/test/syncServer`,
   installed in `server.ts`, emptied after each test). It behaves like the real one (Versions,
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to

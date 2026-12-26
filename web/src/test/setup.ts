@@ -14,6 +14,7 @@ import { installNetwork, network } from './network';
 import { installPointerCapture, resetPointerCapture } from './pointerCapture';
 import { server } from './server';
 import { syncServer } from './syncServer';
+import { failOnUnhandledRequests, watchUnhandledRequests } from './unhandledRequests';
 
 // fake-indexeddb gives jsdom an IndexedDB, so the real Dexie local store runs in tests.
 
@@ -21,9 +22,11 @@ import { syncServer } from './syncServer';
 // with its first pull takes longer, which failed tests whose screen was still on its way.
 configure({ asyncUtilTimeout: 3000 });
 
-// Any request without a handler fails the test, so no test silently hits the network.
+// Any request without a handler is refused, so no test silently hits the network, and fails the test
+// that made it (`failOnUnhandledRequests` below): the app takes a refusal for a lost connection.
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
+  watchUnhandledRequests();
   // After MSW has patched fetch: `network.goOffline()` fails every request (network.ts).
   installNetwork();
 });
@@ -62,6 +65,8 @@ afterEach(async () => {
   reportServerReachable(true);
   // So is the rejection on show: a test whose push was rejected must not show it in the next one.
   dismissSaveRejection();
+  // Last, so that the next test starts clean also after a test that fails here.
+  await failOnUnhandledRequests();
 });
 afterAll(() => {
   server.close();
