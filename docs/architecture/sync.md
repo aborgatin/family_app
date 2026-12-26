@@ -17,7 +17,24 @@ step with the headings).
 - [Sync columns, Versions, soft deletes](#sync-columns-versions-soft-deletes): `id`, `version`,
   `updated_at`, `deleted`, the Version sequence and trigger, tombstones
 - [Push: the only write path](#push-the-only-write-path): `POST /api/sync/push`, per-field Last
-  write wins, delete wins, rejections, per-table rules and cascades
+  write wins, delete wins, rejections, the server's own writes (`sync.Writes`); then by table, with
+  what a delete takes along:
+  - [Children and Child fields](#children-and-child-fields): `child`, `child_field`,
+    `child_field_value` and its latest entry
+  - [Lists](#lists): `list`: kinds, Visibility, the Owner, Child lists, Goal lists, `hideDone`,
+    `keepBoughtInPlace`, `icon`; deleting a Goal, a Habit or a Life area
+  - [Items](#items): `item`: Done, Due date, Repeat and its next occurrence, Assignee
+  - [Categories and Item history](#categories-and-item-history): `category`, `item_history`
+  - [Mutes and Pins of Lists](#mutes-and-pins-of-lists): `mute`, `pin`, the starting Pins
+  - [Items' links to Recipes](#items-links-to-recipes): `item_recipe`, `item.typed`, × on the chip,
+    `taken_back`, `untick`; `usually_at_home`
+  - [Module choices](#module-choices): `module_choice`: Home's Modules and blocks
+  - [Folders and Links](#folders-and-links): `folder`, `link`, `kept_page`, `folder_pin`,
+    `folder_mute`, `last_folder`
+  - [Courses and Lessons](#courses-and-lessons): `course`, `course_schedule` (`changedOn`),
+    `course_payment`, `lesson_change`, `course_break`
+  - [Medical cards, Medicines and Documents](#medical-cards-medicines-and-documents): `illness`,
+    `illness_event`, `medicine` (merged names), `document`
 - [Pull: the only read path](#pull-the-only-read-path): `GET /api/sync/pull?since=N`, what a pull
   returns, Visibility filtering
 - [Versions commit in order](#versions-commit-in-order): the Family lock that keeps a pull from
@@ -136,9 +153,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 `POST /api/sync/push` with `{"operations": [{table, id, op, fields?}, …]}`:
 
 - `op` is `upsert` (with only the fields the Member changed) or `delete` (without fields, but for
-  a schedule version's `changedOn`, "Courses" below; every other table ignores them). An upsert of
-  an unknown id creates the record and must carry every required field; of a known id it changes
-  only the fields it carries.
+  a schedule version's `changedOn`, "Courses and Lessons" below; every other table ignores them). An
+  upsert of an unknown id creates the record and must carry every required field; of a known id it
+  changes only the fields it carries.
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
   timestamps are sent or used. Two operations changing different fields of one record both stay.
 - **Delete wins.** Any operation on a deleted record, and deleting an unknown or already deleted
@@ -161,13 +178,41 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating or
   Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate
   checks (spec #167 "Idempotency").
+- Codes of the push itself: `sync.table_unknown` (`params.table`), `sync.read_only` (a pull-only
+  table such as `member`), `request.invalid` (no valid id or `op`).
+- Auth, Invites and Member account changes stay online-only REST (S4 exception). Their effects
+  reach other devices through the pull.
+
+The rules of each table:
+
+### Children and Child fields
+
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on
   create, and an upsert without it leaves it as it is, so a client built before it keeps working.
-- Table rules: a Child field's `valueType` can't change after creation (ADR-0007): an upsert
-  carrying another one is rejected with `child_field.value_type_immutable`.
-- Codes of the push itself: `sync.table_unknown` (`params.table`), `sync.read_only` (a pull-only
-  table such as `member`), `request.invalid` (no valid id or `op`).
+- **Child fields** (`child_field`): a Child field's `valueType` can't change after creation
+  (ADR-0007): an upsert carrying another one is rejected with `child_field.value_type_immutable`.
+- **Child field values** (`child_field_value`, ticket #91; ADR-0007): a timeline. An upsert of an
+  unknown id appends an entry and carries `childId`, `childFieldId` and `value` (text, trimmed; all
+  three required, the ids UUIDs, else `validation.failed`); the pull also sends the server-set
+  `recordedAt` (now). The value is checked by the Child field's Value type: `TEXT` up to 1000 code
+  points (`too_long`), `DATE` written `YYYY-MM-DD` and a day that exists (`value.invalid`); empty
+  is a cleared value, allowed for both. An entry never changes: an upsert of a known id is
+  `applied` and leaves it as it is, with its Version (S3: a repeated push). An entry for a deleted
+  Child or Child field is `ignored` (delete wins), before its value is checked; for a Child or
+  Child field that never existed it is `child.not_found` (`params.childId`) /
+  `child_field.not_found` (`params.childFieldId`), which the app never causes: the Outbox sends
+  them first. The **latest** entry of a Child and a Child field is the one with the highest
+  Version, so the one the server received last, never a client time and not `recordedAt`: two
+  devices saving the same value keep both entries and agree on the latest. A `delete` soft-deletes
+  an entry (the app sends none yet).
+- **Deleting a Child** soft-deletes its Child field values in the same operation; **deleting a
+  Child field** soft-deletes its values for every Child. They get new Versions, so devices pull
+  their tombstones. What else goes with a Child is under Lists, "Courses and Lessons" and "Medical
+  cards, Medicines and Documents".
+
+### Lists
+
 - **Lists** (`list`, tickets #55, #56): an upsert carries `name`, `kind` (`SHOPPING` / `TODO` /
   `WISH`), `visibility` (`PRIVATE` / `SHARED`) and `unnamedCategoryPosition` (a number, optional on
   create: 0; `null` is `required`; #70); the pull also sends the server-set `ownerId` (the Member
@@ -230,6 +275,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   code is `list.icon_invalid` / `list.icon_color_invalid` (`params.field`). Who may change it
   follows who may rename the List: the Owner of a Private list, either Member of a Shared one. A
   new installation's Аптека starts with a pink pill.
+
+### Items
+
 - **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create
   only; a later upsert naming another List is `validation.failed`, `listId` `value.invalid`), `text`
   (1–1000 code points after trim), `description` (the Description: optional, ≤ 10000 code points,
@@ -245,7 +293,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   creating an Item in a deleted List, and anything on a deleted Item, is `ignored` (delete wins). A
   `categoryId` must name a Category of the Item's own List, which must be a Shopping list, else
   `item.category_not_found` (`params.categoryId`); one deleted meanwhile is stored as `null` (the
-  Item is kept, in the Unnamed category). **Due date** (#84): `dueDate` is `YYYY-MM-DD` or `null`,
+  Item is kept, in the Unnamed category).
+- **Due date** (#84): `dueDate` is `YYYY-MM-DD` or `null`,
   `dueTime` is `HH:MM` (24 hours, no seconds) or `null`; both are wall-clock values, stored and sent
   as written, never an instant or a time zone, and the pull always sends both. Each is its own field
   for Last write wins (a new day on one device and a new text, or a new time, on the other are all
@@ -257,7 +306,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   with `dueDate: null`) is `item.due_time_without_due_date`. The app never sends the first two; the
   third happens when one device sets a time while the other removes the Due date and its operation
   arrives first. A Done Item's Due date is not locked by the server (the app shows it read-only).
-  **Repeat** (#86): `repeat` is `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` or `null` (none), only on an
+- **Repeat** (#86): `repeat` is `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` or `null` (none), only on an
   Item of a Todo list with a Due date; the pull always sends it. It is its own field for Last write
   wins. Setting `dueDate` to `null` clears `repeat` too, and a Due date given back later does not
   bring it back. Rejected: the field, even as `null`, on an Item of a Shopping or Wish list is
@@ -266,7 +315,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   without a Due date (none stored, or sent with `dueDate: null`) is `item.repeat_without_due_date`.
   The app never sends the first two; the third happens when one device chooses a Repeat while the
   other removes the Due date and its operation arrives first. A Done Item's Repeat is not locked by
-  the server (the app shows it read-only). **Next occurrence** (#87, ADR-0009): when an upsert turns
+  the server (the app shows it read-only).
+- **Next occurrence** (#87, ADR-0009): when an upsert turns
   `done` true on an Item that the operation leaves with a Repeat (a change from `false` to `true`,
   or a create carrying `done: true`), the server, in the same operation, clears that Item's `repeat`
   and inserts a new open Item with a server-generated id in the same List: the same `text`,
@@ -279,7 +329,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   live update. `done: true` on an Item already Done changes nothing, so the other device's tick adds
   no second copy; `done: false` does nothing extra (the Item is open without a Repeat; the copy
   stays). Devices never create the copy: marked Done offline, the Item is in «Выполнено» at once and
-  its next occurrence arrives with the next pull. **Assignee** (#85): `assigneeId` is a Member's id
+  its next occurrence arrives with the next pull.
+- **Assignee** (#85): `assigneeId` is a Member's id
   or `null` (nobody), only on an Item of a Shared Todo list; the pull always sends it. It is its own
   field for Last write wins (an Assignee set on one device and a Due date on the other are both
   kept). Rejected: the field, even as `null`, on an Item of a Shopping or Wish list is
@@ -291,6 +342,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   send it meanwhile. The app never offers the first three; the Private one happens when a device
   chooses an Assignee while the Owner makes the List Private elsewhere and that arrives first. A
   Done Item's Assignee is not locked by the server (the app shows it read-only).
+
+### Categories and Item history
+
 - **Item history** (`item_history`, tickets #74, #78): the server writes it; the push may only
   delete a row (a Member removing a mistyped name), and every upsert is `sync.read_only`. Rules
   of the delete: a row of another Member's Private List is `list.not_found`; deleting a deleted or
@@ -315,20 +369,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   them in the Unnamed category (until then the client shows them there anyway). A move sends only
   the moved Category's `position`, or only the List's `unnamedCategoryPosition`, so two devices
   moving different Categories are both kept.
-- **Child field values** (`child_field_value`, ticket #91; ADR-0007): a timeline. An upsert of an
-  unknown id appends an entry and carries `childId`, `childFieldId` and `value` (text, trimmed; all
-  three required, the ids UUIDs, else `validation.failed`); the pull also sends the server-set
-  `recordedAt` (now). The value is checked by the Child field's Value type: `TEXT` up to 1000 code
-  points (`too_long`), `DATE` written `YYYY-MM-DD` and a day that exists (`value.invalid`); empty
-  is a cleared value, allowed for both. An entry never changes: an upsert of a known id is
-  `applied` and leaves it as it is, with its Version (S3: a repeated push). An entry for a deleted
-  Child or Child field is `ignored` (delete wins), before its value is checked; for a Child or
-  Child field that never existed it is `child.not_found` (`params.childId`) /
-  `child_field.not_found` (`params.childFieldId`), which the app never causes: the Outbox sends
-  them first. The **latest** entry of a Child and a Child field is the one with the highest
-  Version, so the one the server received last, never a client time and not `recordedAt`: two
-  devices saving the same value keep both entries and agree on the latest. A `delete` soft-deletes
-  an entry (the app sends none yet).
+
+### Mutes and Pins of Lists
+
 - **Mutes** (`mute`, ticket #111; owned by `notifications`): a Member's «Без уведомлений» on one
   Shared list. An upsert of an unknown id carries `listId` (required, a UUID, else
   `validation.failed`); the Member is the pushing one, never a field. Rules: `list.not_found`
@@ -357,6 +400,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   by the server: `V43` pins every Shared, non-deleted shopping list with no Child for every Member;
   Invite acceptance pins those for the new Member (`family.MemberJoined`); bootstrap pins
   Супермаркет and Аптека for the first Member.
+
+### Items' links to Recipes
+
 - **Usually at home** (`usually_at_home`, ticket #255; owned by `recipes`): `name` (an Ingredient
   name's key) and `atHome`; no row means it is bought. Every Member pulls and changes every row. An
   upsert of an unknown id needs both fields; of a known one it sets `atHome`, the last one winning.
@@ -398,6 +444,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
     an app from before #256 or an Assistant's `update_item`, may be its name typed again, so it
     counts as `typed: true`. That older app sends nothing for the name of an Item open already, so
     such an Item stays the Recipe's.
+
+### Module choices
+
 - **Module choices** (`module_choice`, ticket #234; owned by `home`): whether the Member's Home
   shows one Module, and its place. An upsert of an unknown id carries `module` (required, at most 50
   characters): any code, as the Modules are the web app's (`features/home/modules.ts`), and the app
@@ -411,6 +460,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   choices** (#237) are rows of the same table by the same rules, their `module` a block's code:
   `block:modules`, `block:today` or `block:pinned`. The server doesn't tell them apart, and an app
   from before them ignores them.
+
+### Folders and Links
+
 - **Folders** (`folder`, ticket #262; owned by `links`): an upsert of an unknown id carries `name`
   (trimmed, required, at most 100) and `visibility` (`PRIVATE` | `SHARED`); the pushing Member
   becomes the Owner. Any Member who sees the Folder changes `name`, `icon` and `iconColor` (codes of
@@ -459,20 +511,24 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   (`folder.not_found` otherwise), and the Link's `kept…` fields then clear. Pulled by who sees the
   Link: moved into a Private Folder, or its Folder made Private, it is a tombstone for the others,
   and comes to them when it is Shared again. It goes with its Link, and with its Folder.
-- **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
+- **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists
+  ("Mutes and Pins of Lists" above), with
   `folderId` for `listId`: any Folder the Member sees; it never changes; pinning a deleted Folder is
   `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other
   Member's Folder is Private, gone with a deleted one; pulled by its own Member only. No starting
   Pins.
 - **Folder Mutes** (`folder_mute`, ticket #264; owned by `notifications`): as Mutes of Lists
-  (above), with `folderId` for `listId`: a Shared Folder the Member sees (`folder.not_found`,
-  `folder_mute.private_folder`); it never changes; Muting a deleted Folder is `ignored`; another
-  Member's is `folder_mute.not_found` (`params.folderMuteId`); a Folder deleted or made Private
-  (`links.FolderUnshared`) takes everyone's; pulled by its own Member only.
+  (the same part), with `folderId` for `listId`: a Shared Folder the Member sees
+  (`folder.not_found`, `folder_mute.private_folder`); it never changes; Muting a deleted Folder is
+  `ignored`; another Member's is `folder_mute.not_found` (`params.folderMuteId`); a Folder deleted
+  or made Private (`links.FolderUnshared`) takes everyone's; pulled by its own Member only.
 - **The Folder used last** (`last_folder`, ticket #262; owned by `links`): pull-only, a push is
   `sync.read_only`. One row per Member, `folderId`, pulled by its own Member only: the server sets
   it in the operation that creates a Link from the Member's own device, never for a write through an
   Assistant (`via`), an edit or a move. It may name a Folder that is gone or hidden since.
+
+### Courses and Lessons
+
 - **Courses** (`course`, `course_schedule`, ticket #332; owned by `lessons`): a Course names its
   person, exactly one of `memberId` (the pusher) and `childId`, checked and seen as a Medical card's
   rows are (`family.Person`): a Child's reaches every Member, a Member's own only that Member, and
@@ -528,6 +584,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   the first (`validation.failed`). A Course has one Break that isn't over at a time: a second is
   `course_break.exists`; one whose last day is today counts as over here, as it may be on a device a
   day ahead. Ended ones stay. Delete wins.
+
+### Medical cards, Medicines and Documents
+
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
@@ -592,11 +651,6 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   the card is (`Person`): another Member's Document is `medical.not_found` and left out of their
   pull. **Deleting a Child** soft-deletes their Documents in the same operation, and their files
   after the commit. The pull carries the fields only, never the file.
-- **Deleting a Child** soft-deletes its Child field values in the same operation; **deleting a
-  Child field** soft-deletes its values for every Child. They get new Versions, so devices pull
-  their tombstones.
-- Auth, Invites and Member account changes stay online-only REST (S4 exception). Their effects
-  reach other devices through the pull.
 
 ## Pull: the only read path
 
