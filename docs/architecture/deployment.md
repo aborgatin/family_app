@@ -97,8 +97,13 @@ merge untested.
   `main` (`.claude/hooks/behind-main.sh`). The job always runs, since a new code can come from
   either folder.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
-  (Testcontainers, Modulith).
-- **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.
+  (Testcontainers, Modulith), in two jobs side by side: `backend (links)` tests the package `links`,
+  over half of the time, and `backend (rest)` all others (`-PtestPart` in `build.gradle.kts`).
+- **web**, two jobs side by side: `web (checks)` is `npm ci`, `format:check`, `lint`, `typecheck`,
+  `test`, `build`; `web (next year)` is `test:next-year`.
+- The jobs named `backend` and `web` run nothing of their own: each is red unless all its parts
+  passed or were skipped. The ruleset of `main` requires these names, so a new part goes into their
+  `needs`.
 - **update-flow**: `scripts/update-flow-test.sh`, an installed app taking a new version in Google
   Chrome ([`frontend.md`](frontend.md#testing) "The update flow in a real browser").
 - **downloader** (amd64 and arm64): `scripts/downloader-test.sh`, which builds the downloader's
