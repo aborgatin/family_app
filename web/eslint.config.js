@@ -171,6 +171,19 @@ const reuse = {
       "CallExpression[callee.property.name='spyOn'] > Literal.arguments[value='getBoundingClientRect']",
       'Lay lists out with `layOutRows` from `@/test/sortable`; add another layout there.',
     ),
+    // By file, not by element: the mark may sit on an element around the scroller (PictureStrip).
+    'sideways-scroll-has-own-swipes': syntaxRule(
+      [
+        String.raw`Literal[value=/(?:^|[\s:])(?:overflow-x-(?:auto|scroll)|snap-x)(?:\s|$)/]`,
+        String.raw`TemplateElement[value.raw=/(?:^|[\s:])(?:overflow-x-(?:auto|scroll)|snap-x)(?:\s|$)/]`,
+      ]
+        .map(
+          (classes) =>
+            `Program:not(:has(JSXSpreadAttribute Identifier[name='OWN_SWIPES'])) ${classes}`,
+        )
+        .join(', '),
+      'A swipe right in here would also go back: spread `OWN_SWIPES` (shared/ui/swipeAreas.ts) on it, or disable this rule with the reason no swipe back can start here (docs/design.md "SwipeBack").',
+    ),
   },
 };
 
@@ -291,6 +304,13 @@ export default defineConfig([
     ignores: ['src/test/sortable.ts'],
     plugins: { reuse },
     rules: { 'reuse/list-layout-from-sortable': 'error' },
+  },
+  {
+    name: 'reuse/sideways-scroll-has-own-swipes',
+    files: ['src/**/*.tsx'],
+    ignores: TEST_FILES,
+    plugins: { reuse },
+    rules: { 'reuse/sideways-scroll-has-own-swipes': 'error' },
   },
 
   // no-restricted-syntax blocks replace each other per file, like no-restricted-imports, so each

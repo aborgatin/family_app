@@ -143,9 +143,15 @@ For a single ticket outside a milestone: `/implement #<ticket>` (user-only), on 
 ## 7. Visual check
 
 Tests check roles and labels, never how a screen looks. When the spec has screens,
-`/implement-spec` runs the app and puts screenshots of every touched screen (including empty and
-error states; for UI work 390px touch and 1280px mouse, light and dark) into one artifact, then
-waits for the human's go-ahead before marking the PR ready.
+`/implement-spec` serves a frozen build (`scripts/dev.sh --preview`) and puts screenshots of every
+touched screen (including empty and error states; for UI work 390px touch and 1280px mouse, light
+and dark) into one artifact, then waits for the human's go-ahead before marking the PR ready. With
+them come the address for a phone and a short list of what to try; the fixes to the feedback get one
+review pass of their own.
+
+The run never stops earlier for a phone: a human who starts it and leaves comes back to a finished
+branch. A gesture whose feel is in doubt is tried before the spec instead, as a rough draft the
+grill offers (from the swipes' retro, #321).
 
 ## 8. Merge
 

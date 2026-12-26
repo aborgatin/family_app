@@ -86,14 +86,17 @@ function appNameInHtml(): Plugin {
   };
 }
 
+// The commit `scripts/dev.sh --preview` builds; unset in every other build.
+const previewCommit = process.env.PREVIEW_COMMIT;
+
 /**
  * `scripts/dev.sh` opened from a phone, at http://192.168…: a browser has no `crypto.randomUUID`
- * there (only on https and localhost), and nothing could be added. Not in the build.
+ * there (only on https and localhost), and nothing could be added. Not in the production build.
  */
 function randomUuidOverHttp(): Plugin {
   return {
     name: 'family-app:random-uuid-over-http',
-    apply: 'serve',
+    apply: (_, { command }) => command === 'serve' || previewCommit !== undefined,
     transformIndexHtml: () => [
       {
         tag: 'script',
@@ -106,8 +109,35 @@ function randomUuidOverHttp(): Plugin {
   };
 }
 
+/** The commit in a corner of every screen of a `--preview` build: which version a phone has open. */
+function commitOnScreen(commit: string): Plugin {
+  return {
+    name: 'family-app:commit-on-screen',
+    transformIndexHtml: () => [
+      {
+        tag: 'div',
+        injectTo: 'body',
+        attrs: {
+          'aria-hidden': 'true',
+          style:
+            'position:fixed;left:4px;bottom:2px;z-index:9999;pointer-events:none;' +
+            'font:10px monospace;color:gray',
+        },
+        children: commit,
+      },
+    ],
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), appNameInHtml(), randomUuidOverHttp(), VitePWA(pwaOptions)],
+  plugins: [
+    react(),
+    tailwindcss(),
+    appNameInHtml(),
+    randomUuidOverHttp(),
+    previewCommit !== undefined && commitOnScreen(previewCommit),
+    VitePWA(pwaOptions),
+  ],
   resolve: {
     // Mirrors tsconfig "paths". Cross-folder imports use it (M3, see eslint.config.js).
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
