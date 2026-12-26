@@ -319,12 +319,13 @@ jobs:
       - name: Smoke test
         run: scripts/image-smoke-test.sh family-app:arm64
 
-  # On push to main, once both builds pass: one tag for linux/amd64 and linux/arm64, so the server
-  # pulls the right one for its CPU. The web and backend stages run on the runner's own platform
-  # (amd64, cached by image); only the runtime stage is built for arm64, under QEMU.
+  # On push to main, once every check passes, so that `latest`, which the server pulls, never holds a
+  # commit with a red test (a new job goes into `needs`). One tag for linux/amd64 and linux/arm64, so
+  # the server pulls the right one for its CPU. The web and backend stages run on the runner's own
+  # platform (amd64, cached by image); only the runtime stage is built for arm64, under QEMU.
   publish:
     name: publish
-    needs: [image, image-arm64, downloader]
+    needs: [migrations, backend, web, update-flow, downloader, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
