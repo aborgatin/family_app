@@ -43,9 +43,12 @@ How to run things, so the worktree guard lets every call through:
   turn). Run a test script by hand through `scripts/with-time-limit.sh` with about three times its
   usual time (`scripts/with-time-limit.sh 5m scripts/backup-restore-test.sh <tag>`): it stops the
   command and all it started. A run stopped at its limit hangs or is short of memory: read what it
-  printed last before running it again. Wait for a PR's CI (about 7 min) with
-  `scripts/with-time-limit.sh 15m gh pr checks <n> --watch` (macOS has no `timeout`), in the
+  printed last before running it again. Wait for a PR's CI (7 to 12 min on 2026-12-26) with
+  `scripts/with-time-limit.sh 30m gh pr checks <n> --watch` (macOS has no `timeout`), in the
   background too.
+- **A CI job that failed on the network** (a download, a 429, a lost runner) is run again alone:
+  `gh run rerun <run id> --failed`. A push starts every job over, so hold other commits until it is
+  green, and tell the user first when one can't wait.
 - **The implementer's report names the shared pieces** (hooks, components, helpers) whose behaviour
   the ticket changed, each with the screens that use it; each has tests of its own (T4).
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).

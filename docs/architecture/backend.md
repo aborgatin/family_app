@@ -2562,6 +2562,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - When the branch has a Flyway migration not on `origin/main`, `dev.sh` refuses to start (the dev
   database would then fit only this branch); `--allow-new-migrations` backs it up first, to a
   printed path, then starts and applies them.
+- `scripts/dev.sh --preview` serves the last commit, built and frozen, beside a plain `dev.sh`: what
+  a person tries on a phone while work goes on. The commit is in the corner of every screen.
 - Restore a backup with `pg_restore` in the dev database container (the command is in the header
   of `dev.sh`).
 - Inspect the dev database with `scripts/db.sh "<sql>"`; `-c <container>` targets another

@@ -5,6 +5,7 @@
 #   scripts/dev.sh --fresh-db   # the same, after backing up the dev database and emptying it
 #   scripts/dev.sh --allow-new-migrations   # also when this branch adds Flyway migrations
 #   scripts/dev.sh --throwaway  # an empty database of its own, on free ports, removed on exit
+#   scripts/dev.sh --preview    # the last commit, built and frozen, for a person to try (port 4173)
 #
 # Starts the `postgres` service of deploy/docker-compose.dev.yml (data kept in its volume), then the
 # backend (`./gradlew bootRun` against it; Flyway migrates it to this branch's latest version) and
@@ -32,22 +33,30 @@
 # and the files are removed. Not with --fresh-db (it is always empty). Logs:
 # ~/.cache/family-app/dev-logs/<project>/.
 #
+# --preview is what a person tries on a phone while work goes on here: it builds a copy of HEAD in a
+# temp folder, so no later edit, commit or branch switch reaches it, and shows the commit in the
+# corner of every screen. Uncommitted changes are not in it (it says so). The web app is on port 4173
+# and the backend on a free one, so it runs beside a plain dev.sh, on the same dev database. A new
+# commit needs a restart. Goes with every other flag. Logs: ~/.cache/family-app/dev-logs/preview/.
+#
 # COMPOSE_PROJECT_NAME and DEV_DB_PORT (default 5432) select another dev database that is kept:
 # COMPOSE_PROJECT_NAME=family-app-try DEV_DB_PORT=55432 scripts/dev.sh --fresh-db
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--fresh-db | --throwaway] [--allow-new-migrations]" >&2
+  echo "usage: $0 [--fresh-db | --throwaway] [--allow-new-migrations] [--preview]" >&2
   exit 2
 }
 fresh=false
 allow_new=false
 throwaway=false
+preview=false
 for arg in "$@"; do
   case "$arg" in
     --fresh-db) fresh=true ;;
     --allow-new-migrations) allow_new=true ;;
     --throwaway) throwaway=true ;;
+    --preview) preview=true ;;
     *) usage ;;
   esac
 done
@@ -66,7 +75,12 @@ if $throwaway; then
   compose+=(-p "$project")
   db_port=0 # Docker picks a free one; read back once the database is up
   logs="$logs/$project"
+elif $preview; then
+  web_port=4173
+  logs="$logs/preview"
 fi
+# Where the backend and the web app run from: this checkout, or --preview's copy of HEAD.
+source_dir="$root"
 
 die() {
   echo "dev.sh: $*" >&2
@@ -93,13 +107,11 @@ docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop 
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
-if $throwaway; then
-  free_port() {
-    node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })'
-  }
-  backend_port="$(free_port)"
-  web_port="$(free_port)"
-fi
+free_port() {
+  node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })'
+}
+if $throwaway || $preview; then backend_port="$(free_port)"; fi
+if $throwaway; then web_port="$(free_port)"; fi
 for port in "$backend_port" "$web_port"; do
   if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     die "port $port is already in use (another dev.sh?): $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | sed -n 2p)"
@@ -116,6 +128,7 @@ stop() {
   local pid
   for pid in ${pids[@]+"${pids[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
+  [[ "$source_dir" == "$root" ]] || rm -rf "$source_dir"
   if $throwaway; then
     "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$documents" "$videos"
@@ -177,6 +190,19 @@ if modules_stale "$root/web"; then
   (cd "$root/web" && npm ci --silent)
 fi
 
+if $preview; then
+  commit="$(git -C "$root" rev-parse --short HEAD)"
+  [[ -z "$(git -C "$root" status --porcelain)" ]] ||
+    echo "dev.sh: uncommitted changes are not in the preview, only commit $commit"
+  source_dir="$(mktemp -d)"
+  git -C "$root" archive HEAD backend web | tar -x -C "$source_dir"
+  # A copy, not a link (a clone on APFS, so quick): an npm ci here must not reach the preview.
+  cp -cR "$root/web/node_modules" "$source_dir/web/" 2>/dev/null ||
+    { rm -rf "$source_dir/web/node_modules" && cp -R "$root/web/node_modules" "$source_dir/web/"; }
+  echo "dev.sh: building the web app of commit $commit (log: $web_log)"
+  (cd "$source_dir/web" && PREVIEW_COMMIT="$commit" npm run build) >"$web_log" 2>&1 ||
+    { tail -n 30 "$web_log" >&2; die "the web build failed (log: $web_log)"; }
+fi
 
 echo "dev.sh: starting the backend (log: $backend_log)"
 # The local-only keys the app requires (VAPID, Document encryption).
@@ -190,7 +216,7 @@ set +a
 # Vite's address, which proxies /oauth2, /.well-known and /mcp to the backend.
 # Document files and Links' videos go to folders next to the dev database's backups, shared by every
 # checkout as the dev database is (production stores them in R2); a throwaway run's go to temp folders.
-(cd "$root/backend" &&
+(cd "$source_dir/backend" &&
   DATASOURCE_URL="jdbc:postgresql://localhost:$db_port/family" \
     DATASOURCE_USERNAME=family DATASOURCE_PASSWORD=family DOCUMENTS_FOLDER="$documents" \
     VIDEOS_FOLDER="$videos" \
@@ -201,7 +227,10 @@ pids+=($!)
 backend_pid=$!
 
 echo "dev.sh: starting Vite (log: $web_log)"
-(cd "$root/web" && BACKEND_URL="http://localhost:$backend_port" exec npm run dev -- --host --port "$web_port" --strictPort) >"$web_log" 2>&1 &
+$preview || : >"$web_log"
+web_script=dev
+if $preview; then web_script=preview; fi
+(cd "$source_dir/web" && BACKEND_URL="http://localhost:$backend_port" exec npm run "$web_script" -- --host --port "$web_port" --strictPort) >>"$web_log" 2>&1 &
 pids+=($!)
 web_pid=$!
 
@@ -217,7 +246,7 @@ done
 
 ip="$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
 echo
-echo "dev.sh: the app is running"
+echo "dev.sh: the app is running${commit:+, frozen at commit $commit}"
 echo "  Local:    http://localhost:$web_port/"
 [[ -n "$ip" ]] && echo "  Network:  http://$ip:$web_port/"
 echo "  Backend:  http://localhost:$backend_port/ (logs: $logs)"
