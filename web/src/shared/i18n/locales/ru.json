@@ -1045,6 +1045,8 @@
     "history": "История",
     "used": "−1",
     "cancelled": "отменён",
+    "paidFor": "оплачен",
+    "showMore": "Показать ещё",
     "movedFrom": "Перенесён с {{day}}",
     "movedFromSo": "Перенесён со {{day}}",
     "addLesson": "Добавить урок",
