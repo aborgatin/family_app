@@ -1281,11 +1281,11 @@ state, never stored. Building the Shortcut: [`shortcut.md`](../shortcut.md).
 ### «Взрослые и дети»
 
 «Взрослые и дети»: «Дети» (below), a group with the row
-«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» (its own
-screen, below, #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one;
-not tappable; then the active Invites and «Новая ссылка», see [Invites](#invites)). Its nav bar has
-«+» (`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка» (`useAddChild()`,
-`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`).
+«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» ([its
+own screen](#поля-профиля), #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on
+the own one; not tappable; then the active Invites and «Новая ссылка», see [Invites](#invites)). Its
+nav bar has «+» (`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка»
+(`useAddChild()`, `children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`).
 
 «Дети» (`ChildrenSettings`) is an edit-mode list of `EditableRow`s: the Child's `ChildAvatarOf`
 (`row` size), name, age on the right («7 лет», «5 месяцев» under a year, «меньше месяца» under one,
