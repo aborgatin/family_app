@@ -99,6 +99,7 @@ merge untested.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
   (Testcontainers, Modulith), in two jobs side by side: `backend (links)` tests the package `links`,
   over half of the time, and `backend (rest)` all others (`-PtestPart` in `build.gradle.kts`).
+  Each ends with its slowest tests and classes (`scripts/slowest-tests.sh`), also on the run's page.
 - **web**, two jobs side by side: `web (checks)` is `npm ci`, `format:check`, `lint`, `typecheck`,
   `test`, `build`; `web (next year)` is `test:next-year`.
 - The jobs named `backend` and `web` run nothing of their own: each is red unless all its parts
